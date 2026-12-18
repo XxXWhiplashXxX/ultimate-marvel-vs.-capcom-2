@@ -355,8 +355,9 @@ static int check(void* unused) {
     return 0;
 }
 
+/* Mediums Mod: settings of its own (mod_update_...), as the mod's first version came with update_check = off */
 static int check_on(void) {
-    const char* v = config_get("update_check");
+    const char* v = config_get("mod_update_check");
     return v == NULL || strcmp(v, "off") != 0;
 }
 
@@ -417,12 +418,12 @@ void update_open(void) {
 }
 
 int update_remind(void) {
-    const char* v = config_get("update_remind");
+    const char* v = config_get("mod_update_remind");
     return v == NULL || strcmp(v, "off") != 0;
 }
 
 void update_remind_set(int on) {
-    config_set("update_remind", on ? "on" : "off");
+    config_set("mod_update_remind", on ? "on" : "off");
 }
 
 int update_note_due(void) {

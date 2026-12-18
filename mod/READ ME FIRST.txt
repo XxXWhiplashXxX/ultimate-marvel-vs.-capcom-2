@@ -20,6 +20,14 @@ PLAYING.md is the original project's guide, so the controls it lists are differe
 
 MOD OPTIONS: F1 > SETTINGS
 MP AND MK, LIGHT, LIGHT and ASSIST NAMES can each be turned on or off.
+LIGHT, LIGHT starts off: pressing a light twice gives two lights. Turn it on to
+get mediums that way too, as in the original game.
+UNLOCK ALL starts on, so every character, color and stage is there.
+
+UPDATES
+The game checks for a new version of the mod once a day. UPDATE NOW installs it
+and restarts the game. Your settings, saves and game files stay as they are.
+To turn the check off, put "mod_update_check = off" in mvc2.cfg.
 
 ONLINE
 Both players need this same version of the mod. F1 > NETPLAY hosts or joins.

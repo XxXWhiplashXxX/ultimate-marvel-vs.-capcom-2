@@ -8,7 +8,7 @@
 
 #include <stddef.h>
 
-#define UPDATE_REPO "gibletto/mvc2-naomi-dc"
+#define UPDATE_REPO "XxXWhiplashXxX/mvc2-mediums-mod"
 
 void update_start(void);            /* at the start: the check, in the background, unless update_check = off */
 const char* update_newer(void);     /* a newer release's version once it's known, else NULL */

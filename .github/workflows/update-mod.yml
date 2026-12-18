@@ -5,11 +5,18 @@ name: Update the mod
 # together, the mod is left as it was and an issue says so.
 #
 # "Run workflow" on the Actions page does the same at once. With nothing new, it makes a practice build instead, which
-# is at the bottom of that run's page and changes nothing.
+# is at the bottom of that run's page and changes nothing. Tick its box to make a draft release of the mod as it is.
+#
+# Each release is signed with the secret UPDATE_SIGNING_KEY (see mod/update_key.c), so the game's UPDATE NOW takes it.
 on:
   schedule:
     - cron: "23 9 * * *"        # every day at 9:23 UTC, the early morning in Nova Scotia
   workflow_dispatch:            # the "Run workflow" button
+    inputs:
+      release:
+        description: Make a draft release, even if the original has nothing new
+        type: boolean
+        default: false
 
 permissions:
   contents: read                # each job below asks for more only where it needs it
@@ -35,6 +42,7 @@ jobs:
       issues: read
     outputs:
       new: ${{ steps.look.outputs.new }}            # true when there is a new release to bring in
+      release: ${{ steps.look.outputs.release }}    # true when it should end as a draft release
       tag: ${{ steps.look.outputs.tag }}            # the original's version
       version: ${{ steps.look.outputs.version }}    # the mod's next version
       build: ${{ steps.look.outputs.build }}        # true when there is something to build
@@ -49,6 +57,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          ASKED: ${{ inputs.release }}              # the box was ticked
+          KEY_SET: ${{ secrets.UPDATE_SIGNING_KEY != '' }}
         run: |
           tag=$(gh release view --repo "$ORIGINAL" --json tagName -q .tagName)      # its latest; never a nightly
           [[ "$tag" =~ ^v?[0-9]+(\.[0-9]+)+$ ]] || { echo "Not a version: $tag"; exit 1; }
@@ -60,17 +70,22 @@ jobs:
           last=${last:-1.0}
           version="${last%.*}.$(( ${last#*.} + 1 ))"
 
-          new=false build=false
+          new=false build=false release=false
           if [ "$tag" != "$have" ] && [ "$newest" = "$tag" ]; then
-            new=true build=true
+            new=true build=true release=true
             # already told about this one, and not sorted out yet: no need to fail again every day
             told=$(gh issue list --state open --limit 100 --json title -q '.[].title' 2> /dev/null | grep -cFx "The original's $tag needs a hand" || true)
-            if [ "$EVENT" = schedule ] && [ "${told:-0}" != 0 ]; then new=false build=false; fi
+            if [ "$EVENT" = schedule ] && [ "${told:-0}" != 0 ]; then new=false build=false release=false; fi
           elif [ "$EVENT" = workflow_dispatch ]; then
-            build=true version=practice
+            build=true
+            if [ "$ASKED" = true ]; then release=true tag="$have"; else version=practice; fi
           fi
-          echo "The mod has $have; the original's latest is $tag (new: $new, build: $build)" | tee -a "$GITHUB_STEP_SUMMARY"
-          { echo "new=$new"; echo "tag=$tag"; echo "version=$version"; echo "build=$build"; } >> "$GITHUB_OUTPUT"
+          echo "The mod has $have; the original's latest is $tag (new: $new, build: $build, release: $release)" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "new=$new"; echo "release=$release"; echo "tag=$tag"; echo "version=$version"; echo "build=$build"; } >> "$GITHUB_OUTPUT"
+          if [ "$release" = true ] && [ "$KEY_SET" != true ]; then
+            echo "The secret UPDATE_SIGNING_KEY isn't set, so a release can't be signed." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Merge it into the mod
         if: steps.look.outputs.new == 'true'
@@ -138,12 +153,12 @@ jobs:
       - name: Build the game
         run: |
           cd ports
-          cmake -G Ninja -B build -DCMAKE_C_COMPILER=gcc -DCMAKE_PREFIX_PATH="$(cygpath -m "$RUNNER_TEMP")/sdl3/i686-w64-mingw32"
+          cmake -G Ninja -B build -DCMAKE_C_COMPILER=gcc -DCMAKE_PREFIX_PATH="$(cygpath -m "$RUNNER_TEMP")/sdl3/i686-w64-mingw32" -DMVC2_VERSION="$VERSION"
           ninja -C build
 
       - name: Pack the download
         run: |
-          name="MvC2-Mediums-Mod-v$VERSION"
+          name="mvc2-windows-$VERSION"          # the name the game's UPDATE NOW looks for
           cmake --install ports/build --prefix "dist/$name"
           bash mod/package.sh "$VERSION" "dist/$name"
           cd dist && zip -r -9 "$name.zip" "$name"
@@ -158,7 +173,7 @@ jobs:
   # 3. Everything worked: the merge becomes the mod's code, and the download a draft release
   draft:
     needs: [merge, build]
-    if: needs.merge.outputs.new == 'true'
+    if: needs.merge.outputs.release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -170,6 +185,7 @@ jobs:
       TAG: ${{ needs.merge.outputs.tag }}
       VERSION: ${{ needs.merge.outputs.version }}
       REF: ${{ needs.merge.outputs.ref }}
+      NEW: ${{ needs.merge.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -181,26 +197,41 @@ jobs:
           name: MvC2-Mediums-Mod-${{ needs.merge.outputs.version }}
           path: dist
 
+      - name: Sign the download                           # and check it the way the game does
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          crypto=ports/port/ext/monocypher
+          gcc -O2 -I"$crypto" mod/update_key.c "$crypto/monocypher.c" -o "$RUNNER_TEMP/update_key"
+          "$RUNNER_TEMP/update_key" sign "dist/mvc2-windows-$VERSION.zip"
+          "$RUNNER_TEMP/update_key" check "dist/mvc2-windows-$VERSION.zip" ports/port/dist/update_key.pub
+
       - name: Update main and make the draft
         run: |
           git push -q origin "$REF:refs/heads/main"         # refused if main changed meanwhile: tomorrow's run starts over
+          original="[version $TAG of the original](https://github.com/$ORIGINAL/releases/tag/$TAG)"
+          if [ "$NEW" = true ]; then about="Updates the mod to $original. All the mod's features are kept."
+          else about="A new version of the mod, based on $original."; fi
           cat > notes.md <<EOF
-          Updates the mod to [version $TAG of the original](https://github.com/$ORIGINAL/releases/tag/$TAG). All the mod's features are kept.
+          $about
 
-          1. Download MvC2-Mediums-Mod-v$VERSION.zip below and unzip it.
+          **Already have version 1.1 or newer?** Click UPDATE NOW in the game.
+
+          **New, or still on 1.0?**
+          1. Download mvc2-windows-$VERSION.zip below and unzip it. You don't need the .sig file.
           2. Add your own copy of the game (USA Dreamcast disc or arcade mvsc2.zip). No game files are included.
           3. Open mvc2.exe. See READ ME FIRST.txt for controls and options.
 
           For online play, both players need this same version.
           EOF
-          gh release create "$VERSION" --draft --target "$REF" --title "Mediums Mod v$VERSION" --notes-file notes.md dist/*.zip
+          gh release create "$VERSION" --draft --target "$REF" --title "Mediums Mod v$VERSION" --notes-file notes.md dist/*.zip dist/*.sig
           git push -q origin --delete mod-update || true
 
       - name: Say it's ready                                # an issue, so GitHub sends a message; needs Issues turned on
         continue-on-error: true
         run: |
           gh issue create --title "Mediums Mod v$VERSION is ready to try" --assignee "$GITHUB_REPOSITORY_OWNER" --body \
-            "The original's $TAG fit together with the mod and built. Download the draft from the [releases page](https://github.com/$GH_REPO/releases), play a match, then edit it and click Publish release. Close this after."
+            "It built, its buttons passed the checks, and it's signed. It's based on the original's $TAG. Download the draft from the [releases page](https://github.com/$GH_REPO/releases), play a match, then edit it and click Publish release. Close this after."
 
   # 4. Something went wrong with a new release: say so, once
   trouble:

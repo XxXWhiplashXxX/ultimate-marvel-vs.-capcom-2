@@ -1,22 +1,26 @@
 # Marvel vs. Capcom 2: Mediums Mod
 
 A mod of [gibletto's MvC2 decompilation and PC port](https://github.com/gibletto/mvc2-naomi-dc) that adds **medium
-punch and medium kick buttons**. All the original inputs still work, so you can also play it the old way. It works with
-both the Dreamcast and arcade versions.
+punch and medium kick buttons**. To play it the old way, turn on LIGHT, LIGHT in F1 > SETTINGS, and all the original
+inputs work too. The mod works with both the Dreamcast and arcade versions.
 
 **What's new**
 
-- **MP and MK buttons**, usable as openers or in chains. Light, light still gives a medium.
+- **MP and MK buttons**, usable as openers or in chains. The original light, light can be turned on in F1 > SETTINGS.
 - **Specials:** motion + MP or MK does the light version.
 - **Supers, dashes and pushblock:** any two punches work, and kick supers take any two kicks.
 - **Tagging:** MP+MK also brings in your second partner.
 - **HP+LK moves** also work with MP+LK or HP+MK.
 - **Assist names:** character select shows the actual move instead of "Anti-air Type".
 
-**Options:** F1 > SETTINGS can turn off the medium buttons, light, light or the assist names.
+**Options:** F1 > SETTINGS has switches for the medium buttons, light, light (off at first) and the assist names.
+Everything is unlocked at first; UNLOCK ALL turns that off.
 
 **Default controller layout:** X = LP, Y = MP, RT = HP, A = LK, B = MK, LT = HK, RB = assist 1, LB = assist 2. You can
 change it in F1 > CONTROLS.
+
+**Updates:** the game checks this page once a day, and UPDATE NOW in F1 installs a new version of the mod. Your settings,
+saves and game files stay as they are. `mod_update_check = off` in `mvc2.cfg` turns the check off.
 
 **Online:** both players need the same build of this mod. It can't connect to the regular version.
 

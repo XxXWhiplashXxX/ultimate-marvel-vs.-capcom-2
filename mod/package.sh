@@ -9,5 +9,7 @@ cp "$mod/../LICENSE" "$dir/LICENSE.txt"
 cp "$mod/../ports/NOTICE.md" "$dir/NOTICE.md"
 cp "$mod"/licenses/*.txt "$dir/licenses/"
 sed "s/@VERSION@/v$version/; s/\$/\r/" "$mod/READ ME FIRST.txt" > "$dir/READ ME FIRST.txt"     # \r: Windows line ends
-# The updater looks at the original's page, and an update from there would replace the mod
-printf '\r\n# Mediums Mod: the updater is off, as an update from the original project would replace the mod\r\nupdate_check = off\r\nupdate_remind = off\r\n' >> "$dir/mvc2.cfg"
+# Everything is unlocked from the start, so the line that does it loses its #
+sed -i 's/^# unlock = all/unlock = all/' "$dir/mvc2.cfg"
+grep -q '^unlock = all' "$dir/mvc2.cfg"             # stops here if the original ever changes that line
+printf '\r\n# Mediums Mod: the two update settings above are named mod_update_check and mod_update_remind here\r\n# mod_update_check = on\r\n# mod_update_remind = on\r\n' >> "$dir/mvc2.cfg"

@@ -293,7 +293,7 @@ int input_held(int pl, const BINDING* b) {
     return 0;
 }
 
-/* mediums mod: the switches of F1's SETTINGS, kept in mvc2.cfg */
+/* mediums mod: the switches of F1's SETTINGS, kept in mvc2.cfg; light, light is off until it's turned on */
 static const char* const mod_keys[MOD_SWITCHES] = { "medium_buttons", "light_light", "assist_names" };
 static int mod_off[MOD_SWITCHES], mod_read;
 
@@ -302,7 +302,7 @@ int input_mod_on(int which) {
         int i;
         for (i = 0; i < MOD_SWITCHES; i++) {
             const char* v = config_get(mod_keys[i]);
-            mod_off[i] = v != NULL && strcmp(v, "off") == 0;
+            mod_off[i] = v != NULL ? strcmp(v, "off") == 0 : i == MOD_LIGHTS;
         }
         mod_read = 1;
     }
