@@ -1,0 +1,223 @@
+name: Update the mod
+
+# Once a day: when the original project has a new release, merge it into this mod, check the mod's buttons, build the
+# Windows version and leave it as a DRAFT release to try. Nothing here publishes anything. If the two don't fit
+# together, the mod is left as it was and an issue says so.
+#
+# "Run workflow" on the Actions page does the same at once. With nothing new, it makes a practice build instead, which
+# is at the bottom of that run's page and changes nothing.
+on:
+  schedule:
+    - cron: "23 9 * * *"        # every day at 9:23 UTC, the early morning in Nova Scotia
+  workflow_dispatch:            # the "Run workflow" button
+
+permissions:
+  contents: read                # each job below asks for more only where it needs it
+
+concurrency:                    # never two at once
+  group: update-mod
+  cancel-in-progress: false
+
+env:
+  ORIGINAL: gibletto/mvc2-naomi-dc
+
+defaults:
+  run:
+    shell: bash                 # stops a step when any part of it fails, even before a |
+
+jobs:
+  # 1. Look for a new release, and put the original's changes and the mod's together
+  merge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write           # to save the result on a branch of its own
+      issues: read
+    outputs:
+      new: ${{ steps.look.outputs.new }}            # true when there is a new release to bring in
+      tag: ${{ steps.look.outputs.tag }}            # the original's version
+      version: ${{ steps.look.outputs.version }}    # the mod's next version
+      build: ${{ steps.look.outputs.build }}        # true when there is something to build
+      ref: ${{ steps.save.outputs.ref }}            # the commit to build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0        # the whole history, which merging needs
+
+      - name: Look for a new release of the original
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          tag=$(gh release view --repo "$ORIGINAL" --json tagName -q .tagName)      # its latest; never a nightly
+          [[ "$tag" =~ ^v?[0-9]+(\.[0-9]+)+$ ]] || { echo "Not a version: $tag"; exit 1; }
+          have=$(sed -n 1p mod/original.txt)                                        # the one the mod is made from
+          newest=$(printf '%s\n%s\n' "$have" "$tag" | sort -V | tail -n 1)
+
+          # the mod's next version: 1.1 after 1.0
+          last=$(gh release list --limit 100 --json tagName -q '.[].tagName' | grep -E '^v?[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -n 1 || true)
+          last=${last:-1.0}
+          version="${last%.*}.$(( ${last#*.} + 1 ))"
+
+          new=false build=false
+          if [ "$tag" != "$have" ] && [ "$newest" = "$tag" ]; then
+            new=true build=true
+            # already told about this one, and not sorted out yet: no need to fail again every day
+            told=$(gh issue list --state open --limit 100 --json title -q '.[].title' 2> /dev/null | grep -cFx "The original's $tag needs a hand" || true)
+            if [ "$EVENT" = schedule ] && [ "${told:-0}" != 0 ]; then new=false build=false; fi
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            build=true version=practice
+          fi
+          echo "The mod has $have; the original's latest is $tag (new: $new, build: $build)" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "new=$new"; echo "tag=$tag"; echo "version=$version"; echo "build=$build"; } >> "$GITHUB_OUTPUT"
+
+      - name: Merge it into the mod
+        if: steps.look.outputs.new == 'true'
+        env:
+          TAG: ${{ steps.look.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --no-tags "https://github.com/$ORIGINAL" "+refs/tags/$TAG:refs/tags/original-$TAG"
+          git tag -f "$TAG" "original-$TAG^{commit}" > /dev/null                    # only here, not on the mod's page
+          bash mod/merge_original.sh "$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the mod's buttons
+        if: steps.look.outputs.build == 'true'
+        run: python3 mod/test_inputs.py | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Save it for the build
+        id: save
+        if: steps.look.outputs.build == 'true'
+        env:
+          NEW: ${{ steps.look.outputs.new }}
+        run: |
+          if [ "$NEW" = true ]; then git push -q -f origin HEAD:refs/heads/mod-update; fi   # not main: that waits for the build
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  # 2. Build the Windows version, the way the original does
+  build:
+    needs: merge
+    if: needs.merge.outputs.build == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 40
+    env:
+      SDL3_VERSION: 3.4.2
+      SDL3_SHA256: 7b8f0c5453ea68e7afc6bacb79c44b8492aa312fce712fb3be5a7b3ada393cb2
+      VERSION: ${{ needs.merge.outputs.version }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        with:
+          msystem: MINGW32      # 32-bit, as the game has to be
+          update: false
+          install: >-
+            mingw-w64-i686-gcc
+            mingw-w64-i686-cmake
+            mingw-w64-i686-ninja
+            mingw-w64-i686-python
+            zip
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.merge.outputs.ref }}
+
+      - name: Get SDL3             # the window, sound and controllers; the checksum makes sure it's the right file
+        run: |
+          curl -fsSL -o sdl3.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-$SDL3_VERSION/SDL3-devel-$SDL3_VERSION-mingw.tar.gz"
+          echo "$SDL3_SHA256  sdl3.tar.gz" | sha256sum -c
+          dir="$(cygpath -u "$RUNNER_TEMP")/sdl3"
+          mkdir -p "$dir"
+          tar -xzf sdl3.tar.gz -C "$dir" --strip-components=1
+          rm sdl3.tar.gz
+
+      - name: Build the game
+        run: |
+          cd ports
+          cmake -G Ninja -B build -DCMAKE_C_COMPILER=gcc -DCMAKE_PREFIX_PATH="$(cygpath -m "$RUNNER_TEMP")/sdl3/i686-w64-mingw32"
+          ninja -C build
+
+      - name: Pack the download
+        run: |
+          name="MvC2-Mediums-Mod-v$VERSION"
+          cmake --install ports/build --prefix "dist/$name"
+          bash mod/package.sh "$VERSION" "dist/$name"
+          cd dist && zip -r -9 "$name.zip" "$name"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: MvC2-Mediums-Mod-${{ needs.merge.outputs.version }}
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  # 3. Everything worked: the merge becomes the mod's code, and the download a draft release
+  draft:
+    needs: [merge, build]
+    if: needs.merge.outputs.new == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.merge.outputs.tag }}
+      VERSION: ${{ needs.merge.outputs.version }}
+      REF: ${{ needs.merge.outputs.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.merge.outputs.ref }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: MvC2-Mediums-Mod-${{ needs.merge.outputs.version }}
+          path: dist
+
+      - name: Update main and make the draft
+        run: |
+          git push -q origin "$REF:refs/heads/main"         # refused if main changed meanwhile: tomorrow's run starts over
+          cat > notes.md <<EOF
+          Updates the mod to [version $TAG of the original](https://github.com/$ORIGINAL/releases/tag/$TAG). All the mod's features are kept.
+
+          1. Download MvC2-Mediums-Mod-v$VERSION.zip below and unzip it.
+          2. Add your own copy of the game (USA Dreamcast disc or arcade mvsc2.zip). No game files are included.
+          3. Open mvc2.exe. See READ ME FIRST.txt for controls and options.
+
+          For online play, both players need this same version.
+          EOF
+          gh release create "$VERSION" --draft --target "$REF" --title "Mediums Mod v$VERSION" --notes-file notes.md dist/*.zip
+          git push -q origin --delete mod-update || true
+
+      - name: Say it's ready                                # an issue, so GitHub sends a message; needs Issues turned on
+        continue-on-error: true
+        run: |
+          gh issue create --title "Mediums Mod v$VERSION is ready to try" --assignee "$GITHUB_REPOSITORY_OWNER" --body \
+            "The original's $TAG fit together with the mod and built. Download the draft from the [releases page](https://github.com/$GH_REPO/releases), play a match, then edit it and click Publish release. Close this after."
+
+  # 4. Something went wrong with a new release: say so, once
+  trouble:
+    needs: [merge, build, draft]
+    if: failure() && needs.merge.outputs.new == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.merge.outputs.tag }}
+    steps:
+      - name: Open an issue
+        run: |
+          title="The original's $TAG needs a hand"
+          if gh issue list --state open --limit 100 --json title -q '.[].title' | grep -qFx "$title"; then exit 0; fi
+          gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body \
+            "It couldn't be added to the mod by itself, so nothing was published. [What happened]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID). Close this once it's sorted out, and the daily check will try again."

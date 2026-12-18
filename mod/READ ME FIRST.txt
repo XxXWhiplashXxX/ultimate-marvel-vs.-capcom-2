@@ -1,0 +1,29 @@
+MARVEL VS. CAPCOM 2: MEDIUMS MOD @VERSION@
+
+HOW TO PLAY
+1. Unzip this whole folder somewhere.
+2. Add your own copy of the game. No game files are included.
+   - Dreamcast: put your USA disc image in the "disc" folder.
+   - Arcade: put mvsc2.zip in "roms\mvsc2".
+   You only need one of them. F9 switches if you have both.
+3. Open mvc2.exe.
+
+Windows may warn about an unknown program, as this is a homemade build.
+
+DEFAULT CONTROLLER LAYOUT (change it in F1 > CONTROLS)
+X  = light punch    Y  = medium punch    RT = heavy punch
+A  = light kick     B  = medium kick     LT = heavy kick
+RB = assist 1       LB = assist 2
+Back = coin (arcade)
+
+PLAYING.md is the original project's guide, so the controls it lists are different from this mod's.
+
+MOD OPTIONS: F1 > SETTINGS
+MP AND MK, LIGHT, LIGHT and ASSIST NAMES can each be turned on or off.
+
+ONLINE
+Both players need this same version of the mod. F1 > NETPLAY hosts or joins.
+
+SOURCE CODE (AGPL-3.0)
+https://github.com/XxXWhiplashXxX/mvc2-mediums-mod
+Based on https://github.com/gibletto/mvc2-naomi-dc
