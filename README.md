@@ -1,3 +1,32 @@
+# Marvel vs. Capcom 2: Mediums Mod
+
+A mod of [gibletto's MvC2 decompilation and PC port](https://github.com/gibletto/mvc2-naomi-dc) that adds **medium
+punch and medium kick buttons**. All the original inputs still work, so you can also play it the old way. It works with
+both the Dreamcast and arcade versions.
+
+**What's new**
+
+- **MP and MK buttons**, usable as openers or in chains. Light, light still gives a medium.
+- **Specials:** motion + MP or MK does the light version.
+- **Supers, dashes and pushblock:** any two punches work, and kick supers take any two kicks.
+- **Tagging:** MP+MK also brings in your second partner.
+- **HP+LK moves** also work with MP+LK or HP+MK.
+- **Assist names:** character select shows the actual move instead of "Anti-air Type".
+
+**Options:** F1 > SETTINGS can turn off the medium buttons, light, light or the assist names.
+
+**Default controller layout:** X = LP, Y = MP, RT = HP, A = LK, B = MK, LT = HK, RB = assist 1, LB = assist 2. You can
+change it in F1 > CONTROLS.
+
+**Online:** both players need the same build of this mod. It can't connect to the regular version.
+
+You need your own copy of the game. No game files are included.
+
+Made with Claude. Modified from the original in December 2026, under the same AGPL-3.0 license. With these changes, the
+source no longer builds byte-for-byte copies of the original game. The original README is below.
+
+---
+
 # Marvel vs. Capcom 2 - NAOMI and Dreamcast program source
 
 **AI Disclosure**:
