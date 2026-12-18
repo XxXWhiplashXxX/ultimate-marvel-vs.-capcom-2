@@ -39,7 +39,7 @@ static void draw_text(int col, int line, const char* s, uint32_t color) {
 
 static const char* const labels[ACTIONS] = {
     "UP", "DOWN", "LEFT", "RIGHT", "LIGHT PUNCH", "HEAVY PUNCH", "ASSIST 1",
-    "LIGHT KICK", "HEAVY KICK", "ASSIST 2", "START", "COIN",
+    "LIGHT KICK", "HEAVY KICK", "ASSIST 2", "MEDIUM PUNCH", "MEDIUM KICK", "START", "COIN",
 };
 
 /* CONTROLS has the keys and ROW_DEFAULTS, DISPLAY the picture's rows and the pacing's, SETTINGS the rest; NETPLAY is
@@ -53,7 +53,8 @@ enum {
 };
 enum {
     ROW_DEFAULTS = ACTIONS, ROW_RENDERER, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_FULL, ROW_RATE, ROW_VSYNC, ROW_VRR,
-    ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_UNLOCK, ROW_REGION, ROW_TEST, ROW_RESTART, ROW_UPDATE, ROW_DONE, ROW_EXIT, ROWS
+    ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_UNLOCK, ROW_MEDIUMS, ROW_LIGHTS, ROW_NAMES, ROW_REGION,
+    ROW_TEST, ROW_RESTART, ROW_UPDATE, ROW_DONE, ROW_EXIT, ROWS
 };
 
 /* a row left out: the sound's mode but on Windows */
@@ -365,6 +366,8 @@ static const char* setting(int a, char* buf, size_t size) {
                  fullscreen_kind() == FULL_EXCLUSIVE ? "" : "  (EXCLUSIVE ONLY)");
     } else if (a == ROW_UNLOCK) {
         snprintf(buf, size, "%s", unlock_saved() ? "ON" : "OFF");
+    } else if (a >= ROW_MEDIUMS && a <= ROW_NAMES) {      /* mediums mod */
+        snprintf(buf, size, "%s", input_mod_on(a - ROW_MEDIUMS) ? "ON" : "OFF");
     } else if (a == ROW_UPDATE) {
         snprintf(buf, size, "%s", update_remind() ? "ON" : "OFF");
     } else if (a == ROW_OUTPUT) {
@@ -459,6 +462,9 @@ static const char* row_name(int a) {
     case ROW_MODE: return "MODE";
     case ROW_VOLUME: return "VOLUME";
     case ROW_UNLOCK: return "UNLOCK ALL*";
+    case ROW_MEDIUMS: return "MP AND MK";
+    case ROW_LIGHTS: return "LIGHT, LIGHT";
+    case ROW_NAMES: return "ASSIST NAMES";
     case ROW_REGION: return "REGION*";
     case ROW_TEST: return "TEST MENU";
     case ROW_RESTART: return changes_waiting() ? "RESTART TO TAKE THE CHANGES" : "RESTART THE GAME";
@@ -968,6 +974,8 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         }
     } else if ((left || right || enter) && row == ROW_UNLOCK) {
         config_set("unlock", unlock_saved() ? "off" : "all");
+    } else if ((left || right || enter) && row >= ROW_MEDIUMS && row <= ROW_NAMES) {     /* mediums mod */
+        input_mod_turn(row - ROW_MEDIUMS);
     } else if (enter && row == ROW_TEST) {
         close_menu();
         ask = MENU_ASK_TEST;

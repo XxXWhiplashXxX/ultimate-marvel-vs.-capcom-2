@@ -62,6 +62,9 @@ typedef struct PDS_VIBPARAM {
 #define PDD_DGT_TX	( 1 << 10 )
 #define PDD_DGT_TR	( 1 << 16 )
 #define PDD_DGT_TL	( 1 << 17 )
+#define PDD_DGT_MP	( 1 << 18 )	/* mediums mod: medium punch (no real pad has it) */
+#define PDD_DGT_NO_LL	( 1 << 20 )	/* mediums mod: light, light switched off */
+#define PDD_DGT_MK	( 1 << 19 )	/* mediums mod: medium kick (no real pad has it) */
 
 /* what syCblCheck finds on the video cable */
 #define SYE_CBL_NTSC	0

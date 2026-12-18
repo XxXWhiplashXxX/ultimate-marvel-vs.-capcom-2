@@ -15,7 +15,9 @@
 const INPUT_ACTION input_actions[ACTIONS] = {
     { "up", JVS_UP },      { "down", JVS_DOWN }, { "left", JVS_LEFT }, { "right", JVS_RIGHT },
     { "b1", JVS_B1 },      { "b2", JVS_B2 },     { "b3", JVS_B3 },     { "b4", JVS_B4 },
-    { "b5", JVS_B5 },      { "b6", JVS_B6 },     { "start", JVS_START }, { "coin", 0 },
+    { "b5", JVS_B5 },      { "b6", JVS_B6 },
+    { "mp", JVS_MP },      { "mk", JVS_MK },     /* mediums mod */
+    { "start", JVS_START }, { "coin", 0 },
 };
 
 BINDING bindings[2][ACTIONS][MAX_BINDINGS];
@@ -27,24 +29,42 @@ static SDL_Gamepad* pads[2];
 #define AXIS(a, dir) { BIND_AXIS, SDL_GAMEPAD_AXIS_##a, dir }
 
 /* shoulders and triggers last, so an arcade stick's two rows match the cabinet's */
-static const BINDING pad_defaults[ACTIONS][4] = {
+/* mediums mod: this mod's layout, a set for each player; the second has the stick as well as the d-pad */
+static const BINDING pad_defaults[2][ACTIONS][4] = {{
+    { BUTTON(DPAD_UP) },
+    { BUTTON(DPAD_DOWN) },
+    { BUTTON(DPAD_LEFT) },
+    { BUTTON(DPAD_RIGHT) },
+    { BUTTON(WEST) },               /* light punch */
+    { AXIS(RIGHT_TRIGGER, 1) },     /* heavy punch */
+    { BUTTON(RIGHT_SHOULDER) },     /* assist 1 */
+    { BUTTON(SOUTH) },              /* light kick */
+    { AXIS(LEFT_TRIGGER, 1) },      /* heavy kick */
+    { BUTTON(LEFT_SHOULDER) },      /* assist 2 */
+    { BUTTON(NORTH) },              /* medium punch */
+    { BUTTON(EAST) },               /* medium kick */
+    { BUTTON(START) },
+    { BUTTON(BACK) },
+}, {
     { BUTTON(DPAD_UP), AXIS(LEFTY, -1) },
     { BUTTON(DPAD_DOWN), AXIS(LEFTY, 1) },
     { BUTTON(DPAD_LEFT), AXIS(LEFTX, -1) },
     { BUTTON(DPAD_RIGHT), AXIS(LEFTX, 1) },
-    { BUTTON(WEST) },
-    { BUTTON(NORTH) },
-    { BUTTON(RIGHT_SHOULDER), BUTTON(LEFT_SHOULDER) },
-    { BUTTON(SOUTH) },
-    { BUTTON(EAST) },
-    { AXIS(RIGHT_TRIGGER, 1), AXIS(LEFT_TRIGGER, 1) },
+    { BUTTON(WEST) },               /* light punch */
+    { AXIS(RIGHT_TRIGGER, 1) },     /* heavy punch */
+    { BUTTON(RIGHT_SHOULDER) },     /* assist 1 */
+    { BUTTON(SOUTH) },              /* light kick */
+    { AXIS(LEFT_TRIGGER, 1) },      /* heavy kick */
+    { BUTTON(LEFT_SHOULDER) },      /* assist 2 */
+    { BUTTON(NORTH) },              /* medium punch */
+    { BUTTON(EAST) },               /* medium kick */
     { BUTTON(START) },
     { BUTTON(BACK) },
-};
+}};
 
 static const BINDING key_defaults[2][ACTIONS] = {
-    { KEY(UP), KEY(DOWN), KEY(LEFT), KEY(RIGHT), KEY(A), KEY(S), KEY(D), KEY(Z), KEY(X), KEY(C), KEY(1), KEY(5) },
-    { KEY(I), KEY(K), KEY(J), KEY(L), KEY(R), KEY(T), KEY(Y), KEY(F), KEY(G), KEY(H), KEY(2), { BIND_NONE } },
+    { KEY(UP), KEY(DOWN), KEY(LEFT), KEY(RIGHT), KEY(C), KEY(Z), KEY(V), KEY(D), KEY(A), KEY(F), KEY(X), KEY(S), KEY(RETURN), KEY(APOSTROPHE) },
+    { KEY(HOME), KEY(END), KEY(DELETE), KEY(PAGEDOWN), KEY(E), KEY(Q), KEY(R), KEY(3), KEY(1), KEY(4), KEY(W), KEY(2), KEY(BACKSPACE), KEY(EQUALS) },
 };
 
 void input_defaults(int pl, int action) {
@@ -53,8 +73,8 @@ void input_defaults(int pl, int action) {
     if (key_defaults[pl][action].type != BIND_NONE) {
         bindings[pl][action][n++] = key_defaults[pl][action];
     }
-    for (i = 0; i < 4 && pad_defaults[action][i].type != BIND_NONE && n < MAX_BINDINGS; i++) {
-        bindings[pl][action][n++] = pad_defaults[action][i];
+    for (i = 0; i < 4 && pad_defaults[pl][action][i].type != BIND_NONE && n < MAX_BINDINGS; i++) {
+        bindings[pl][action][n++] = pad_defaults[pl][action][i];
     }
 }
 
@@ -271,6 +291,44 @@ int input_held(int pl, const BINDING* b) {
         return pads[pl] != NULL && SDL_GetGamepadAxis(pads[pl], b->code) * b->dir > 16384;
     }
     return 0;
+}
+
+/* mediums mod: the switches of F1's SETTINGS, kept in mvc2.cfg */
+static const char* const mod_keys[MOD_SWITCHES] = { "medium_buttons", "light_light", "assist_names" };
+static int mod_off[MOD_SWITCHES], mod_read;
+
+int input_mod_on(int which) {
+    if (!mod_read) {
+        int i;
+        for (i = 0; i < MOD_SWITCHES; i++) {
+            const char* v = config_get(mod_keys[i]);
+            mod_off[i] = v != NULL && strcmp(v, "off") == 0;
+        }
+        mod_read = 1;
+    }
+    return !mod_off[which];
+}
+
+void input_mod_turn(int which) {
+    mod_off[which] = input_mod_on(which);
+    config_set(mod_keys[which], mod_off[which] ? "off" : "on");
+}
+
+/* off, the medium buttons do nothing; light, light's switch goes to the game as a bit of the player's own controls, so
+   netplay's other side and its rollback see the same */
+void mod_assist_names_set(int on);      /* nl_am.c */
+
+void input_mod(HOST_INPUT* in) {
+    int pl;
+    mod_assist_names_set(input_mod_on(MOD_NAMES));
+    for (pl = 0; pl < 2; pl++) {
+        if (!input_mod_on(MOD_MEDIUMS)) {
+            in->player[pl] &= ~(uint32_t)(JVS_MP | JVS_MK);
+        }
+        if (!input_mod_on(MOD_LIGHTS)) {
+            in->player[pl] |= JVS_NO_LL;
+        }
+    }
 }
 
 void input_read(HOST_INPUT* in) {

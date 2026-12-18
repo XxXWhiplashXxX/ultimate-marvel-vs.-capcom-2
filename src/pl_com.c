@@ -53,6 +53,7 @@ static Uint8 com_hold_start( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint1
 static Uint8 com_hold_wait( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 com_hold_release( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 com_hold_retry( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
+static int med_pair_ck( Uint16 word, Uint16 sw );	/* mediums mod */
 static Uint8 com_sw_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 com_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 sp_ok_cut_ck( PLAYER_WORK *pl_w );
@@ -451,9 +452,9 @@ Uint8 pl_change_ck( PLAYER_WORK *pl_w )
 #endif
 		{
 			no = 1 ;
-			if( !sw_now_ck( pl_w, 0x0240, &sw, 0 ) ){
-				no = 2 ;
-				if( !sw_now_ck( pl_w, 0x0120, &sw, 0 ) ) return 0 ;
+			if( !sw_now_ck( pl_w, 0x0240, &sw, 0 ) || ( pl_w->pl_now_lvbt & KEY_MEDIUM ) ){	/* mediums mod: real lights only */
+				no = 2 ;	/* mediums mod: MP+MK as well as HP+HK */
+				if( !sw_now_ck( pl_w, 0x0120, &sw, 0 ) && !sw_now_ck( pl_w, KEY_MEDIUM, &sw, 0 ) ) return 0 ;
 			}
 		}
 	}
@@ -619,11 +620,16 @@ static Uint8 com_nml_sw( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw )
 	Uint16 sw ;
 
 	if( -- cw->timer <= 0 ) return cw->step = 0 ;
-	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) & com[cw->cnt + 4] ;
+	sw = ( ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ) & com[cw->cnt + 4] ;	/* mediums mod: | pl_sw_now, for a medium while its light is held */
+	if( !sw && com[cw->cnt + 4] == ( KEY_HP | KEY_LK ) && ( pl_w->pl_sw_now & KEY_MP ) ){	/* mediums mod: MP just before LK */
+		cw->step ++ ;
+		return 0 ;
+	}
 	if( !sw ) return 0 ;
 	else {
 		if( ( com[1] & COM_ALL_SW ) == COM_ALL_SW ){
 			if( sw == com[cw->cnt + 4] ) return com_sw_ok( pl_w, com, cw, sw ) ;
+			if( med_pair_ck( ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now, com[cw->cnt + 4] ) ) return com_sw_ok( pl_w, com, cw, com[cw->cnt + 4] ) ;	/* mediums mod */
 			cw->step ++ ;
 		} else if( ( com[1] & COM_SW_NOW ) == COM_SW_NOW ) return com_ok( pl_w, com, cw, sw ) ;
 		else return com_sw_ok( pl_w, com, cw, sw ) ;
@@ -907,6 +913,7 @@ static Uint8 com_seq_sw( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw )
 	else {
 		if( ( com[1] & COM_ALL_SW ) == COM_ALL_SW ){
 			if( sw == com[cw->cnt + 4] ) return com_sw_ok( pl_w, com, cw, sw ) ;
+			if( med_pair_ck( pl_w->pl_sw_now, com[cw->cnt + 4] ) ) return com_sw_ok( pl_w, com, cw, com[cw->cnt + 4] ) ;	/* mediums mod */
 			cw->step ++ ;
 		} else if( ( com[1] & COM_SW_NOW ) == COM_SW_NOW ) return com_ok( pl_w, com, cw, sw ) ;
 		else return com_sw_ok( pl_w, com, cw, sw ) ;
@@ -1116,6 +1123,23 @@ void com_sw_set( PLAYER_WORK *pl_w, COM_WORK *cw )
 	if( cw->sw & 0x0060 ) pl_w->atck_pk = 1 ;
 }
 
+/*==============================================================*/
+/*			Mediums mod: the pairs with a medium that stand		*/
+/*			for the asked pair: L+M for two punches or two		*/
+/*			kicks, and MP+LK for HP+LK. Those with a heavy		*/
+/*			need nothing, as a medium has its light's bit		*/
+/*==============================================================*/
+static int med_pair_ck( Uint16 word, Uint16 sw )
+{
+	Uint16 pair ;
+
+	if( sw == KEY_PUNCH ) pair = KEY_LP_REAL | KEY_MP ;
+	else if( sw == KEY_KICK ) pair = KEY_LK_REAL | KEY_MK ;
+	else if( sw == ( KEY_HP | KEY_LK ) ) pair = KEY_MP | KEY_LK_REAL ;
+	else return 0 ;
+	return ( word & pair ) == pair ;
+}
+
 /****************************************************************/
 /*			Buttons pressed together: each of sw newly down		*/
 /*			this frame or the one before						*/
@@ -1123,6 +1147,7 @@ void com_sw_set( PLAYER_WORK *pl_w, COM_WORK *cw )
 Uint8 sw_on_ck( PLAYER_WORK *pl_w, Uint16 sw, Uint16 *now )
 {
 	if( ( *now = ( ( pl_w->pl_old_lvbt ^ pl_w->pl_last_lvbt ) | ( pl_w->pl_new_lvbt ^ pl_w->pl_last_lvbt ) ) & sw ) == sw ) return 1 ;
+	if( med_pair_ck( ( pl_w->pl_old_lvbt ^ pl_w->pl_last_lvbt ) | ( pl_w->pl_new_lvbt ^ pl_w->pl_last_lvbt ), sw ) ){ *now = sw ; return 1 ; }	/* mediums mod */
 	return 0 ;
 }
 
@@ -1134,6 +1159,7 @@ Uint8 sw_now_ck( PLAYER_WORK *pl_w, Uint16 sw, Uint16 *now, Uint8 no )
 		return 0 ;
 	}
 	if( ( *now = pl_w->pl_now_lvbt & sw ) == sw ) return 1 ;
+	if( med_pair_ck( pl_w->pl_now_lvbt, sw ) ){ *now = sw ; return 1 ; }	/* mediums mod */
 	return 0 ;
 }
 
@@ -1151,7 +1177,7 @@ int sw_renda_ck( PLAYER_WORK *pl_w )
 {
 	if( pl_w->team_no ) return 0 ;
 	if( pl_w->cpu_flag ) return cpu_renda_ck( pl_w ) ;
-	else if( pl_w->pl_now_lvbt & KEY_ATCK ) return 1 ;
+	else if( pl_w->pl_now_lvbt & KEY_NML ) return 1 ;	/* mediums mod: was KEY_ATCK */
 	return 0 ;
 }
 
@@ -1160,7 +1186,7 @@ int lever_sw_renda_ck( PLAYER_WORK *pl_w )
 {
 	if( pl_w->team_no ) return 0 ;
 	if( pl_w->cpu_flag ) return cpu_renda_ck( pl_w ) ;
-	else if( pl_w->pl_now_lvbt & ( KEY_LEVER | KEY_ATCK ) ) return 1 ;
+	else if( pl_w->pl_now_lvbt & ( KEY_LEVER | KEY_NML ) ) return 1 ;	/* mediums mod: was KEY_ATCK */
 	return 0 ;
 }
 

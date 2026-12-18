@@ -1601,7 +1601,7 @@ static void hofuku_init( PLAYER_WORK *pl_w, PL14_LOCAL_W *lw )
 /*--------------------------------------------------------------*/
 static void hofuku_move( PLAYER_WORK *pl_w, PL14_LOCAL_W *lw )
 {
-	if( ( pl_w->pl_sw_new & KEY_ATCK ) && pl_nml_atck_ck( pl_w ) ) return ;
+	if( ( pl_w->pl_sw_new & KEY_NML ) && pl_nml_atck_ck( pl_w ) ) return ;
 	pl_w->pos.x += pl_w->spd.x ;
 	pl_w->spd.x += pl_w->acc.x ;
 	pl_char_move( pl_w ) ;

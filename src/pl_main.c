@@ -982,7 +982,7 @@ static void act_guard_end( PLAYER_WORK *pl_w )
 	if( pl_w->guard_back_flag >= 0 ){
 		if( pl_dash_set( pl_w ) ) return ;
 		if( pl_sjump_set( pl_w ) ) return ;
-		if( pl_w->pl_new_lvbt & KEY_ATCK ){
+		if( pl_w->pl_new_lvbt & KEY_NML ){	/* mediums mod: was KEY_ATCK */
 			pl_stand_ret( pl_w ) ;
 			return ;
 		}

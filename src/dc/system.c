@@ -209,6 +209,8 @@ static void pad_read( void )
 				if( on & PDD_DGT_TR ) sw |= KEY_A2 ;
 				if( on & PDD_DGT_TZ ) sw |= KEY_A1 ;
 				if( on & PDD_DGT_TC ) sw |= KEY_A2 ;
+				if( on & PDD_DGT_MP ) sw |= KEY_MP ;	/* mediums mod: medium punch */
+				if( on & PDD_DGT_MK ) sw |= KEY_MK ;	/* mediums mod: medium kick */
 				sw_work[i].now = sw ;
 			} else {
 				sw_work[i].now = 0 ;
@@ -1362,8 +1364,11 @@ void pl_sw_config_sub( int side )
 		}
 	}
 	pl_work[side].pad_sw.old = pl_work[side].pad_sw.now ;
-	pl_work[side].pad_sw.now = sw | ( sw_work[side].now & ( KEY_START | KEY_LEVER ) ) ;
+	sw |= sw_work[side].now & ( KEY_START | KEY_LEVER | KEY_MEDIUM ) ;	/* mediums mod: the mediums go straight through */
+	if( port_peri[side]->on & PDD_DGT_NO_LL ) sw |= KEY_NO_LL ;	/* mediums mod: the side's own switch */
+	pl_work[side].pad_sw.now = KEY_MED_WORD( sw ) ;
 	pl_work[side].pad_sw.on = ~pl_work[side].pad_sw.old & pl_work[side].pad_sw.now ;
+	pl_work[side].pad_sw.on = KEY_MED_ADD( pl_work[side].pad_sw.on ) ;	/* mediums mod: a light pressed while its medium is held, or the other way round, is a press too */
 	pl_work[side].pad_sw.off = ~pl_work[side].pad_sw.now & pl_work[side].pad_sw.old ;
 }
 
@@ -1385,7 +1390,10 @@ void pl_sw_config_sub2( int side )
 		}
 	}
 	pl_work[side].pad_sw.old = pl_work[side].pad_sw.now ;
-	pl_work[side].pad_sw.now = sw | ( sw_work[side].now & ( KEY_START | KEY_LEVER ) ) ;
+	sw |= sw_work[side].now & ( KEY_START | KEY_LEVER | KEY_MEDIUM ) ;	/* mediums mod: the mediums go straight through */
+	if( port_peri[side]->on & PDD_DGT_NO_LL ) sw |= KEY_NO_LL ;	/* mediums mod: the side's own switch */
+	pl_work[side].pad_sw.now = KEY_MED_WORD( sw ) ;
 	pl_work[side].pad_sw.on = ~pl_work[side].pad_sw.old & pl_work[side].pad_sw.now ;
+	pl_work[side].pad_sw.on = KEY_MED_ADD( pl_work[side].pad_sw.on ) ;	/* mediums mod: a light pressed while its medium is held, or the other way round, is a press too */
 	pl_work[side].pad_sw.off = ~pl_work[side].pad_sw.now & pl_work[side].pad_sw.old ;
 }

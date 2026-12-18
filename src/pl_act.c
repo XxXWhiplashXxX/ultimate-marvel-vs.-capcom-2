@@ -82,7 +82,7 @@ void pl_stand_ret( PLAYER_WORK *pl_w )
 	if( pl_w->pl_sw_new & ( KEY_HP | KEY_HK ) ){
 		if( pl_cmd_atck_ck( pl_w ) ) return ;
 	}
-	if( pl_w->pl_sw_new & KEY_ATCK ){
+	if( pl_w->pl_sw_new & KEY_NML ){	/* mediums mod: was KEY_ATCK */
 		if( pl_nml_atck_ck( pl_w ) ) return ;
 	}
 	pl_act_set( pl_w, N_STAND ) ;
@@ -170,7 +170,7 @@ int pl_walk_ck( PLAYER_WORK *pl_w, int now )
 Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 {
 	Uint16 sw, bit ;
-	Sint8 no ;
+	Sint8 no = -1 ;	/* mediums mod: set from the start, as it is looked at before every button is */
 	Sint8 *tbl ;
 	PLAYER_WORK *em ;
 
@@ -179,13 +179,18 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	if( pl_w->pl_stance == STANCE_AIR && pl_w->pos.y < pl_w->ground_y ) return 0 ;
 	sw = pl_w->pl_now_lvbt ;
 	if( pl_w->act_st == N_NML_ATCK ) sw |= pl_w->pl_stop_now ;
-	if( !( sw &= KEY_ATCK ) ) return 0 ;
+	if( !( sw &= KEY_NML ) ) return 0 ;	/* mediums mod: was KEY_ATCK */
 	if( pl_w->act_st == N_NML_ATCK ){
 		if( !pl_w->chain_tbl ) return 0 ;
 		if( pl_w->cg_atck_flag & CG_ATCK_NG || !pl_w->hit_flag ) return 0 ;
 		tbl = pl_w->chain_tbl ;
 		if( sw & KEY_LP ){ no = tbl[0] ; bit = KEY_LP ; }
 		if( sw & KEY_LK ){ no = tbl[2] ; bit = KEY_LK ; }
+		/* mediums mod: with light, light switched off, a light never goes on to a medium (the computer's still does) */
+		if( no == 1 && ( pl_w->pad_sw.now & KEY_NO_LL ) && !pl_w->cpu_flag ) no = -1 ;
+		/* mediums mod: a medium goes where the light would, but never down to another light */
+		if( sw & KEY_MP ){ no = tbl[0] ; bit = KEY_MP ; if( no == 0 ) no = 1 ; }
+		if( sw & KEY_MK ){ no = tbl[2] ; bit = KEY_MK ; if( no == 0 ) no = 1 ; }
 		if( sw & KEY_HP ){ no = tbl[1] ; bit = KEY_HP ; }
 		if( sw & KEY_HK ){ no = tbl[3] ; bit = KEY_HK ; }
 		if( no == -1 ) return 0 ;
@@ -194,15 +199,17 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	} else {
 		if( sw & KEY_LP ){ no = 0 ; bit = KEY_LP ; }
 		if( sw & KEY_LK ){ no = 0 ; bit = KEY_LK ; }
+		if( sw & KEY_MP ){ no = 1 ; bit = KEY_MP ; }	/* mediums mod: straight to the medium */
+		if( sw & KEY_MK ){ no = 1 ; bit = KEY_MK ; }
 		if( sw & KEY_HP ){ no = 2 ; bit = KEY_HP ; }
 		if( sw & KEY_HK ){ no = 2 ; bit = KEY_HK ; }
 	}
 	if( !jump_atck_ck( pl_w ) ) return 0 ;
 	pl_w->nml_no = no ;
 	pl_w->atck_lever = pl_w->pl_sw_new & KEY_LEVER ;
-	if( bit & KEY_PUNCH ) pl_w->atck_pk = 0 ;
+	if( bit & ( KEY_PUNCH | KEY_MP ) ) pl_w->atck_pk = 0 ;	/* mediums mod: MP is a punch */
 	else pl_w->atck_pk = 1 ;
-	if( bit & KEY_LIGHT ) pl_w->atck_level = 0 ;
+	if( bit & ( KEY_LIGHT | KEY_MEDIUM ) ) pl_w->atck_level = 0 ;	/* mediums mod: as light, light has it: no throws */
 	else pl_w->atck_level = 1 ;
 	if( pl_w->act_st != N_DASH && pl_w->act_st != N_BACK_DASH && !pl_w->speed_up_flag ){
 		if( em = pl_tbl_catch_ck( pl_w ) ){

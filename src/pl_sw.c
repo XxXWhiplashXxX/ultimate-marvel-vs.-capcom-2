@@ -136,7 +136,12 @@ void pl_sw_copy( void )
 	int i ;
 
 	for( i = 0 ; i < 6 ; i ++ ) pl_work[i].side_sw = sw_work[i & 1] ;
-	for( i = 0 ; i < 6 ; i ++ ) pl_work[i].pad_sw = sw_work[i & 1] ;
+	for( i = 0 ; i < 6 ; i ++ ){
+		pl_work[i].pad_sw = sw_work[i & 1] ;
+		pl_work[i].pad_sw.now = KEY_MED_WORD( sw_work[i & 1].now & 0xfffc & ~KEY_NO_LL ) ;	/* mediums mod */
+		pl_work[i].pad_sw.on = KEY_MED_WORD( sw_work[i & 1].on & 0xfffc & ~KEY_NO_LL ) ;
+		if( sw_work[i & 1].now & 0x0002 ) pl_work[i].pad_sw.now |= KEY_NO_LL ;	/* JVS_NO_LL */
+	}
 }
 #else
 /* the home game's: the button config makes pad_sw, and the training's dummy is given its lever */

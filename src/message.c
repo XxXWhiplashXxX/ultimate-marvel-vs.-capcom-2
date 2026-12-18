@@ -158,7 +158,7 @@ static const PRINT_FONT print_font_tbl[14] = {
 	{ 0xff99ff00, 16.0f, 8.0f },
 } ;
 
-static const MES_FONT mes_font_tbl[57] = {
+static const MES_FONT mes_font_tbl[58] = {
 	{ { 0, 0, 0, 0 }, 16.0f, 16.0f, 1.0f },
 	{ { 1, 1, 1, 1 }, 16.0f, 16.0f, 1.0f },
 	{ { 2, 2, 2, 2 }, 16.0f, 16.0f, 1.0f },
@@ -216,6 +216,7 @@ static const MES_FONT mes_font_tbl[57] = {
 	{ { 0, 0, 50, 50 }, 16.0f, 4.0f, 1.0f },
 	{ { 0, 0, 51, 51 }, 16.0f, 4.0f, 1.0f },
 	{ { 52, 52, 52, 52 }, 16.0f, 4.0f, 1.0f },
+	{ { 0, 0, 0, 0 }, 12.0f, 4.0f, 1.0f },	/* mediums mod: the assists' names */
 } ;
 
 /* the versus record (the home game draws it; the arcade keeps its tables): the colours of the

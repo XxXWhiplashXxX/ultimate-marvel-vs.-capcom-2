@@ -736,8 +736,10 @@ void pl_sw_set( PLAYER_WORK *pl_w )
 	pl_w->pl_old2_lvbt = pl_w->pl_old_lvbt ;
 	pl_w->pl_old_lvbt = pl_w->pl_last_lvbt ;
 	pl_w->pl_last_lvbt = pl_w->pl_sw_old = pl_w->pl_new_lvbt ;
-	pl_w->pl_new_lvbt = pl_w->pl_sw_new = pl_w->pad_sw.now & ( KEY_START | KEY_LEVER | KEY_BUTTON ) ;
-	pl_w->pl_now_lvbt = pl_w->pl_sw_now = pl_w->pl_new_lvbt & ~pl_w->pl_last_lvbt ;
+	pl_w->pl_new_lvbt = pl_w->pl_sw_new = pl_w->pad_sw.now & ( KEY_START | KEY_LEVER | KEY_BUTTON | KEY_EXTRA ) ;	/* mediums mod: MP, MK */
+	if( pl_w->cpu_flag ) pl_w->pl_new_lvbt = pl_w->pl_sw_new = pl_w->pl_new_lvbt & ~KEY_EXTRA ;	/* mediums mod: the computer's word may hold stray low bits */
+	pl_w->pl_now_lvbt = pl_w->pl_new_lvbt & ~pl_w->pl_last_lvbt ;
+	pl_w->pl_now_lvbt = pl_w->pl_sw_now = KEY_MED_ADD( pl_w->pl_now_lvbt ) ;	/* mediums mod: a medium pressed while its light is held, or the other way round */
 	if( pl_w->pl_dir ){
 		if( pl_w->pl_sw_new & ( KEY_LEFT | KEY_RIGHT ) ) pl_w->pl_sw_new = pl_w->pl_sw_new ^ ( KEY_LEFT | KEY_RIGHT ) ;
 		if( pl_w->pl_sw_now & ( KEY_LEFT | KEY_RIGHT ) ) pl_w->pl_sw_now = pl_w->pl_sw_now ^ ( KEY_LEFT | KEY_RIGHT ) ;
@@ -1066,12 +1068,12 @@ static void stage_end_l( PLAYER_WORK *pl_w, PLAYER_WORK *em, SCR_WORK *sw )
 static void lever_clear( PLAYER_WORK *pl_w )
 {
 	pl_w->atck_ng_timer = 2 ;
-	pl_w->pl_new_lvbt &= KEY_BUTTON ;
-	pl_w->pl_now_lvbt &= KEY_BUTTON ;
-	pl_w->pl_last_lvbt &= KEY_BUTTON ;
-	pl_w->pl_sw_new &= KEY_BUTTON ;
-	pl_w->pl_sw_now &= KEY_BUTTON ;
-	pl_w->pl_sw_old &= KEY_BUTTON ;
+	pl_w->pl_new_lvbt &= KEY_BUTTON | KEY_EXTRA ;
+	pl_w->pl_now_lvbt &= KEY_BUTTON | KEY_EXTRA ;
+	pl_w->pl_last_lvbt &= KEY_BUTTON | KEY_EXTRA ;
+	pl_w->pl_sw_new &= KEY_BUTTON | KEY_EXTRA ;
+	pl_w->pl_sw_now &= KEY_BUTTON | KEY_EXTRA ;
+	pl_w->pl_sw_old &= KEY_BUTTON | KEY_EXTRA ;
 }
 
 /****************************************************************/

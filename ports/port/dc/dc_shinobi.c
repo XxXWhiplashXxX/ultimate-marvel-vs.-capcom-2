@@ -129,6 +129,7 @@ static const struct {
     { JVS_UP, PDD_DGT_KU }, { JVS_DOWN, PDD_DGT_KD }, { JVS_LEFT, PDD_DGT_KL }, { JVS_RIGHT, PDD_DGT_KR },
     { JVS_START, PDD_DGT_ST }, { JVS_B1, PDD_DGT_TX }, { JVS_B2, PDD_DGT_TY }, { JVS_B3, PDD_DGT_TL },
     { JVS_B4, PDD_DGT_TA }, { JVS_B5, PDD_DGT_TB }, { JVS_B6, PDD_DGT_TR },
+    { JVS_MP, PDD_DGT_MP }, { JVS_MK, PDD_DGT_MK }, { JVS_NO_LL, PDD_DGT_NO_LL },   /* mediums mod */
 };
 
 void pdInitPeripheral(Sint32 logic, void* recvbuf, void* sendbuf) {

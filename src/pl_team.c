@@ -563,7 +563,7 @@ static void team_hyper_ck( void )
 	for( i = 0 ; i < 2 ; i ++ ){
 		w = vs_sys_work.team_w[i][0] ;
 		if( old & 1 << w->pl_no && !( vs_sys_work.team_hyper_flag & 1 << w->pl_no ) ){
-			w->pl_new_lvbt = w->pl_last_lvbt = w->pad_sw.now & ( KEY_LEVER | KEY_BUTTON | KEY_START ) ;
+			w->pl_new_lvbt = w->pl_last_lvbt = w->pad_sw.now & ( KEY_LEVER | KEY_BUTTON | KEY_START | KEY_EXTRA ) ;	/* mediums mod */
 		}
 	}
 }

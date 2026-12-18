@@ -972,6 +972,132 @@ decide :
 }
 
 /*==============================================================*/
+/*			Mediums mod: the move each assist type does			*/
+/*			(plXX_sp_assist), in one or two lines, written		*/
+/*			over the types' plates								*/
+/*==============================================================*/
+#ifdef TARGET_DC	/* the home game's screen can be moved */
+#define NAME_ADJ_X	option_w.adjust_x
+#define NAME_ADJ_Y	option_w.adjust_y
+#else
+#define NAME_ADJ_X	0.0f
+#define NAME_ADJ_Y	0.0f
+#endif
+static const char *const assist_name_tbl[0x3b][3][2] = {
+	{ { "Shoryuken", "" }, { "Hadouken", "" }, { "Tatsumaki", "Senpuukyaku" } },	/* 00 */
+	{ { "Double", "Lariat" }, { "Flying", "Powerbomb" }, { "Aerial", "Russian Slam" } },	/* 01 */
+	{ { "Somersault", "Kick" }, { "Sonic Boom", "" }, { "Sonic Boom", "" } },	/* 02 */
+	{ { "Shadow Blade", "" }, { "Soul Fist", "" }, { "Soul Fist", "" } },	/* 03 */
+	{ { "Cobra Blow", "" }, { "Mummy Drop", "" }, { "Coffin Dance", "" } },	/* 04 */
+	{ { "Ame no", "Murakumo" }, { "Vajra", "" }, { "Formation A", "" } },	/* 05 */
+	{ { "Optic Blast", "" }, { "Gene Splice", "" }, { "Cyclone Kick", "" } },	/* 06 */
+	{ { "Berserker", "Barrage" }, { "Tornado Claw", "" }, { "Drill Claw", "" } },	/* 07 */
+	{ { "Psy-Blade", "" }, { "Psy-Blast", "" }, { "Psy-Blast", "" } },	/* 08 */
+	{ { "Ice Beam", "" }, { "Ice Avalanche", "" }, { "Ice Beam", "" } },	/* 09 */
+	{ { "Rising", "Repeat Punch" }, { "Repeating", "Punches" }, { "Power Drain", "" } },	/* 0a */
+	{ { "Shield Slash", "" }, { "Stars &", "Stripes" }, { "Charging Star", "" } },	/* 0b */
+	{ { "Web Ball", "" }, { "Web Swing", "" }, { "Spider Sting", "" } },	/* 0c */
+	{ { "Gamma Slam", "" }, { "Gamma Charge", "" }, { "Gamma Charge", "(Rising)" } },	/* 0d */
+	{ { "Venom Fang", "" }, { "Venom Rush", "" }, { "Standing", "Attack" } },	/* 0e */
+	{ { "Photon Shot", "" }, { "Molecular", "Shield" }, { "Plasma Beam", "" } },	/* 0f */
+	{ { "Throw", "" }, { "Kick", "" }, { "Gustaff Fire", "" } },	/* 10 */
+	{ { "Heal", "" }, { "Charging", "Stars" }, { "Grenade", "Launcher" } },	/* 11 */
+	{ { "Shiden", "" }, { "Guren", "" }, { "Shiden", "" } },	/* 12 */
+	{ { "Sublimation", "" }, { "Throw", "" }, { "Power Up", "" } },	/* 13 */
+	{ { "Healing Peach", "" }, { "Shienbu", "" }, { "Seiten", "Rengeki" } },	/* 14 */
+	{ { "Bite", "" }, { "Bite", "" }, { "Kaze no", "Sakebi" } },	/* 15 */
+	{ { "Bone-merang", "" }, { "Towering", "Spine" }, { "Ricochet", "Slash" } },	/* 16 */
+	{ { "Viper Beam", "" }, { "Psimitar", "" }, { "Electrap", "" } },	/* 17 */
+	{ { "", "" }, { "", "" }, { "", "" } },	/* 18 */
+	{ { "", "" }, { "", "" }, { "", "" } },	/* 19 */
+	{ { "", "" }, { "", "" }, { "", "" } },	/* 1a */
+	{ { "Kikou Ken", "" }, { "Tenshoukyaku", "" }, { "Sen'en Shuu", "" } },	/* 1b */
+	{ { "Charged", "Mega Buster" }, { "Mega Uppercut", "" }, { "Charged", "Mega Buster" } },	/* 1c */
+	{ { "Roll Buster", "" }, { "Flowers", "" }, { "Flowers", "" } },	/* 1d */
+	{ { "Gou Hadouken", "" }, { "Gou", "Shouryuuken" }, { "Tatsumaki", "Zankuukyaku" } },	/* 1e */
+	{ { "Smile &", "Missile" }, { "Cheer & Fire", "" }, { "Shyness &", "Strike" } },	/* 1f */
+	{ { "Delta Kick", "" }, { "Sand Splash", "" }, { "Cat Spike", "" } },	/* 20 */
+	{ { "Sonic Boom", "" }, { "Somersault", "Shell" }, { "Sonic Boom", "" } },	/* 21 */
+	{ { "Shououken", "" }, { "Hadouken", "" }, { "Shunpukyaku", "" } },	/* 22 */
+	{ { "Gadouken", "" }, { "Kouryuuken", "" }, { "Premium Sign", "" } },	/* 23 */
+	{ { "Cannon Spike", "" }, { "Spiral Arrow", "" }, { "Axle Spin", "Knuckle" } },	/* 24 */
+	{ { "Yoga Fire", "" }, { "Yoga Flame", "" }, { "Yoga Blast", "" } },	/* 25 */
+	{ { "Psycho Shot", "" }, { "Psycho Field", "" }, { "Double", "Knee Press" } },	/* 26 */
+	{ { "Shouryuuken", "" }, { "Hadouken", "" }, { "Tatsumaki", "Senpuukyaku" } },	/* 27 */
+	{ { "Kinetic Card", "" }, { "Cajun Slash", "" }, { "Crouching HP", "" } },	/* 28 */
+	{ { "Earthquake", "Punch" }, { "Juggernaut", "Punch" }, { "Juggernaut", "Body Press" } },	/* 29 */
+	{ { "Typhoon", "" }, { "Lightning", "Attack" }, { "Double", "Typhoon" } },	/* 2a */
+	{ { "Berserker", "Claw" }, { "Birdie", "" }, { "Crouching HP", "" } },	/* 2b */
+	{ { "EM Disruptor", "" }, { "Hyper Grav", "" }, { "Crouching HP", "" } },	/* 2c */
+	{ { "Mystic Stare", "" }, { "Mystic Smash", "" }, { "Mystic Stare", "" } },	/* 2d */
+	{ { "Shoulder", "Cannon" }, { "Repulsor", "Blast" }, { "Smart Bomb", "" } },	/* 2e */
+	{ { "Hyakuretsutou", "" }, { "Shuriken", "" }, { "Crouching HP", "" } },	/* 2f */
+	{ { "Carbonadium", "Coil" }, { "Omega Strike", "" }, { "Burrowing", "Coil" } },	/* 30 */
+	{ { "Sword Throw", "(Light)" }, { "Sword Throw", "(Heavy)" }, { "Standing HP", "" } },	/* 31 */
+	{ { "Power Tackle", "(Light)" }, { "Power Tackle", "(Heavy)" }, { "Standing HK", "" } },	/* 32 */
+	{ { "Unibeam", "" }, { "Repulsor", "Blast" }, { "Standing HK", "" } },	/* 33 */
+	{ { "Rocket Punch", "" }, { "Standing HK", "" }, { "Sentinel", "Force" } },	/* 34 */
+	{ { "Dark Thunder", "" }, { "Inferno", "" }, { "Demons", "" } },	/* 35 */
+	{ { "Death Sphere", "" }, { "Titan Crush", "" }, { "Uppercut", "" } },	/* 36 */
+	{ { "Saotome", "Typhoon" }, { "Saotome", "Dynamite" }, { "Standing MP", "" } },	/* 37 */
+	{ { "Captain Fire", "" }, { "Captain", "Corridor" }, { "Captain Kick", "" } },	/* 38 */
+	{ { "Standing HP", "" }, { "Standing HK", "" }, { "Sliding Claw", "" } },	/* 39 */
+	{ { "Engo Kougeki", "" }, { "Kobun Fire", "(Heavy)" }, { "Kobun Fire", "(Light)" } },	/* 3a */
+} ;
+
+extern int mod_assist_names( void ) ;	/* the port's (nl_am.c) */
+static Uint8 assist_name_on[2] ;	/* each side's plates are up this frame */
+
+static void assist_name_disp( void )
+{
+	static const Sint16 pos[3][2] = { { 80, 285 }, { 123, 334 }, { 173, 390 } } ;	/* the first side's plates; the second's are mirrored */
+	PLAYER_WORK *tw ;
+	MES_WORK mes ;
+	NLVERTEX00 vt[4] ;
+	const char *const *name ;
+	const char *s ;
+	int side, i, j, k, n, x, y, w, sel ;
+
+	nlDispStripCoordMode( 0 ) ;
+	for( side = 0 ; side < 2 ; side ++ ){
+		if( !assist_name_on[side] ) continue ;
+		assist_name_on[side] = 0 ;
+		tw = &pl_work[pl_work[side].timer1 * 2 + side] ;
+		if( ( Uint8 )tw->load_type >= 0x3b ) continue ;
+		for( i = 0 ; i < 3 ; i ++ ){
+			name = assist_name_tbl[( Uint8 )tw->load_type][i] ;
+			if( !name[0][0] ) continue ;
+			x = side ? 640 - pos[i][0] : pos[i][0] ;
+			y = pos[i][1] ;
+			sel = tw->pl_personal == i ;
+			/* the box: a white edge, thicker round the chosen one, and dark inside */
+			for( k = 0 ; k < 2 ; k ++ ){
+				w = k ? 0 : sel ? 4 : 1 ;
+				vt[0].x = vt[2].x = x - 62 - w + NAME_ADJ_X ;
+				vt[1].x = vt[3].x = x + 62 + w + NAME_ADJ_X ;
+				vt[0].y = vt[1].y = y - 14 - w + NAME_ADJ_Y ;
+				vt[2].y = vt[3].y = y + 14 + w + NAME_ADJ_Y ;
+				for( j = 0 ; j < 4 ; j ++ ){
+					vt[j].z = 0.94f - i * 0.004f - k * 0.002f ;
+					vt[j].col = k ? 0xff101038 : 0xffffffff ;
+				}
+				nlDispStripTrnsl( 4, vt ) ;
+			}
+			for( k = 0 ; k < 2 ; k ++ ){
+				s = name[k] ;
+				for( n = 0 ; s[n] ; n ++ ) mes.str[n] = s[n] ;
+				mes.str[n] = 0 ;
+				if( !n ) continue ;
+				mes.type = 57 ;	/* white, 12 high, placed by 4 */
+				mes.x = ( x - ( n * 9 + 3 ) / 2 + 2 ) / 4 ;
+				mes.y = ( y - ( name[1][0] ? 13 - k * 13 : 6 ) + 2 ) / 4 ;
+				mes_font_disp( &mes ) ;
+			}
+		}
+	}
+}
+
+/*==============================================================*/
 /*			The member's assist type; when the time runs out	*/
 /*			the side takes it as it is							*/
 /*==============================================================*/
@@ -986,6 +1112,10 @@ static void sel_pl_pick_type( PLAYER_WORK *pl_w )
 		break ;
 	case 1:
 		sel_type_w = &pl_work[pl_w->timer1 * 2 + pl_w->pl_index] ;
+		if( mod_assist_names() ){	/* mediums mod: F1's ASSIST NAMES */
+			if( !assist_name_on[0] && !assist_name_on[1] ) SysTransSet( assist_name_disp ) ;
+			assist_name_on[pl_w->pl_index] = 1 ;
+		}
 		sel_type = sel_type_w->pl_personal ;
 		if( sel_w.sel_timer == 0 ){
 			sel_sw_on[pl_w->pl_index] = KEY_LP ;

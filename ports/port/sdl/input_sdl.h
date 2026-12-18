@@ -9,7 +9,7 @@
 
 #include "naomi_input.h"
 
-enum { ACTIONS = 12, MAX_BINDINGS = 6 };
+enum { ACTIONS = 14, MAX_BINDINGS = 6 };
 
 typedef struct {
     const char* name;
@@ -35,6 +35,10 @@ int input_pad_player(SDL_JoystickID id);
 int input_menu_combo(int pl);
 int input_held(int pl, const BINDING* b);
 void input_read(HOST_INPUT* in);
+void input_mod(HOST_INPUT* in);         /* mediums mod: its two switches, on the frame's controls */
+enum { MOD_MEDIUMS, MOD_LIGHTS, MOD_NAMES, MOD_SWITCHES };
+int input_mod_on(int which);            /* medium_buttons, light_light or assist_names in mvc2.cfg: on unless off */
+void input_mod_turn(int which);
 void input_load(void);
 void input_save(int pl);
 void input_set(int pl, int action, const BINDING* b);

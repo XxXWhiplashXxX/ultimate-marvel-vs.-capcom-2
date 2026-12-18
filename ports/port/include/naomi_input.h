@@ -12,6 +12,8 @@ enum {
     JVS_START = 0x8000, JVS_SERVICE = 0x4000, JVS_UP = 0x2000, JVS_DOWN = 0x1000,
     JVS_LEFT = 0x0800, JVS_RIGHT = 0x0400, JVS_B1 = 0x0200, JVS_B2 = 0x0100,
     JVS_B3 = 0x0080, JVS_B4 = 0x0040, JVS_B5 = 0x0020, JVS_B6 = 0x0010,
+    JVS_NO_LL = 0x0002,     /* mediums mod: held while the player's light, light is switched off */
+    JVS_MP = 0x0008, JVS_MK = 0x0004,       /* mediums mod: medium punch and kick (the same bits as KEY_MP, KEY_MK) */
 };
 
 typedef struct {

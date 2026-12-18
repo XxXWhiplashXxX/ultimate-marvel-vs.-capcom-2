@@ -91,6 +91,7 @@ static uint32_t pressed(int side) {
     } keys[] = {
         { "start", JVS_START }, { "up", JVS_UP }, { "down", JVS_DOWN }, { "left", JVS_LEFT }, { "right", JVS_RIGHT },
         { "b1", JVS_B1 }, { "b2", JVS_B2 }, { "b3", JVS_B3 }, { "b4", JVS_B4 }, { "b5", JVS_B5 }, { "b6", JVS_B6 },
+        { "mp", JVS_MP }, { "mk", JVS_MK },     /* mediums mod */
     };
     static unsigned coin_at = ~0u;      /* a coin is one turn's: netplay's turns waiting for the other side read again */
     static unsigned pause_at = ~0u;
@@ -196,6 +197,7 @@ static void read_input(void) {
         input.coin = 1;
         coin_req = 0;
     }
+    input_mod(&input);      /* mediums mod */
 }
 
 static uint32_t frame[RD_WIDTH * RD_HEIGHT];

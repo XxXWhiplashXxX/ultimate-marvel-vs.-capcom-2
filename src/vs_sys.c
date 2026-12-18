@@ -206,8 +206,8 @@ static void vs_move_ready( VS_SYS_WORK *vs_w )
 	if( vs_w->vs_timer == 60 ) vs_msg_set( 1 ) ;
 	if( -- vs_w->vs_timer > 0 ) return ;
 	scr_excep_clr() ;
-	pl_work[0].pl_new_lvbt = pl_work[0].pl_last_lvbt = pl_work[0].pad_sw.now & ( KEY_LEVER | KEY_BUTTON | KEY_START ) ;
-	pl_work[1].pl_new_lvbt = pl_work[1].pl_last_lvbt = pl_work[1].pad_sw.now & ( KEY_LEVER | KEY_BUTTON | KEY_START ) ;
+	pl_work[0].pl_new_lvbt = pl_work[0].pl_last_lvbt = pl_work[0].pad_sw.now & ( KEY_LEVER | KEY_BUTTON | KEY_START | KEY_EXTRA ) ;	/* mediums mod */
+	pl_work[1].pl_new_lvbt = pl_work[1].pl_last_lvbt = pl_work[1].pad_sw.now & ( KEY_LEVER | KEY_BUTTON | KEY_START | KEY_EXTRA ) ;	/* mediums mod */
 	vs_w->ctrl_flag = CTRL_PLAY | CTRL_NO_THROW ;
 	vs_w->vs_timer = 60 ;
 	vs_w->win_skip_flag = 0 ;

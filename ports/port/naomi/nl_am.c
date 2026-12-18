@@ -297,6 +297,17 @@ void nlaGetRTC(NLA_RTC_DATE* date) {
     date->dayofweek = (Uint8)tm->tm_wday;
 }
 
+/* mediums mod: whether the select screen names the assists' moves (src/select.c asks, input_sdl.c sets) */
+static int assist_names = 1;
+
+void mod_assist_names_set(int on) {
+    assist_names = on;
+}
+
+int mod_assist_names(void) {
+    return assist_names;
+}
+
 /* system (bit 7 test), then two bytes a player: start, service, up, down, left, right, push 1 to 8 */
 void nla_frame_input(void) {
     const HOST_INPUT* in = host_input();
