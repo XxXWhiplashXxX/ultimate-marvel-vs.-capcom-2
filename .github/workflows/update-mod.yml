@@ -1,20 +1,18 @@
 name: Update the mod
 
-# Once a day: when the original project has a new release, merge it into this mod, check the mod's buttons, build the
-# Windows version and leave it as a DRAFT release to try. Nothing here publishes anything. If the two don't fit
-# together, the mod is left as it was and an issue says so.
+# "Run workflow" on the Actions page checks the mod's buttons and builds the Windows version. With its box ticked it
+# leaves that as a DRAFT release to try; without, the build is only at the bottom of that run's page. Nothing here
+# publishes anything.
 #
-# "Run workflow" on the Actions page does the same at once. With nothing new, it makes a practice build instead, which
-# is at the bottom of that run's page and changes nothing. Tick its box to make a draft release of the mod as it is.
+# The mod no longer follows the original project's releases, as it has changed too much of the same code. To bring one
+# in by hand, see mod/merge_original.sh.
 #
 # Each release is signed with the secret UPDATE_SIGNING_KEY (see mod/update_key.c), so the game's UPDATE NOW takes it.
 on:
-  schedule:
-    - cron: "23 9 * * *"        # every day at 9:23 UTC, the early morning in Nova Scotia
   workflow_dispatch:            # the "Run workflow" button
     inputs:
       release:
-        description: Make a draft release, even if the original has nothing new
+        description: Make a draft release
         type: boolean
         default: false
 
@@ -33,88 +31,53 @@ defaults:
     shell: bash                 # stops a step when any part of it fails, even before a |
 
 jobs:
-  # 1. Look for a new release, and put the original's changes and the mod's together
+  # 1. Choose the version, and check the mod's buttons
   merge:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
-      contents: write           # to save the result on a branch of its own
-      issues: read
+      contents: write           # to see the drafts too, when choosing the version
     outputs:
-      new: ${{ steps.look.outputs.new }}            # true when there is a new release to bring in
       release: ${{ steps.look.outputs.release }}    # true when it should end as a draft release
-      tag: ${{ steps.look.outputs.tag }}            # the original's version
+      tag: ${{ steps.look.outputs.tag }}            # the version of the original that the mod is made from
       version: ${{ steps.look.outputs.version }}    # the mod's next version
-      build: ${{ steps.look.outputs.build }}        # true when there is something to build
       ref: ${{ steps.save.outputs.ref }}            # the commit to build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0        # the whole history, which merging needs
 
-      - name: Look for a new release of the original
+      - name: Choose the version
         id: look
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
           ASKED: ${{ inputs.release }}              # the box was ticked
           KEY_SET: ${{ secrets.UPDATE_SIGNING_KEY != '' }}
         run: |
-          tag=$(gh release view --repo "$ORIGINAL" --json tagName -q .tagName)      # its latest; never a nightly
-          [[ "$tag" =~ ^v?[0-9]+(\.[0-9]+)+$ ]] || { echo "Not a version: $tag"; exit 1; }
-          have=$(sed -n 1p mod/original.txt)                                        # the one the mod is made from
-          newest=$(printf '%s\n%s\n' "$have" "$tag" | sort -V | tail -n 1)
+          tag=$(sed -n 1p mod/original.txt)         # the original's version that the mod is made from
 
           # the mod's next version: 1.1 after 1.0
           last=$(gh release list --limit 100 --json tagName -q '.[].tagName' | grep -E '^v?[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -n 1 || true)
           last=${last:-1.0}
           version="${last%.*}.$(( ${last#*.} + 1 ))"
 
-          new=false build=false release=false
-          if [ "$tag" != "$have" ] && [ "$newest" = "$tag" ]; then
-            new=true build=true release=true
-            # already told about this one, and not sorted out yet: no need to fail again every day
-            told=$(gh issue list --state open --limit 100 --json title -q '.[].title' 2> /dev/null | grep -cFx "The original's $tag needs a hand" || true)
-            if [ "$EVENT" = schedule ] && [ "${told:-0}" != 0 ]; then new=false build=false release=false; fi
-          elif [ "$EVENT" = workflow_dispatch ]; then
-            build=true
-            if [ "$ASKED" = true ]; then release=true tag="$have"; else version=practice; fi
-          fi
-          echo "The mod has $have; the original's latest is $tag (new: $new, build: $build, release: $release)" | tee -a "$GITHUB_STEP_SUMMARY"
-          { echo "new=$new"; echo "release=$release"; echo "tag=$tag"; echo "version=$version"; echo "build=$build"; } >> "$GITHUB_OUTPUT"
+          release="$ASKED"
+          if [ "$release" != true ]; then version=practice; fi
+          echo "Version: $version, made from the original's $tag (draft release: $release)" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo "release=$release"; echo "tag=$tag"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
           if [ "$release" = true ] && [ "$KEY_SET" != true ]; then
             echo "The secret UPDATE_SIGNING_KEY isn't set, so a release can't be signed." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
-      - name: Merge it into the mod
-        if: steps.look.outputs.new == 'true'
-        env:
-          TAG: ${{ steps.look.outputs.tag }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch -q --no-tags "https://github.com/$ORIGINAL" "+refs/tags/$TAG:refs/tags/original-$TAG"
-          git tag -f "$TAG" "original-$TAG^{commit}" > /dev/null                    # only here, not on the mod's page
-          bash mod/merge_original.sh "$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
-
       - name: Check the mod's buttons
-        if: steps.look.outputs.build == 'true'
         run: python3 mod/test_inputs.py | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Save it for the build
+      - name: Keep to this commit
         id: save
-        if: steps.look.outputs.build == 'true'
-        env:
-          NEW: ${{ steps.look.outputs.new }}
-        run: |
-          if [ "$NEW" = true ]; then git push -q -f origin HEAD:refs/heads/mod-update; fi   # not main: that waits for the build
-          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   # 2. Build the Windows version, the way the original does
   build:
     needs: merge
-    if: needs.merge.outputs.build == 'true'
     runs-on: windows-2025
     timeout-minutes: 40
     env:
@@ -170,7 +133,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # 3. Everything worked: the merge becomes the mod's code, and the download a draft release
+  # 3. Everything worked: the download becomes a draft release
   draft:
     needs: [merge, build]
     if: needs.merge.outputs.release == 'true'
@@ -185,12 +148,10 @@ jobs:
       TAG: ${{ needs.merge.outputs.tag }}
       VERSION: ${{ needs.merge.outputs.version }}
       REF: ${{ needs.merge.outputs.ref }}
-      NEW: ${{ needs.merge.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.merge.outputs.ref }}
-          fetch-depth: 0
 
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -206,12 +167,9 @@ jobs:
           "$RUNNER_TEMP/update_key" sign "dist/mvc2-windows-$VERSION.zip"
           "$RUNNER_TEMP/update_key" check "dist/mvc2-windows-$VERSION.zip" ports/port/dist/update_key.pub
 
-      - name: Update main and make the draft
+      - name: Make the draft
         run: |
-          git push -q origin "$REF:refs/heads/main"         # refused if main changed meanwhile: tomorrow's run starts over
-          original="[version $TAG of the original](https://github.com/$ORIGINAL/releases/tag/$TAG)"
-          if [ "$NEW" = true ]; then about="Updates the mod to $original. All the mod's features are kept."
-          else about="A new version of the mod, based on $original."; fi
+          about="A new version of the mod, based on [version $TAG of the original](https://github.com/$ORIGINAL/releases/tag/$TAG)."
           cat > notes.md <<EOF
           $about
 
@@ -225,30 +183,9 @@ jobs:
           For online play, both players need this same version.
           EOF
           gh release create "$VERSION" --draft --target "$REF" --title "Mediums Mod v$VERSION" --notes-file notes.md dist/*.zip dist/*.sig
-          git push -q origin --delete mod-update || true
 
       - name: Say it's ready                                # an issue, so GitHub sends a message; needs Issues turned on
         continue-on-error: true
         run: |
           gh issue create --title "Mediums Mod v$VERSION is ready to try" --assignee "$GITHUB_REPOSITORY_OWNER" --body \
             "It built, its buttons passed the checks, and it's signed. It's based on the original's $TAG. Download the draft from the [releases page](https://github.com/$GH_REPO/releases), play a match, then edit it and click Publish release. Close this after."
-
-  # 4. Something went wrong with a new release: say so, once
-  trouble:
-    needs: [merge, build, draft]
-    if: failure() && needs.merge.outputs.new == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      TAG: ${{ needs.merge.outputs.tag }}
-    steps:
-      - name: Open an issue
-        run: |
-          title="The original's $TAG needs a hand"
-          if gh issue list --state open --limit 100 --json title -q '.[].title' | grep -qFx "$title"; then exit 0; fi
-          gh issue create --title "$title" --assignee "$GITHUB_REPOSITORY_OWNER" --body \
-            "It couldn't be added to the mod by itself, so nothing was published. [What happened]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID). Close this once it's sorted out, and the daily check will try again."
