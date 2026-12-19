@@ -267,6 +267,10 @@ static const struct {
 #define R_DAMAGE	0
 #define R_TYPE	1
 #define R_STUN	4
+#define R_STOP	5
+#define R_RECOV	6
+#define R_DOWN	7
+#define R_VECTOR	8
 #define R_POWER	9
 #define R_JUG	15
 #define R_GUARD_TIME	20
@@ -356,9 +360,474 @@ static void chun_set( PLAYER_WORK *pl_w, int no )
 }
 
 /****************************************************************/
+/*			Wolverine											*/
+/*			The medium specials are the first Marvel vs.		*/
+/*			Capcom's, between the light and the heavy; the rows	*/
+/*			0x50, 0x51, 0x3f, 0x40 and 0x5c that they use are	*/
+/*			in this game, left over. The rest is that game's	*/
+/*			where it was stronger. Air normals and the launcher	*/
+/*			keep this game's knockback, and what this game made	*/
+/*			stronger stays: standing HK, the launcher, the last	*/
+/*			hit of Berserker Barrage X, the punch throw's		*/
+/*			mashing, and the dive that has to be blocked		*/
+/*			standing											*/
+/****************************************************************/
+static const Sint32 wolv_char[] = {
+	/* Char_Special 7: the Tornado Claw's landing */
+	CG_FRAME( 0, 0, 2, 0, 94, 0xb0, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 128 ),
+	CG_FRAME( 0, 0, 3, 0, 95, 0xb0, 0x40, ATE, 0x00, 0, 0, 0, 0, 0, 128 ),
+	CG_FRAME( 0, 0, 2, 0, 38, 0xb0, 0x40, ATE, 0x00, 0, 0, 0, 0, 0, 128 ),
+	CG_FRAME( 0, 0, 2, 0, 96, 0xb0, 0x40, ATE, 0x00, 0, 0, 0, 0, 0, 128 ),
+	CG_FRAME( 0, 0, 1, END_OF_DATA, 97, 0xb0, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 128 ),
+	NEXT( 0 ),
+	/* Char_Special 24: the Berserker Barrage */
+	CG_FRAME( 0, 0, 7, 0, 375, 0x90, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 149 ),
+	CG_FRAME( 0, 1, 4, END_OF_DATA, 73, 0x80, 0x00, ATK, 0x00, 0x15, 0, 0, 0, 0, 150 ),
+	NEXT( 26 ),
+	/* Char_Special 27: a slash */
+	CG_FRAME( 0, 0, 3, 0, 368, 0xb0, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 152 ),
+	CG_FRAME( 0, 0, 3, 0, 369, 0xb0, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 152 ),
+	CG_FRAME( 0, 0, 3, END_OF_DATA, 370, 0xb0, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 152 ),
+	NEXT( 47 ),
+	/* Char_Special 30: the other slash */
+	CG_FRAME( 0, 0, 3, 0, 365, 0xb0, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 151 ),
+	CG_FRAME( 0, 0, 3, 0, 366, 0xb0, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 151 ),
+	CG_FRAME( 0, 0, 3, END_OF_DATA, 367, 0xb0, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 151 ),
+	NEXT( 63 ),
+	/* Char_Special 33: its end */
+	CG_FRAME( 0, 0, 4, 0, 397, 0xb0, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 153 ),
+	CG_FRAME( 0, 0, 9, 0, 398, 0xb0, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 153 ),
+	CG_FRAME( 0, 0, 5, 0, 399, 0xb0, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 153 ),
+	CG_FRAME( 0, 0, 4, 0, 96, 0xb0, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 153 ),
+	CG_FRAME( 0, 0, 4, END_OF_DATA, 97, 0xb0, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 154 ),
+	NEXT( 69 ),
+	/* Char_Special 38: the Berserker Slash */
+	CG_FRAME( 0, 0, 3, 0, 38, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 11 ),
+	CG_FRAME( 0, 0, 8, END_OF_DATA, 197, 0x80, 0x20, ATK, 0x00, 0, 0, 0, 0, 0, 8 ),
+	NEXT( 95 ),
+} ;
+#define WOLV_CNT	( sizeof( wolv_char ) / sizeof( wolv_char[0] ) )
+
+static const struct { Uint16 at ; Uint8 group, no ; } wolv_tbl[] = {
+	{ 0, Char_Special, 7 },
+	{ 26, Char_Special, 24 },
+	{ 37, Char_Special, 27 },
+	{ 53, Char_Special, 30 },
+	{ 69, Char_Special, 33 },
+	{ 95, Char_Special, 38 },
+} ;
+
+static const struct { Uint8 no, at, val ; } wolv_val[] = {
+	{ 0x00, R_DAMAGE, 4 },	/* standing LP; was 3 */
+	{ 0x01, R_DAMAGE, 7 },	/* MP; was 6 */
+	{ 0x02, R_DAMAGE, 16 },	/* HP; was 14 */
+	{ 0x03, R_DAMAGE, 4 },	/* LK; was 3 */
+	{ 0x06, R_DAMAGE, 4 },	/* crouching LP; was 3 */
+	{ 0x08, R_DAMAGE, 16 },	/* HP; was 14 */
+	{ 0x09, R_DAMAGE, 5 },	/* LK; was 3 */
+	{ 0x0a, R_DAMAGE, 8 },	/* MK; was 6 */
+	{ 0x0b, R_DAMAGE, 15 },	/* HK; was 14 */
+	{ 0x0c, R_DAMAGE, 5 },	/* jumping LP; was 3 */
+	{ 0x0d, R_DAMAGE, 6 },	/* MP; was 5 */
+	{ 0x0e, R_DAMAGE, 15 },	/* HP; was 10 */
+	{ 0x0f, R_DAMAGE, 5 },	/* LK; was 3 */
+	{ 0x10, R_DAMAGE, 7 },	/* MK; was 6 */
+	{ 0x11, R_DAMAGE, 14 },	/* HK; was 11 */
+	{ 0x1a, R_DAMAGE, 4 },	/* crouching LP, LP; was 3 */
+	{ 0x19, R_DAMAGE, 4 },	/* LP, LP; was 3 */
+	{ 0x1b, R_DAMAGE, 6 },	/* MK, MK; was 3 */
+	{ 0x1c, R_DAMAGE, 7 },	/* MP, MP; was 3 */
+	{ 0x1d, R_DAMAGE, 6 },	/* MP, MP in a super jump; was 3 */
+	{ 0x20, R_DAMAGE, 8 },	/* the punch throw; was 6 */
+	{ 0x25, R_DAMAGE, 8 },	/* the air throw; was 6 */
+	{ 0x3a, R_DAMAGE, 26 },	/* Weapon X, the last; was 22 */
+	{ 0x3b, R_DAMAGE, 8 },	/* Berserker Barrage; was 6 */
+	{ 0x3d, R_DAMAGE, 8 },	/* was 5 */
+	{ 0x50, R_DAMAGE, 14 },	/* Tornado Claw's medium, a row that nothing used; was 18 */
+	{ 0x0a, R_TYPE, 0 },	/* crouching MK doesn't knock down; was 4 */
+	{ 0x0a, R_DOWN, 9 },	/* was 0 */
+	{ 0x00, R_RECOV, 10 },	/* was 11 */
+	{ 0x01, R_RECOV, 16 },	/* was 18 */
+	{ 0x03, R_RECOV, 10 },	/* was 11 */
+	{ 0x04, R_RECOV, 16 },	/* was 18 */
+	{ 0x06, R_RECOV, 10 },	/* was 11 */
+	{ 0x07, R_RECOV, 16 },	/* was 18 */
+	{ 0x09, R_RECOV, 10 },	/* was 11 */
+	{ 0x0a, R_RECOV, 16 },	/* was 18 */
+	{ 0x01, R_STOP, 11 },	/* was 8 */
+	{ 0x02, R_STOP, 11 },	/* was 12 */
+	{ 0x04, R_STOP, 11 },	/* was 8 */
+	{ 0x05, R_STOP, 10 },	/* was 12 */
+	{ 0x07, R_STOP, 12 },	/* was 11 */
+	{ 0x12, R_STOP, 11 },	/* was 12 */
+	{ 0x13, R_STOP, 11 },	/* was 12 */
+	{ 0x3b, R_VECTOR, 28 },	/* was 26 */
+	{ 0x3c, R_VECTOR, 28 },	/* was 26 */
+	{ 0x3d, R_VECTOR, 28 },	/* was 26 */
+	{ 0x3e, R_VECTOR, 28 },	/* was 26 */
+	{ 0x4f, R_VECTOR, 29 },	/* was 30 */
+	{ 0x51, R_VECTOR, 30 },	/* was 29: the two are the other way round there */
+} ;
+
+static Sint32 wolv_buff[8][WOLV_CNT] ;
+
+/*==============================================================*/
+static void wolv_set( PLAYER_WORK *pl_w, int no )
+{
+	Sint32 *buff = wolv_buff[no & 7] ;
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *tbl ;
+	unsigned i, n ;
+
+	for( i = 0 ; i < WOLV_CNT ; i += 5 ){
+		for( n = 0 ; n < 5 && i + n < WOLV_CNT ; n ++ ) buff[i + n] = wolv_char[i + n] ;
+		if( ( ( const Uint8 * )&wolv_char[i] )[3] & 0x80 ){	/* its last frame: the word after it */
+			buff[i + 5] = ( Sint32 )( ( Uint8 * )&buff[wolv_char[i + 5]] - top ) ;
+			i ++ ;
+		}
+	}
+	for( i = 0 ; i < sizeof( wolv_tbl ) / sizeof( wolv_tbl[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+		tbl = ( Uint32 * )( top + tbl[wolv_tbl[i].group] ) ;
+		tbl[wolv_tbl[i].no] = ( Uint32 )( ( Uint8 * )&buff[wolv_tbl[i].at] - top ) ;
+	}
+	if( !mod_ultimate( PL_WOLVERINE ) ) return ;
+	for( i = 0 ; i < sizeof( wolv_val ) / sizeof( wolv_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[wolv_val[i].no] )[wolv_val[i].at] = wolv_val[i].val ;
+}
+
+/****************************************************************/
+/*			Bone Claw Wolverine									*/
+/*			The damage that was higher in X-Men vs. Street		*/
+/*			Fighter. His medium specials' animations are all	*/
+/*			still here												*/
+/****************************************************************/
+static const struct { Uint8 no, at, val ; } bone_val[] = {
+	{ 0x20, R_DAMAGE, 10 },	/* the punch throw; was 6 */
+	{ 0x22, R_DAMAGE, 10 },	/* the kick throw; was 6 */
+	{ 0x23, R_DAMAGE, 4 },	/* its slam; was 2 */
+	{ 0x24, R_DAMAGE, 3 },	/* its mashing; was 2 */
+	{ 0x25, R_DAMAGE, 10 },	/* the air throw; was 6 */
+	{ 0x26, R_DAMAGE, 3 },	/* its mashing; was 2 */
+	{ 0x31, R_DAMAGE, 7 },	/* Weapon X, the first; was 5 */
+	{ 0x3a, R_DAMAGE, 28 },	/* the last; was 22 */
+	{ 0x3c, R_DAMAGE, 5 },	/* Berserker Barrage, light; was 3 */
+	{ 0x3d, R_DAMAGE, 10 },	/* heavy; was 8 */
+	{ 0x3e, R_DAMAGE, 5 },	/* was 3 */
+	{ 0x3f, R_DAMAGE, 9 },	/* medium, a row that nothing used; was 8 */
+	{ 0x40, R_DAMAGE, 5 },	/* was 3 */
+	{ 0x4d, R_DAMAGE, 5 },	/* Tornado Claw, light; was 3 */
+	{ 0x4f, R_DAMAGE, 5 },	/* heavy; was 3 */
+	{ 0x50, R_DAMAGE, 14 },	/* medium, a row that nothing used; was 18 */
+	{ 0x51, R_DAMAGE, 5 },	/* was 3 */
+	{ 0x4f, R_VECTOR, 29 },	/* was 30 */
+	{ 0x51, R_VECTOR, 30 },	/* was 29: the two are the other way round there */
+} ;
+
+static void bone_set( PLAYER_WORK *pl_w )
+{
+	unsigned i ;
+
+	if( !mod_ultimate( PL_BONE_WOLVERINE ) ) return ;
+	for( i = 0 ; i < sizeof( bone_val ) / sizeof( bone_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[bone_val[i].no] )[bone_val[i].at] = bone_val[i].val ;
+}
+
+/****************************************************************/
+/*			Gambit												*/
+/*			His medium cards, whose pictures are the light's:	*/
+/*			the strengths only change when the card leaves. The	*/
+/*			damage that was higher in the first Marvel vs.		*/
+/*			Capcom, and the knockback of standing LK and MK		*/
+/****************************************************************/
+static const Sint32 gamb_char[] = {
+	/* Char_Special 1: Kinetic Card */
+	CG_FRAME( 0, 0, 6, 0, 376, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 5 ),
+	CG_FRAME( 0, 0, 2, 0, 362, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 5 ),
+	CG_FRAME( 0, 0, 2, 0, 363, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0x0200, 5 ),
+	CG_FRAME( 0, 0, 14, 0, 364, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0x0400, 5 ),
+	CG_FRAME( 0, 0, 1, 0, 365, 0x80, 0x0e, ATK, 0x00, 0, 0, 0, 0, 0x0600, 5 ),
+	CG_FRAME( 0, 1, 1, 0, 366, 0x80, 0x0c, ATK, 0x00, 0x14, 0, 0, 0, 0x0800, 52 ),
+	CG_FRAME( 0, 0, 1, 0, 366, 0x80, 0x0c, ATK, 0x00, 0x1e, 0, 0, 0, 0x0800, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 367, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x0a00, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 368, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x0c00, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 369, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x0e00, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 369, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x1000, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 370, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x1200, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 370, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x1400, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 371, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x1600, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 371, 0x80, 0x0c, ATE, 0x00, 0, 0, 0, 0, 0x1800, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 372, 0x80, 0x0c, ATE, 0x00, 0, 0, 0, 0, 0xfe00, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 372, 0x80, 0x0c, ATE, 0x00, 0, 0, 0, 0, 0, 52 ),
+	CG_FRAME( 0, 0, 2, 0, 373, 0x80, 0x0c, ATE, 0x00, 0, 0, 0, 0, 0, 5 ),
+	CG_FRAME( 0, 0, 2, 0, 374, 0x80, 0x0e, ATE, 0x00, 0, 0, 0, 0, 0, 5 ),
+	CG_FRAME( 0, 0, 2, END_OF_DATA, 375, 0x80, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 5 ),
+	NEXT( 0 ),
+	/* Char_Special 4: Kinetic Card in the air */
+	CG_FRAME( 0, 0, 5, 0, 389, 0x80, 0x20, ATK, 0x00, 0, 0, 0, 0, 0x0200, 7 ),
+	CG_FRAME( 0, 0, 9, 0, 390, 0x80, 0x20, ATK, 0x00, 0, 0, 0, 0, 0x0400, 7 ),
+	CG_FRAME( 0, 0, 2, 0, 391, 0x80, 0x20, ATK, 0x00, 0, 0, 0, 0, 0x0600, 7 ),
+	CG_FRAME( 0, 0, 2, 0, 392, 0x80, 0x20, ATK, 0x00, 0, 0, 0, 0, 0x0800, 53 ),
+	CG_FRAME( 0, 0, 9, 0, 393, 0x80, 0x20, ATK, 0x00, 0, 0, 0, 0, 0x0a00, 53 ),
+	CG_FRAME( 0, 1, 1, 0, 394, 0x80, 0x20, ATK, 0x00, 0x14, 0, 0, 0, 0x0c00, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0x1e, 0, 0, 0, 0x0e00, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0x1000, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0x1200, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0x1400, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0x1600, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0x1800, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0x1a00, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0x1c00, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0x1e00, 53 ),
+	CG_FRAME( 0, 0, 1, 0, 394, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0x2000, 53 ),
+	CG_FRAME( 0, 0, 20, 0, 395, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0, 53 ),
+	CG_FRAME( 0, 0, 4, END_OF_DATA, 396, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0, 53 ),
+	NEXT( 101 ),
+	/* Char_Special 7: Trick Card */
+	CG_FRAME( 0, 0, 6, 0, 376, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 5 ),
+	CG_FRAME( 0, 0, 1, 0, 377, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 5 ),
+	CG_FRAME( 0, 0, 4, 0, 378, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 5 ),
+	CG_FRAME( 0, 0, 2, 0, 379, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0x0200, 5 ),
+	CG_FRAME( 0, 0, 14, 0, 380, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0x0400, 5 ),
+	CG_FRAME( 0, 0, 4, 0, 381, 0x80, 0x0e, ATK, 0x00, 0, 0, 0, 0, 0x0600, 5 ),
+	CG_FRAME( 0, 1, 2, 0, 382, 0x80, 0x0c, ATK, 0x00, 0x15, 0, 0, 0, 0x0800, 5 ),
+	CG_FRAME( 0, 0, 2, 0, 383, 0x80, 0x0c, ATK, 0x00, 0x1e, 0, 0, 0, 0x0a00, 54 ),
+	CG_FRAME( 0, 0, 2, 0, 384, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x0c00, 54 ),
+	CG_FRAME( 0, 0, 2, 0, 385, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x0e00, 54 ),
+	CG_FRAME( 0, 0, 2, 0, 386, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x1000, 54 ),
+	CG_FRAME( 0, 0, 2, 0, 386, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x1200, 54 ),
+	CG_FRAME( 0, 0, 2, 0, 387, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x1400, 54 ),
+	CG_FRAME( 0, 0, 2, 0, 387, 0x80, 0x0c, ATK, 0x00, 0, 0, 0, 0, 0x1600, 54 ),
+	CG_FRAME( 0, 0, 2, 0, 388, 0x80, 0x0c, ATE, 0x00, 0, 0, 0, 0, 0x1800, 54 ),
+	CG_FRAME( 0, 0, 2, 0, 388, 0x80, 0x0c, ATE, 0x00, 0, 0, 0, 0, 0xfe00, 54 ),
+	CG_FRAME( 0, 0, 4, 0, 373, 0x80, 0x0e, ATE, 0x00, 0, 0, 0, 0, 0, 5 ),
+	CG_FRAME( 0, 0, 4, 0, 374, 0x80, 0x0e, ATE, 0x00, 0, 0, 0, 0, 0, 5 ),
+	CG_FRAME( 0, 0, 3, END_OF_DATA, 375, 0x80, 0x0e, ATE, 0x00, 0, 0, 0, 0, 0, 5 ),
+	NEXT( 192 ),
+} ;
+#define GAMB_CNT	( sizeof( gamb_char ) / sizeof( gamb_char[0] ) )
+
+static const struct { Uint16 at ; Uint8 group, no ; } gamb_tbl[] = {
+	{ 0, Char_Special, 1 },
+	{ 101, Char_Special, 4 },
+	{ 192, Char_Special, 7 },
+} ;
+
+static const struct { Uint8 no, at, val ; } gamb_val[] = {
+	{ 0x00, R_DAMAGE, 5 },	/* standing LP; was 4 */
+	{ 0x01, R_DAMAGE, 11 },	/* MP; was 7 */
+	{ 0x02, R_DAMAGE, 18 },	/* HP; was 13 */
+	{ 0x03, R_DAMAGE, 5 },	/* LK; was 4 */
+	{ 0x04, R_DAMAGE, 9 },	/* MK; was 7 */
+	{ 0x05, R_DAMAGE, 16 },	/* HK; was 13 */
+	{ 0x06, R_DAMAGE, 5 },	/* crouching LP; was 4 */
+	{ 0x07, R_DAMAGE, 10 },	/* MP; was 7 */
+	{ 0x08, R_DAMAGE, 14 },	/* HP; was 13 */
+	{ 0x09, R_DAMAGE, 6 },	/* LK; was 4 */
+	{ 0x0a, R_DAMAGE, 9 },	/* MK; was 7 */
+	{ 0x0b, R_DAMAGE, 14 },	/* HK; was 13 */
+	{ 0x0d, R_DAMAGE, 8 },	/* jumping MP; was 7 */
+	{ 0x12, R_DAMAGE, 14 },	/* rows like the crouching HP; was 13 */
+	{ 0x13, R_DAMAGE, 14 },	/* was 13 */
+	{ 0x21, R_DAMAGE, 8 },	/* the kick throw, its end; was 4 */
+	{ 0x3a, R_DAMAGE, 8 },	/* Cajun Slash, HP's first; was 4 */
+	{ 0x3b, R_DAMAGE, 6 },	/* its second; was 4 */
+	{ 0x40, R_DAMAGE, 4 },	/* Royal Flush; was 3 */
+	{ 0x48, R_DAMAGE, 9 },	/* Cajun Explosion; was 6 */
+	{ 0x03, R_VECTOR, 0 },	/* standing LK and MK knock upward; was 24 */
+	{ 0x03, R_POWER, 3 },	/* was 4 */
+	{ 0x04, R_VECTOR, 0 },	/* was 26 */
+} ;
+
+static Sint32 gamb_buff[8][GAMB_CNT] ;
+
+/*==============================================================*/
+static void gamb_set( PLAYER_WORK *pl_w, int no )
+{
+	Sint32 *buff = gamb_buff[no & 7] ;
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *tbl ;
+	unsigned i, n ;
+
+	for( i = 0 ; i < GAMB_CNT ; i += 5 ){
+		for( n = 0 ; n < 5 && i + n < GAMB_CNT ; n ++ ) buff[i + n] = gamb_char[i + n] ;
+		if( ( ( const Uint8 * )&gamb_char[i] )[3] & 0x80 ){	/* its last frame: the word after it */
+			buff[i + 5] = ( Sint32 )( ( Uint8 * )&buff[gamb_char[i + 5]] - top ) ;
+			i ++ ;
+		}
+	}
+	for( i = 0 ; i < sizeof( gamb_tbl ) / sizeof( gamb_tbl[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+		tbl = ( Uint32 * )( top + tbl[gamb_tbl[i].group] ) ;
+		tbl[gamb_tbl[i].no] = ( Uint32 )( ( Uint8 * )&buff[gamb_tbl[i].at] - top ) ;
+	}
+	if( !mod_ultimate( PL_GAMBIT ) ) return ;
+	for( i = 0 ; i < sizeof( gamb_val ) / sizeof( gamb_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[gamb_val[i].no] )[gamb_val[i].at] = gamb_val[i].val ;
+}
+
+/****************************************************************/
+/*			Ryu													*/
+/*			The medium Hadouken, Shoryuken and air Hadouken,	*/
+/*			between the light's and the heavy's. The damage		*/
+/*			that was higher in the first Marvel vs. Capcom, the	*/
+/*			starts that were faster, the reach and knockback	*/
+/*			of standing MP, and the pop of jumping MP			*/
+/****************************************************************/
+static const Sint32 ryu_char[] = {
+	/* Char_Special 18: Hadouken */
+	CG_FRAME( 0, 0, 1, 0, 276, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 8 ),
+	CG_FRAME( 0, 0, 4, 0, 277, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 8 ),
+	CG_FRAME( 0, 0, 1, 0, 278, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 8 ),
+	CG_FRAME( 0, 0x80, 1, 0, 279, 0x80, 0x49, ATK | 1, 0x00, 0x15, 0, 0, 0, 0, 8 ),
+	CG_FRAME( 0, 0, 1, 0, 279, 0x80, 0x49, ATK | 9, 0x00, 0x1e, 0, 0, 0, 0, 8 ),
+	CG_FRAME( 0, 0, 2, 0, 279, 0x80, 0x49, ATK, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 4, 0, 307, 0x80, 0x49, ATK, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 4, 0, 279, 0x80, 0x49, ATK, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 4, 0, 307, 0x80, 0x49, ATK, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 4, 0, 279, 0x80, 0x49, ATE, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 4, 0, 307, 0x80, 0x49, ATE, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 4, 0, 279, 0x80, 0x49, ATE, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 4, 0, 307, 0x80, 0x49, ATE, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 4, 0, 279, 0x80, 0x49, ATE, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 4, 0, 307, 0x80, 0x49, ATE, 0x00, 0, 0, 0, 0, 0, 67 ),
+	CG_FRAME( 0, 0, 3, END_OF_DATA, 207, 0x80, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 8 ),
+	NEXT( 0 ),
+	/* Char_Special 19: Shoryuken */
+	CG_FRAME( 0, 0x80, 1, 0, 280, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 0 ),
+	CG_FRAME( 0, 0x80, 2, 0, 280, 0x80, 0x00, ATK | 2, 0x00, 0x16, 0, 0, 0, 0, 0 ),
+	CG_FRAME( 53, 0x80, 4, 0, 281, 0x80, 0x00, ATK | 0x16, 0x00, 0x17 | CSE, 0, 0, 0, 0, 69 ),
+	CG_FRAME( 54, 0, 6, 0, 282, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 70 ),
+	CG_FRAME( 0, 0, 8, 0, 282, 0x80, 0x00, ATK, 0x00, 0, 0, 0, 0, 0, 93 ),
+	CG_FRAME( 0, 0, 6, 0, 283, 0x80, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 71 ),
+	CG_FRAME( 0, 0x80, 2, 0, 284, 0x80, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 71 ),
+	CG_FRAME( 0, 0x80, 2, 0, 285, 0x80, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 8 ),
+	CG_FRAME( 0, 0, 1, 0, 103, 0x80, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 8 ),
+	CG_FRAME( 0, 0, 6, 0, 69, 0x80, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 8 ),
+	CG_FRAME( 0, 0, 3, 0, 103, 0x80, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 8 ),
+	CG_FRAME( 0, 0, 3, END_OF_DATA, 102, 0x80, 0x00, ATE, 0x00, 0, 0, 0, 0, 0, 8 ),
+	NEXT( 81 ),
+	/* Char_Special 21: Hadouken in the air */
+	CG_FRAME( 0, 0, 5, 0, 298, 0x80, 0x20, ATK, 0x00, 0, 0, 0, 0, 0, 10 ),
+	CG_FRAME( 0, 0, 1, 0, 299, 0x80, 0x20, ATK, 0x00, 0, 0, 0, 0, 0, 10 ),
+	CG_FRAME( 0, 0, 4, 0, 300, 0x80, 0x20, ATK, 0x00, 0, 0, 0, 0, 0, 10 ),
+	CG_FRAME( 0, 0x80, 1, 0, 301, 0x80, 0x4e, ATK | 1, 0x00, 0x15, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 2, 0, 301, 0x80, 0x4e, ATK | 9, 0x00, 0x1e, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 302, 0x80, 0x4e, ATK, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 301, 0x80, 0x4e, ATK, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 302, 0x80, 0x4e, ATK, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 301, 0x80, 0x4e, ATK, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 1, 0, 302, 0x80, 0x4e, ATK, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 2, 0, 302, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 301, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 302, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 301, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 302, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 301, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 4, 0, 302, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 301, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 4, 0, 302, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 3, 0, 301, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 4, 0, 302, 0x80, 0x4e, ATE, 0x00, 0, 0, 0, 0, 0, 72 ),
+	CG_FRAME( 0, 0, 2, END_OF_DATA, 303, 0x80, 0x20, ATE, 0x00, 0, 0, 0, 0, 0, 10 ),
+	NEXT( 142 ),
+} ;
+#define RYU_CNT	( sizeof( ryu_char ) / sizeof( ryu_char[0] ) )
+
+static const struct { Uint16 at ; Uint8 group, no ; } ryu_tbl[] = {
+	{ 0, Char_Special, 18 },
+	{ 81, Char_Special, 19 },
+	{ 142, Char_Special, 21 },
+} ;
+
+static const struct { Uint8 no, at, val ; } ryu_val[] = {
+	{ 0x00, R_DAMAGE, 6 },	/* standing LP; was 4 */
+	{ 0x01, R_DAMAGE, 10 },	/* MP; was 7 */
+	{ 0x02, R_DAMAGE, 16 },	/* HP; was 13 */
+	{ 0x03, R_DAMAGE, 6 },	/* LK; was 4 */
+	{ 0x04, R_DAMAGE, 8 },	/* MK; was 7 */
+	{ 0x1a, R_DAMAGE, 6 },	/* its second hit; was 4 */
+	{ 0x05, R_DAMAGE, 17 },	/* HK; was 13 */
+	{ 0x06, R_DAMAGE, 6 },	/* crouching LP; was 4 */
+	{ 0x07, R_DAMAGE, 11 },	/* MP; was 7 */
+	{ 0x08, R_DAMAGE, 14 },	/* HP; was 11 */
+	{ 0x09, R_DAMAGE, 6 },	/* LK; was 4 */
+	{ 0x0a, R_DAMAGE, 11 },	/* MK; was 7 */
+	{ 0x0b, R_DAMAGE, 15 },	/* HK; was 13 */
+	{ 0x0c, R_DAMAGE, 5 },	/* jumping LP; was 4 */
+	{ 0x15, R_DAMAGE, 6 },	/* MP; was 4 */
+	{ 0x16, R_DAMAGE, 5 },	/* its second hit; was 3 */
+	{ 0x0f, R_DAMAGE, 5 },	/* LK; was 4 */
+	{ 0x10, R_DAMAGE, 9 },	/* MK; was 7 */
+	{ 0x18, R_DAMAGE, 9 },	/* MK with the stick up; was 7 */
+	{ 0x11, R_DAMAGE, 15 },	/* HK with the stick up; was 13 */
+	{ 0x12, R_DAMAGE, 7 },	/* the step and punch; was 6 */
+	{ 0x14, R_DAMAGE, 14 },	/* the jumping kick; was 13 */
+	{ 0x51, R_DAMAGE, 5 },	/* Shinkuu Tatsumaki; was 4 */
+	{ 0x52, R_DAMAGE, 5 },	/* was 4 */
+	{ 0x53, R_DAMAGE, 28 },	/* its last hit; was 20 */
+	{ 0x56, R_DAMAGE, 4 },	/* Shinkuu Hadouken's beam; was 3 */
+	{ 0x01, R_STOP, 11 },	/* standing MP; was 10 */
+	{ 0x01, R_VECTOR, 0 },	/* was 30 */
+	{ 0x01, R_POWER, 6 },	/* was 4 */
+	{ 0x15, R_POWER, 8 },	/* jumping MP pops the opponent up; was 2 */
+	{ 0x16, R_POWER, 10 },	/* was 2 */
+} ;
+
+/* the length of each frame of an animation, 0 from its end */
+static const struct { Uint8 group, no, ctr[6] ; } ryu_time[] = {
+	{ Char_Stand_P, 0, { 2, 3, 5, 3 } },	/* standing LP; its start was 3 */
+	{ Char_Stand_K, 0, { 2, 2, 7, 3, 2 } },	/* standing LK; was 3 */
+	{ Char_Crouch_P, 0, { 2, 3, 5, 4 } },	/* crouching LP; was 3 */
+	{ Char_Jump_P, 0, { 2, 10, 5 } },	/* jumping LP; was 4 */
+	{ Char_Jump_P, 2, { 2, 6, 8, 6, 4 } },	/* jumping HP: 8 frames out; was 5 */
+	{ Char_Extra, 3, { 1, 2, 10 } },	/* jumping LK; its start was 3 and 4 */
+	{ Char_Extra, 4, { 4, 3, 7, 9 } },	/* jumping MK; was 4 and 5 */
+	{ Char_Jump_K, 1, { 5, 8, 2, 5 } },	/* with the stick up; was 6, 4, 8 and 4 */
+} ;
+#define RYU_MP_BOX	33	/* the box of standing MP's first frames */
+static const HIT_BOX ryu_mp_box = { -49, 27, -63, 27 } ;	/* was -51, 11, -61, 16 */
+
+static Sint32 ryu_buff[8][RYU_CNT] ;
+
+/*==============================================================*/
+static void ryu_set( PLAYER_WORK *pl_w, int no )
+{
+	Sint32 *buff = ryu_buff[no & 7] ;
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *tbl ;
+	unsigned i, n ;
+
+	for( i = 0 ; i < RYU_CNT ; i += 5 ){
+		for( n = 0 ; n < 5 && i + n < RYU_CNT ; n ++ ) buff[i + n] = ryu_char[i + n] ;
+		if( ( ( const Uint8 * )&ryu_char[i] )[3] & 0x80 ){	/* its last frame: the word after it */
+			buff[i + 5] = ( Sint32 )( ( Uint8 * )&buff[ryu_char[i + 5]] - top ) ;
+			i ++ ;
+		}
+	}
+	for( i = 0 ; i < sizeof( ryu_tbl ) / sizeof( ryu_tbl[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+		tbl = ( Uint32 * )( top + tbl[ryu_tbl[i].group] ) ;
+		tbl[ryu_tbl[i].no] = ( Uint32 )( ( Uint8 * )&buff[ryu_tbl[i].at] - top ) ;
+	}
+	if( !mod_ultimate( PL_RYU ) ) return ;
+	for( i = 0 ; i < sizeof( ryu_val ) / sizeof( ryu_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[ryu_val[i].no] )[ryu_val[i].at] = ryu_val[i].val ;
+	for( i = 0 ; i < sizeof( ryu_time ) / sizeof( ryu_time[0] ) ; i ++ ){
+		Uint8 *frame ;
+
+		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+		tbl = ( Uint32 * )( top + tbl[ryu_time[i].group] ) ;
+		frame = top + tbl[ryu_time[i].no] ;
+		for( n = 0 ; n < 6 && ryu_time[i].ctr[n] ; n ++ ) frame[n * 20 + 2] = ryu_time[i].ctr[n] ;
+	}
+	pl_w->hit_box_tbl[RYU_MP_BOX] = ryu_mp_box ;
+}
+
+/****************************************************************/
 /*			A player's data was loaded							*/
 /****************************************************************/
 void mod_moves_set( PLAYER_WORK *pl_w, int no )
 {
 	if( pl_w->load_type == PL_CHUN_LI ) chun_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_WOLVERINE ) wolv_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_BONE_WOLVERINE ) bone_set( pl_w ) ;
+	if( pl_w->load_type == PL_GAMBIT ) gamb_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_RYU ) ryu_set( pl_w, no ) ;
 }

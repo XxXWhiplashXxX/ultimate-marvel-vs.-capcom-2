@@ -779,6 +779,8 @@ static void sel_pl_move( PLAYER_WORK *pl_w )
 /*			the default one										*/
 /*==============================================================*/
 extern Uint8 mod_team_size[2] ;	/* mediums mod: mod_team.c */
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c) */
+#define MOD_TEAM_SIZE	63	/* mod_ultimate's: whether a team can be ended early (F1's TEAM SIZE) */
 extern int mod_team_out( PLAYER_WORK *pl_w ) ;
 
 static void sel_pl_join( PLAYER_WORK *pl_w )
@@ -954,9 +956,9 @@ static void sel_pl_pick_char( PLAYER_WORK *pl_w )
 	sel_char_old = sel_char_w->load_type ;
 	/* mediums mod: START once a character is chosen ends the team there; the places left over take the first character,
 	   to be out of every fight (mod_team.c) */
-	if( pl_w->timer1 && ( sel_sw_on[pl_w->pl_index] & KEY_START ) && !mod_team_out( sel_char_w ) ) mod_team_size[pl_w->pl_index] = pl_w->timer1 ;
+	if( mod_ultimate( MOD_TEAM_SIZE ) && pl_w->timer1 && ( sel_sw_on[pl_w->pl_index] & KEY_START ) && !mod_team_out( sel_char_w ) ) mod_team_size[pl_w->pl_index] = pl_w->timer1 ;
 	if( mod_team_out( sel_char_w ) ) sel_char_w->load_type = pl_work[pl_w->pl_index].load_type ;
-	else if( pl_w->timer1 ){
+	else if( pl_w->timer1 && mod_ultimate( MOD_TEAM_SIZE ) ){
 		team_end_on[pl_w->pl_index] = pl_w->timer1 ;
 	}
 	if( sel_w.sel_timer == 0 || mod_team_out( sel_char_w ) ){
@@ -1019,6 +1021,7 @@ decide :
 #define NAME_ADJ_X	0.0f
 #define NAME_ADJ_Y	0.0f
 #endif
+static const char *const gambit_assist_name[2] = { "Trick Card", "" } ;	/* his ultimate version's third */
 static const char *const assist_name_tbl[0x3b][3][2] = {
 	{ { "Shoryuken", "" }, { "Hadouken", "" }, { "Tatsumaki", "Senpuukyaku" } },	/* 00 */
 	{ { "Double", "Lariat" }, { "Flying", "Powerbomb" }, { "Aerial", "Russian Slam" } },	/* 01 */
@@ -1100,6 +1103,8 @@ static void assist_name_disp( void )
 		if( ( Uint8 )tw->load_type >= 0x3b ) continue ;
 		for( i = 0 ; i < 3 ; i ++ ){
 			name = assist_name_tbl[( Uint8 )tw->load_type][i] ;
+			if( tw->load_type == PL_BONE_WOLVERINE && i < 2 && mod_ultimate( PL_BONE_WOLVERINE ) ) name = assist_name_tbl[PL_WOLVERINE][i] ;	/* his ultimate version's are the other's */
+			if( tw->load_type == PL_GAMBIT && i == 2 && mod_ultimate( PL_GAMBIT ) ) name = gambit_assist_name ;
 			if( !name[0][0] ) continue ;
 			x = side ? 640 - pos[i][0] : pos[i][0] ;
 			y = pos[i][1] ;

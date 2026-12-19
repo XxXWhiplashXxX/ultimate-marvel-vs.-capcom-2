@@ -151,7 +151,7 @@ extern int host_saves_off;     /* netplay: no save read or written; both sides s
 extern int host_unlock;             /* unlock = all */
 extern uint64_t host_ultimate;      /* mediums mod: the characters that play their ultimate version, a bit each */
 /* each one's switch on F1's ULTIMATE, and its key in mvc2.cfg (start.c). What each changes is in mod/CHANGES.txt */
-enum { ULT_CHARS = 1 };
+enum { ULT_CHARS = 6 };   /* the first is TEAM SIZE, the rest characters */
 extern const struct ULT_CHAR {
     int type;                       /* the game's number for the character (include/fighter.h) */
     const char *key, *name;

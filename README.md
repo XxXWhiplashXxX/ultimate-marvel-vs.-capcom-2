@@ -18,9 +18,9 @@ JUMP off in F1 > ULTIMATE. The mod works with both the Dreamcast and arcade vers
 - **Team size:** press START on character select after your first or second character to play solo or as a duo, with
   more defense to make up for it.
 - **Characters' best versions:** moves cut from MvC2 come back, one character at a time. Chun-Li is first, with Seven
-  Stars from the first Marvel vs. Capcom.
+  Stars from the first Marvel vs. Capcom, then both Wolverines, Gambit and Ryu.
 
-**Options:** F1 > ULTIMATE has a switch for each changed character, and for the medium buttons, light, light (rapid fire, mediums or off), the two
+**Options:** F1 > ULTIMATE has a switch for each changed character, and for team size, the medium buttons, light, light (rapid fire, mediums or off), the two
 kicks super jump and the assist names.
 Everything is unlocked at first; UNLOCK ALL in F1 > SETTINGS turns that off.
 

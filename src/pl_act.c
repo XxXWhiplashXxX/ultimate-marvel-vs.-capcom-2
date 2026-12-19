@@ -174,6 +174,11 @@ static Sint8 rapid_tbl[2][4] = { { 1, 2, 0, 2 }, { 1, 2, 1, 2 } } ;
 /*			rapid fired now: switched on, on the ground, and	*/
 /*			with a character whose LP already goes on to LK		*/
 /*==============================================================*/
+extern int wolv_jab2_ck( PLAYER_WORK *pl_w ) ;	/* s_pl07.c */
+extern void wolv_jab2_set( PLAYER_WORK *pl_w ) ;
+extern int bone_jab2_ck( PLAYER_WORK *pl_w ) ;	/* s_pl39.c */
+extern void bone_jab2_set( PLAYER_WORK *pl_w ) ;
+
 static int rapid_ok( PLAYER_WORK *pl_w )
 {
 	if( pl_w->cpu_flag || pl_w->pl_stance == STANCE_AIR ) return 0 ;
@@ -235,6 +240,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		if( no == 1 && ( pl_w->pad_sw.now & KEY_NO_LL ) && !pl_w->cpu_flag ){
 			second = !pl_w->nml_no && pl_w->atck_pk == ( bit == KEY_LK )
 				&& tbl != rapid_tbl[0] && tbl != rapid_tbl[1] && rapid_ok( pl_w ) ;
+			if( second && ( wolv_jab2_ck( pl_w ) || bone_jab2_ck( pl_w ) ) ) second = 0 ;	/* a Wolverine has done his second jab */
 			no = second ? 0 : -1 ;
 		}
 		/* mediums mod: a medium goes where the light would, but never down to another light */
@@ -270,7 +276,12 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	atck_type_set( pl_w ) ;
 	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) pl_dir_set( pl_w ) ;
 	nml_atck_set( pl_w ) ;
-	if( second ) pl_w->chain_tbl = rapid_tbl[pl_w->atck_pk] ;	/* mediums mod */
+	/* mediums mod */
+	if( second ){
+		pl_w->chain_tbl = rapid_tbl[pl_w->atck_pk] ;
+		wolv_jab2_set( pl_w ) ;
+		bone_jab2_set( pl_w ) ;
+	}
 	return 1 ;
 }
 

@@ -164,7 +164,7 @@ static void chun_med_set( PLAYER_WORK *pl_w )
 
 int chun_med( PLAYER_WORK *pl_w )
 {
-	return !pl_w->atck_level && chun_med_flag[pl_w->work_no] && pl_w->team_type != 3 ;
+	return !pl_w->atck_level && chun_med_flag[pl_w->work_no] ;
 }
 
 /* forward or back and MP throws too, as in that game */
@@ -2636,6 +2636,11 @@ void	pl1b_sp_assist( PLAYER_WORK *pl_w )
 /****************************************************************/
 void	pl1b_sp_zero( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: the same move as the assist */
+	if( mod_ultimate( PL_CHUN_LI ) ){
+		pl1b_sp_assist( pl_w ) ;
+		return ;
+	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	switch( pl_w->pl_personal ){

@@ -110,7 +110,7 @@ static const char* group(int a) {
            : a == ROW_UPDATE     ? "UPDATES"
            : a == ROW_DONE       ? ""
            : a == ROW_MEDIUMS    ? "TWEAKS"
-           : a == ROW_CHARS      ? "CHARACTERS"
+           : a == ROW_CHARS + 1  ? "CHARACTERS"
                                  : NULL;
 }
 
@@ -526,7 +526,7 @@ static int box_right(void) {
 static uint32_t group_accent(int a) {
     return a < ROW_RENDERER ? LOOK_CONTROLS : a < ROW_RATE ? LOOK_SCREEN : a < ROW_OUTPUT ? LOOK_TIMING
            : a < ROW_UNLOCK ? LOOK_SOUND : a < ROW_UPDATE ? LOOK_GAME : a < ROW_MEDIUMS ? LOOK_UPDATE
-           : a < ROW_CHARS ? LOOK_GAME : LOOK_SCREEN;
+           : a <= ROW_CHARS ? LOOK_GAME : LOOK_SCREEN;
 }
 
 /* the chosen row's bar, across its box */

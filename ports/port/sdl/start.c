@@ -582,7 +582,12 @@ const char* game_title(void) {
 
 /* mediums mod: the characters with a switch on F1's ULTIMATE. Each is a bit of host_ultimate, by the game's number */
 const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
+    { 63, "team_size", "TEAM SIZE" },   /* no character, but the host's in netplay like them: select.c's MOD_TEAM_SIZE */
     { 0x1b, "ultimate_chun_li", "CHUN-LI" },
+    { 0x07, "ultimate_wolverine", "WOLVERINE" },
+    { 0x39, "ultimate_bone_claw", "BONE CLAW" },
+    { 0x28, "ultimate_gambit", "GAMBIT" },
+    { 0x00, "ultimate_ryu", "RYU" },
 };
 
 int ultimate_on(int which) {

@@ -42,6 +42,7 @@ typedef struct EF28_LOCAL_W {
 
 extern PLAYER_WORK *shl28_00_set( PLAYER_WORK *pl_w, int no );
 extern PLAYER_WORK *shl28_01_set( PLAYER_WORK *pl_w, Uint8 type );
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
 
 void pl28_main( PLAYER_WORK *pl_w );
 void pl28_com_ck( PLAYER_WORK *pl_w );
@@ -143,6 +144,35 @@ void pl28_tbl_set( PLAYER_WORK *pl_w )
 	for( i = 0 ; i < 28 ; i++ ) tbl[i] = pl28_tbl[i] ;
 }
 
+/*==============================================================*/
+/* mediums mod: whether each player's special is the medium one, as the first Marvel vs. Capcom has them. A medium goes as
+   a heavy (atck_level 1) but for what asks gamb_level */
+static Uint8 gamb_med_flag[6] ;
+
+/* a player's own moves from that game */
+static int gamb_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_GAMBIT ) ;
+}
+
+static void gamb_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	gamb_med_flag[pl_w->work_no] = 0 ;
+	if( !gamb_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) gamb_med_flag[pl_w->work_no] = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else gamb_med_flag[pl_w->work_no] = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+	if( gamb_med_flag[pl_w->work_no] ) pl_w->atck_level = 1 ;
+}
+
+/* a special's strength: 0 light, 1 heavy, 2 medium */
+static int gamb_level( PLAYER_WORK *pl_w )
+{
+	return pl_w->atck_level && gamb_med_flag[pl_w->work_no] ? 2 : pl_w->atck_level ;
+}
+
 /****************************************************************/
 /*			Commands											*/
 /****************************************************************/
@@ -154,7 +184,7 @@ void pl28_com_ck( PLAYER_WORK *pl_w )
 	if( pl_vcounter_ck( pl_w ) ) return ;
 	if( explosion_ck( pl_w ) ) return ;
 	if( explosion_f_ck( pl_w ) ) return ;
-	if( slash2_ck( pl_w ) ) return ;
+	if( !gamb_own( pl_w ) && slash2_ck( pl_w ) ) return ;	/* mediums mod: in his ultimate version, HP's */
 	if( slash_ck( pl_w ) ) return ;
 	if( trick_ck( pl_w ) ) return ;
 	if( royal_ck( pl_w ) ) return ;
@@ -203,7 +233,8 @@ static Uint8 slash_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_slash, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
-	pl_w->pl_sp_type = pl28_sp_slash ;
+	gamb_med_set( pl_w ) ;	/* mediums mod: LP's stands, MP's hops, HP's is the three slashes that go forward */
+	pl_w->pl_sp_type = gamb_own( pl_w ) && gamb_level( pl_w ) == 1 ? pl28_sp_slash2 : pl28_sp_slash ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -233,6 +264,7 @@ static Uint8 trick_ck( PLAYER_WORK *pl_w )
 	lw = ( PL28_LOCAL_W * )pl_w->tlocal ;
 	if( lw->card_ng_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	gamb_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl28_sp_trick ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -262,6 +294,7 @@ static Uint8 sp_card_ck( PLAYER_WORK *pl_w )
 	lw = ( PL28_LOCAL_W * )pl_w->tlocal ;
 	if( lw->card_ng_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	gamb_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl28_sp_card ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -284,6 +317,7 @@ static Uint8 jcard_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w6 ) ;
+	gamb_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl28_sp_jcard ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -295,7 +329,8 @@ static Uint8 jcard_ck( PLAYER_WORK *pl_w )
 static Uint8 strike_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_tame_ck( pl_w, com_strike, &pl_w->com_w2 ) ) return 0 ;
-	if( pl_w->atck_no == ATCK_CROUCH_HP ) com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	if( pl_w->atck_no == ATCK_CROUCH_HP || gamb_own( pl_w ) ) com_sw_set( pl_w, &pl_w->com_w2 ) ;	/* mediums mod: always, for the angle */
+	gamb_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl28_sp_strike ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -1222,10 +1257,10 @@ static void card_init( PLAYER_WORK *pl_w )
 		pl_w->acc.y /= DOT_Y( 64.0f ) ;
 		pl_w->acc.x = 0.0f ;
 		if( !pl_w->atck_level ) pl_char_set( pl_w, Char_Special, 3 ) ;
-		else pl_char_set( pl_w, Char_Special, 5 ) ;
+		else pl_char_set( pl_w, Char_Special, gamb_level( pl_w ) == 2 ? 4 : 5 ) ;	/* mediums mod */
 	} else {
 		if( !pl_w->atck_level ) pl_char_set( pl_w, Char_Special, 0 ) ;
-		else pl_char_set( pl_w, Char_Special, 2 ) ;
+		else pl_char_set( pl_w, Char_Special, gamb_level( pl_w ) == 2 ? 1 : 2 ) ;	/* mediums mod */
 	}
 	ew = shl28_00_set( pl_w, 2 ) ;
 	if( ew ){
@@ -1291,7 +1326,7 @@ static void trick_init( PLAYER_WORK *pl_w )
 	pl_w->timer0 = 0 ;
 	pl_w->atck_no = pl28_at_card ;
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, !pl_w->atck_level ? 6 : 8 ) ;
+	pl_char_set( pl_w, Char_Special, !pl_w->atck_level ? 6 : gamb_level( pl_w ) == 2 ? 7 : 8 ) ;	/* mediums mod */
 	ew = shl28_00_set( pl_w, 2 ) ;
 	if( ew ){
 		el = EF28_LW( ew ) ;
@@ -1352,7 +1387,7 @@ static void slash_init( PLAYER_WORK *pl_w )
 		pl_w->routine_2 += 3 ;
 		pl_char_set( pl_w, Char_Special, 14 ) ;
 	} else {
-		if( pl_w->team_type == 3 ){
+		if( pl_w->team_type == 3 && gamb_level( pl_w ) != 2 ){	/* mediums mod: the medium has its own three hits */
 			pl_w->atck_no = pl28_at_slash_vc ;
 			HIT_RESET( pl_w ) ;
 		} else {
@@ -1606,6 +1641,7 @@ static void strike_wall( PLAYER_WORK *pl_w )
 			pl_w->acc.y = 0.0f ;
 			if( pl_w->disp_dir ) pl_w->dir = strike_dir[pl_w->atck_level + 2] ;
 			else pl_w->dir = strike_dir[pl_w->atck_level] ;
+			if( gamb_level( pl_w ) == 2 ) pl_w->dir = pl_w->disp_dir ? 13 : 19 ;	/* mediums mod: between the two */
 			pl_char_set( pl_w, Char_Special, 19 ) ;
 		}
 	}
@@ -2202,19 +2238,26 @@ PLAYER_WORK *pl28_catch_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/* mediums mod: the buttons that throw: the heavies, and the mediums as in the first Marvel vs. Capcom */
+static int catch_sw_ck( PLAYER_WORK *pl_w )
+{
+	return pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && gamb_own( pl_w ) ) ;
+}
+
+/*==============================================================*/
 static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && catch_sw_ck( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && catch_sw_ck( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -2236,7 +2279,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 1 && catch_sw_ck( pl_w ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
@@ -2613,12 +2656,24 @@ void pl28_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl28_sp_crouch_hp ;
 		break ;
 	}
+	/* mediums mod: the medium Kinetic Card, Cajun Slash and Trick Card */
+	gamb_med_flag[pl_w->work_no] = 0 ;
+	if( mod_ultimate( PL_GAMBIT ) ){
+		if( pl_w->pl_personal == 2 ) pl_w->pl_sp_type = pl28_sp_trick ;
+		pl_w->atck_level = 1 ;
+		gamb_med_flag[pl_w->work_no] = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
 /****************************************************************/
 void pl28_sp_zero( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: the same move as the assist */
+	if( mod_ultimate( PL_GAMBIT ) ){
+		pl28_sp_assist( pl_w ) ;
+		return ;
+	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->atck_level = 1 ;

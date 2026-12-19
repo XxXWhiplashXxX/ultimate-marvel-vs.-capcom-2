@@ -64,15 +64,18 @@ static Uint16 com_charge[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl39_sp_c
 static Sint8 lp_tbl[4] = {  1,  2,  0,  2 } ;
 static Sint8 mp_tbl[4] = { -1,  2,  1,  2 } ;
 static Sint8 hp_tbl[4] = { -1, -1, -1, -1 } ;
+static Sint8 hp_old_tbl[4] = { -1, -1, -1,  2 } ;	/* mediums mod: into the heavy kick, as in the older games */
 static Sint8 lk_tbl[4] = {  1,  2,  1,  2 } ;
 static Sint8 mk_tbl[4] = { -1,  2, -1,  2 } ;
 static Sint8 hk_tbl[4] = { -1, -1, -1, -1 } ;
 
-static Sint32 tornado_spd_tbl0[8] = {
+static Sint32 tornado_spd_tbl0[12] = {
 	-0x40000, 0x4000, 0x80000, 0x3000, -0xc0000, 0x4000, 0x80000, 0x3000,
+	-0x80000, 0x4000, 0x80000, 0x3000,	/* mediums mod: the medium */
 } ;
-static Sint32 tornado_spd_tbl1[8] = {
+static Sint32 tornado_spd_tbl1[12] = {
 	0, 0x8000, 0x58000, -0x8000, 0, 0x20000, 0xd8000, -0x10000,
+	0, 0x10000, 0x88000, -0xc000,	/* mediums mod: the medium */
 } ;
 static Sint32 *tornado_spd_tbl[2] = { tornado_spd_tbl0, tornado_spd_tbl1 } ;
 
@@ -115,6 +118,7 @@ static void ( *pl39_tbl[28])( PLAYER_WORK *pl_w ) = {
 } ;
 
 static Uint8 tornado_ck( PLAYER_WORK *pl_w );
+extern int mod_ultimate( int type ) ;			/* mediums mod: the port's (nl_am.c) */
 static Uint8 drill_ck( PLAYER_WORK *pl_w );
 static Uint8 berserker_ck( PLAYER_WORK *pl_w );
 static Uint8 weapon_x_ck( PLAYER_WORK *pl_w );
@@ -123,6 +127,57 @@ static Uint8 snapback_ck( PLAYER_WORK *pl_w );
 static Uint8 chouhatsu_ck( PLAYER_WORK *pl_w );
 static int weapon_x_delay_ck( PLAYER_WORK *pl_w );
 static int berserker_x_delay_ck( PLAYER_WORK *pl_w );
+
+/*==============================================================*/
+/* mediums mod: whether each player's special is the medium one, as X-Men vs. Street Fighter has them. Their animations are
+   still in this game, after the heavies' */
+static Uint8 bone_med_flag[6] ;
+
+static void bone_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	bone_med_flag[pl_w->work_no] = 0 ;
+	if( !mod_ultimate( PL_BONE_WOLVERINE ) || pl_w->cpu_flag || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	bone_med_flag[pl_w->work_no] = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* a special's strength: 0 light, 1 heavy, 2 medium */
+int bone_level( PLAYER_WORK *pl_w )
+{
+	if( pl_w->atck_level ) return pl_w->atck_level ;
+	if( pl_w->pl_sp_type != pl39_sp_tornado && pl_w->pl_sp_type != pl39_sp_berserker ) return 0 ;
+	return bone_med_flag[pl_w->work_no] ? 2 : 0 ;
+}
+
+/* a player's own moves from that game */
+static int bone_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_BONE_WOLVERINE ) ;
+}
+
+/* LP, LP, as in that game: this one has the second jab, but nothing did it. On a hit it comes as rapid fire (pl_act.c),
+   and standing also once the first is far enough along (stand_punch_move) */
+#define AT_JAB_2	25
+#define AT_CROUCH_JAB_2	26
+
+int bone_jab2_ck( PLAYER_WORK *pl_w )
+{
+	return pl_w->pl_type == PL_BONE_WOLVERINE && !pl_w->atck_pk && ( pl_w->atck_no == AT_JAB_2 || pl_w->atck_no == AT_CROUCH_JAB_2 ) ;
+}
+
+void bone_jab2_set( PLAYER_WORK *pl_w )
+{
+	if( pl_w->pl_type != PL_BONE_WOLVERINE || pl_w->atck_pk || !bone_own( pl_w ) ) return ;
+	if( pl_w->pl_stance == STANCE_STAND ){
+		pl_w->atck_no = AT_JAB_2 ;
+		pl_char_set( pl_w, Char_Stand_P, 3 ) ;
+	} else if( pl_w->pl_stance == STANCE_CROUCH ){
+		pl_w->atck_no = AT_CROUCH_JAB_2 ;
+		pl_char_set( pl_w, Char_Crouch_P, 3 ) ;
+	}
+}
 
 /****************************************************************/
 void pl39_tbl_set( PLAYER_WORK *pl_w )
@@ -158,6 +213,7 @@ static Uint8 tornado_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_tornado, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	bone_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -170,6 +226,17 @@ static Uint8 tornado_ck( PLAYER_WORK *pl_w )
 /*			A dash in one of eight directions, chosen by the	*/
 /*			stick												*/
 /*==============================================================*/
+/* mediums mod: any punch and any kick of different strengths. The computer's is as before */
+static int drill_sw_ck( PLAYER_WORK *pl_w, Uint16 *sw )
+{
+	Uint16 w = pl_w->pl_now_lvbt ;
+
+	if( !bone_own( pl_w ) ) return sw_now_ck( pl_w, 0x0140, sw, 1 ) ;
+	if( ( w & KEY_LP_REAL ) && ( w & ( KEY_MK | KEY_HK ) ) ) return 1 ;
+	if( ( w & KEY_MP ) && ( w & ( KEY_LK_REAL | KEY_HK ) ) ) return 1 ;
+	return ( w & KEY_HP ) && ( w & ( KEY_LK_REAL | KEY_MK ) ) ;
+}
+
 static Uint8 drill_ck( PLAYER_WORK *pl_w )
 {
 	PL39_LOCAL_W *lw = ( PL39_LOCAL_W * )pl_w->tlocal ;
@@ -177,7 +244,7 @@ static Uint8 drill_ck( PLAYER_WORK *pl_w )
 	int dir ;
 
 	if( lw->dash_ng_flag ) return 0 ;
-	if( !sw_now_ck( pl_w, 0x0140, &sw, 1 ) ) return 0 ;
+	if( !drill_sw_ck( pl_w, &sw ) ) return 0 ;	/* mediums mod */
 	if( !sp_ok_ck( pl_w ) ) return 0 ;
 	if( pl_w->cpu_flag ){
 		sw = pl_w->atck_lever ;
@@ -208,6 +275,7 @@ static Uint8 berserker_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_berserker, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	bone_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -367,7 +435,7 @@ static void stand_punch( PLAYER_WORK *pl_w )
 		atck = 2 ;
 		no = 2 ;
 		voice = 32 ;
-		pl_w->chain_tbl = hp_tbl ;
+		pl_w->chain_tbl = bone_own( pl_w ) ? hp_old_tbl : hp_tbl ;	/* mediums mod */
 		pl_w->nml_level = no ;
 		break ;
 	}
@@ -401,7 +469,7 @@ static void crouch_punch( PLAYER_WORK *pl_w )
 		pl_w->nml_level = no ;
 		break ;
 	case 2:
-		pl_w->chain_tbl = hp_tbl ;
+		pl_w->chain_tbl = bone_own( pl_w ) ? hp_old_tbl : hp_tbl ;	/* mediums mod */
 		pl_w->nml_level = 2 ;
 		if( pl_w->atck_lever & KEY_FORWARD ){
 			pl_w->routine_2 = 1 ;
@@ -546,7 +614,7 @@ static void jump_punch( PLAYER_WORK *pl_w )
 		atck = 14 ;
 		no = 2 ;
 		voice = 32 ;
-		pl_w->chain_tbl = hp_tbl ;
+		pl_w->chain_tbl = bone_own( pl_w ) ? hp_old_tbl : hp_tbl ;	/* mediums mod */
 		pl_w->nml_level = no ;
 		break ;
 	}
@@ -562,8 +630,17 @@ static void jump_punch( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void jump_kick( PLAYER_WORK *pl_w )
 {
-	int no, atck, voice ;
+	int no, atck, voice, dive ;
 
+	/* mediums mod: the dive is down + MK in X-Men vs. Street Fighter; here it was HK's. From here on it goes as that one */
+	dive = pl_w->nml_no == 2 ;
+	if( bone_own( pl_w ) ){
+		dive = pl_w->nml_no == 1 && ( pl_w->pl_sw_new & KEY_MK ) ;
+		if( dive && ( pl_w->atck_lever & KEY_DOWN ) && pl_w->pos.y - pl_w->ground_y > 240.0f ){
+			pl_w->nml_no = 2 ;
+			pl_w->atck_level = 1 ;
+		}
+	}
 	switch( pl_w->nml_no ){
 	case 0:
 		atck = 15 ;
@@ -580,7 +657,7 @@ static void jump_kick( PLAYER_WORK *pl_w )
 		pl_w->nml_level = no ;
 		break ;
 	case 2:
-		if( pl_w->atck_lever & KEY_DOWN ){
+		if( dive && ( pl_w->atck_lever & KEY_DOWN ) ){	/* mediums mod: dive */
 			if( pl_w->pos.y - pl_w->ground_y > 240.0f ){
 				atck = 19 ;
 				no = 5 ;
@@ -670,7 +747,20 @@ static void stand_punch_move( PLAYER_WORK *pl_w )
 {
 	switch( pl_w->nml_no ){
 	case 0:
-		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		if( pl_char_move( pl_w ) < 0 ){
+			pl_stand_ret( pl_w ) ;
+			break ;
+		}
+		/* mediums mod: light, light */
+		if( !pl_w->cg_type || pl_w->atck_no || !bone_own( pl_w ) ) break ;
+		if( pl_turn_ck( pl_w ) ) break ;
+		if( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & KEY_LP_REAL ){
+			pl_w->pl_stop_now = 0 ;
+			HIT_RESET( pl_w ) ;
+			pl_voice_req( pl_w, 30 ) ;
+			pl_atck_gauge_add( pl_w ) ;
+			bone_jab2_set( pl_w ) ;
+		}
 		break ;
 	case 1:
 		if( pl_char_move( pl_w ) < 0 ){
@@ -1331,7 +1421,7 @@ static void tornado_init( PLAYER_WORK *pl_w )
 	pl_w->jump_dash_cnt = 0 ;
 	pl_w->catch_ng_timer = 4 ;
 	pl_w->timer0 = 0 ;
-	pl_w->timer1 = pl_w->atck_level * 2 + 3 ;
+	pl_w->timer1 = bone_level( pl_w ) == 2 ? 4 : pl_w->atck_level * 2 + 3 ;	/* mediums mod */
 	pl_dir_set( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
 	if( pl_w->pl_stance != STANCE_AIR ){
@@ -1344,7 +1434,7 @@ static void tornado_init( PLAYER_WORK *pl_w )
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	pl_w->atck_no = ( pl_w->atck_level << 1 ) + 76 ;
+	pl_w->atck_no = ( bone_level( pl_w ) << 1 ) + 76 ;	/* mediums mod: was atck_level, here and below */
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, 0 ) ;
 }
@@ -1392,7 +1482,7 @@ static void tornado_up( PLAYER_WORK *pl_w )
 		pl_voice_req( pl_w, 31 ) ;
 		if( !pl_w->timer0 ){
 			pl_w->routine_3 = 3 ;
-			pl_w->atck_no = pl39_at_tornado_last ;
+			pl_w->atck_no = mod_ultimate( PL_BONE_WOLVERINE ) ? ( bone_level( pl_w ) << 1 ) + 77 : pl39_at_tornado_last ;	/* mediums mod: the spins' there */
 			HIT_RESET( pl_w ) ;
 			pl_char_set( pl_w, Char_Special, 3 ) ;
 			return ;
@@ -1426,7 +1516,7 @@ static void tornado_keep( PLAYER_WORK *pl_w )
 			}
 		}
 		pl_w->routine_3 = 3 ;
-		pl_w->atck_no = pl39_at_tornado_last ;
+		pl_w->atck_no = mod_ultimate( PL_BONE_WOLVERINE ) ? ( bone_level( pl_w ) << 1 ) + 77 : pl39_at_tornado_last ;	/* mediums mod: the spins' there */
 		HIT_RESET( pl_w ) ;
 		pl_char_set( pl_w, Char_Special, 3 ) ;
 	} else {
@@ -1464,7 +1554,7 @@ static void tornado_fall( PLAYER_WORK *pl_w )
 			pl_w->routine_3 ++ ;
 			pl_w->pl_stance = STANCE_STAND ;
 			pl_w->pos.y = pl_w->ground_y ;
-			pl_char_set( pl_w, Char_Special, pl_w->atck_level + 5 ) ;
+			pl_char_set( pl_w, Char_Special, bone_level( pl_w ) + 5 ) ;
 			pl_land_ef_set( pl_w ) ;
 		}
 	} else if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
@@ -1479,7 +1569,7 @@ static void tornado_spd_set( PLAYER_WORK *pl_w, int no )
 	Sint32 *tbl ;
 
 	tbl = tornado_spd_tbl[no] ;
-	tbl += pl_w->atck_level * 4 ;
+	tbl += bone_level( pl_w ) * 4 ;
 	pl_w->spd.x = *tbl++ * 1.6666666f / 65536.0f ;
 	pl_w->acc.x = *tbl++ * 1.6666666f / 65536.0f ;
 	pl_w->spd.y = *tbl++ * 2.142857f / 65536.0f ;
@@ -1494,7 +1584,7 @@ static void tornado_spd_set( PLAYER_WORK *pl_w, int no )
 static void tornado_hit_ck( PLAYER_WORK *pl_w )
 {
 	if( pl_w->cg_flag1 ){
-		pl_w->atck_no = ( pl_w->atck_level << 1 ) + pl_w->cg_flag1 + 75 ;
+		pl_w->atck_no = ( bone_level( pl_w ) << 1 ) + pl_w->cg_flag1 + 75 ;
 		HIT_RESET( pl_w ) ;
 		pl_w->cg_flag1 = 0 ;
 	}
@@ -1836,7 +1926,7 @@ static void berserker_init( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->pos.y = pl_w->ground_y ;
-	pl_w->timer0 = pl_w->atck_level * 4 + 4 ;
+	pl_w->timer0 = bone_level( pl_w ) == 2 ? 6 : pl_w->atck_level * 4 + 4 ;	/* mediums mod: the medium's; it starts and ends as the other two do here */
 	pl_w->timer1 = 0 ;
 	pl_w->type = 0 ;
 	pl_w->spd.x = 0.0f ;
@@ -1862,7 +1952,7 @@ static void berserker_start( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		pls07_00_set( pl_w, 5 ) ;
 		shl07_00_set( pl_w, 0 ) ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 25 ) ;
+		pl_char_set( pl_w, Char_Special, bone_level( pl_w ) + 25 ) ;
 		pl_voice_req( pl_w, 31 ) ;
 	}
 	if( pl_w->cg_type ){
@@ -1906,7 +1996,7 @@ static void berserker_move( PLAYER_WORK *pl_w )
 			if( pl_w->timer0 == 1 ) pl_w->type = 1 ;
 		}
 		shl07_00_set( pl_w, pl_w->timer1 ) ;
-		no = pl_w->timer1 * 3 + pl_w->atck_level + 25 ;
+		no = pl_w->timer1 * 3 + bone_level( pl_w ) + 25 ;
 		pl_char_set( pl_w, Char_Special, no ) ;
 		pl_voice_req( pl_w, 31 ) ;
 		return ;
@@ -3003,12 +3093,24 @@ void pl39_sp_assist( PLAYER_WORK *pl_w )
 		if( !pl_w->pl_dir ) pl_w->dir = 6 ;
 		break ;
 	}
+	/* mediums mod: Berserker Barrage, Tornado Claw and Sliding Claw; the first two the medium ones */
+	bone_med_flag[pl_w->work_no] = 0 ;
+	if( pl_w->pl_personal < 2 && mod_ultimate( PL_BONE_WOLVERINE ) ){
+		pl_w->pl_sp_type = pl_w->pl_personal ? pl39_sp_tornado : pl39_sp_berserker ;
+		pl_w->atck_level = 0 ;
+		bone_med_flag[pl_w->work_no] = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
 /****************************************************************/
 void pl39_sp_zero( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: the same move as the assist */
+	if( mod_ultimate( PL_BONE_WOLVERINE ) ){
+		pl39_sp_assist( pl_w ) ;
+		return ;
+	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_3 = pl_w->routine_2 = 0 ;
 	switch( pl_w->pl_personal ){
@@ -3091,7 +3193,8 @@ PLAYER_WORK *pl39_catch_ck( PLAYER_WORK *pl_w )
 
 	if( pl_w->speed_up_flag ) return 0 ;
 	if( pl_w->pl_stance == STANCE_CROUCH ) return 0 ;
-	if( !pl_w->atck_level ) return 0 ;
+	/* mediums mod: MP throws too, as in X-Men vs. Street Fighter */
+	if( !pl_w->atck_level && ( pl_w->atck_pk || pl_w->nml_no != 1 || !bone_own( pl_w ) ) ) return 0 ;
 	if( !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
 	if( pl_w->atck_pk ){
 		if( pl_w->pl_stance == STANCE_AIR ) return 0 ;

@@ -25,10 +25,81 @@ CHUN-LI
   Tenshokyaku no longer push the opponent away.
 - Her launcher, chains, air knockback and snapback stay MvC2's.
 
+WOLVERINE (the one with metal claws)
+- His medium specials are back, as in the first Marvel vs. Capcom: Tornado
+  Claw, Berserker Barrage and Berserker Slash with MP.
+- LP, LP is back: a second jab of its own, standing and crouching.
+- HP chains into HK again, on the ground and in the air.
+- Drill Claw is any punch and any kick of different strengths together: LK+MP,
+  MK+HP, HK+LP, LP+MK, MP+HK or HP+LK.
+- His dive kick, down + HK high in the air, falls as fast as in that game. It
+  still has to be blocked standing.
+- Crouching MK hits harder and no longer knocks down, as in that game.
+- Forward or back + MP next to the opponent throws, on the ground and in the
+  air.
+- Attacks that did more damage in that game do it again. The ones that MvC2
+  made stronger stay as they are.
+- His Berserker Barrage and Tornado Claw assists are the medium versions. Drill
+  Claw has no strengths, so that assist is the same.
+- His launcher, chains, air knockback, kick throw and snapback stay MvC2's.
+
+BONE CLAW (Wolverine with bone claws)
+- His medium specials are back, as in X-Men vs. Street Fighter: Tornado Claw
+  (ground and air) and Berserker Barrage with MP.
+- LP, LP is back: a second jab of its own, standing and crouching.
+- HP chains into HK again, on the ground and in the air.
+- His dive kick is down + MK high in the air, as in that game, not down + HK.
+  It stays as fast as MvC2's and has to be blocked standing.
+- Drill Claw is any punch and any kick of different strengths together, as for
+  Wolverine.
+- Forward or back + MP next to the opponent throws, on the ground and in the
+  air.
+- Throws, Weapon X, Berserker Barrage and Tornado Claw do more damage, as in
+  that game.
+- His assists are Berserker Barrage and Tornado Claw, both medium, and Sliding
+  Claw.
+- His normals, Drill Claw, launcher, chains and knockback stay MvC2's.
+
+GAMBIT
+- Cajun Slash is as in the first Marvel vs. Capcom: LP is the standing staff
+  swing, MP hops forward into three hits, and HP is the three slashes that go
+  forward. MvC2's extra input for that one, with HP+LK, is gone.
+- His medium specials are back: Kinetic Card (ground and air), Trick Card and
+  Cajun Strike, between the light and the heavy.
+- Forward or back + MP or MK next to the opponent throws. In the air, MK does.
+- Attacks that did more damage in that game do it again. The ones that MvC2
+  made stronger stay as they are.
+- Standing LK and MK knock upward, as in that game.
+- His assists are Kinetic Card, Cajun Slash and Trick Card, all medium. Trick
+  Card takes the place of the crouching HP.
+- His launcher, chains and air knockback stay MvC2's.
+
+RYU
+- His step punch is forward + MP and his hop kick forward + MK, as in the first
+  Marvel vs. Capcom. Forward + HP and forward + HK are his normal HP and HK.
+- His medium specials are back: Hadouken and Tatsumaki, on the ground and in
+  the air, and Shoryuken, between the light and the heavy.
+- Forward or back + MP or MK next to the opponent throws. In the air, MP or HP
+  does, not HK.
+- Attacks that did more damage in that game do it again. The ones that MvC2
+  made stronger stay as they are.
+- Standing LP, standing LK, crouching LP and his air LP, LK and MK start
+  faster. Air HP stays out longer.
+- Standing MP reaches further and knocks back as in that game, and air MP pops
+  the opponent up.
+- His assists are Shoryuken, Hadouken and Tatsumaki, all medium.
+- His launcher, chains, snapback and other air knockback stay MvC2's.
+- Ken and Akuma mode are left out.
+
+CROSSOVER COUNTERS
+- All the characters above counter with the same move as their assist, the
+  medium one too.
+
 
 TEAM SIZE
 On character select, press START after your first or second character to play
-solo or as a duo. Each player picks their own team size.
+solo or as a duo. Each player picks their own team size. TEAM SIZE in F1 >
+ULTIMATE turns this off, for teams of three only; online, the host's is used.
 - Trio: as in the original.
 - Duo: takes 2/3 damage (1.5x defense). Both assist buttons and both tag
   inputs call your one partner.
@@ -51,6 +122,16 @@ TWEAKS
 VERSIONS
 
 NEXT VERSION
+- Wolverine: his medium specials, LP, LP and his MvC1 damage are back.
+- Bone Claw Wolverine: the same from X-Men vs. Street Fighter, and new assists.
+- Gambit: MvC1's Cajun Slash, his medium specials, his MvC1 damage and new
+  assists.
+- Ryu: his medium specials, his MvC1 buttons, damage and faster attacks.
+- These characters' crossover counters are the same as their assists.
+- A switch for team size.
+- Fixed: teams of one or two spell out all of VERSUS before a fight.
+
+1.3
 - Chun-Li: Seven Stars, her medium specials and her MvC1 damage are back.
 - Teams of one, two or three.
 - New ULTIMATE page in F1, with the tweaks above and a switch for each changed

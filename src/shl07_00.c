@@ -8,6 +8,8 @@
 #include "pl_char.h"
 
 static void shl07_00_main( PLAYER_WORK *ew );
+extern int wolv_level( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl07.c */
+extern int bone_level( PLAYER_WORK *pl_w ) ;	/* s_pl39.c */
 
 /****************************************************************/
 int shl07_00_set( PLAYER_WORK *pl_w, int no )
@@ -45,8 +47,9 @@ static void shl07_00_main( PLAYER_WORK *ew )
 static void shl07_00_init( PLAYER_WORK *ew )
 {
 	PLAYER_WORK *pl_w = ew->master_w ;
-	int no ;
+	int no, lv ;
 
+	lv = pl_w->pl_type == PL_BONE_WOLVERINE ? bone_level( pl_w ) : wolv_level( pl_w ) ;	/* mediums mod */
 	ew->routine_0 ++ ;
 	CHAR_PART_COPY( ew, pl_w ) ;
 	ew->disp_flag = 1 ;
@@ -64,7 +67,7 @@ static void shl07_00_init( PLAYER_WORK *ew )
 	ew->prio = ew->sub_type ? 12 : 11 ;
 	ew->pos = pl_w->pos ;
 	if( !ew->sub_type ){
-		no = ew->atck_level * 2 + ew->type + 59 ;
+		no = lv * 2 + ew->type + 59 ;	/* mediums mod: was atck_level */
 		if( ( Sint8 )pl_w->type > 0 ) no = 97 ;	/* read signed */
 		if( pl_w->pl_sp_type == 5 ) no = ew->type + 65 ;
 		ew->atck_no = no ;
@@ -72,7 +75,7 @@ static void shl07_00_init( PLAYER_WORK *ew )
 		if( pl_w->pl_sp_type == 5 ) ew->atck_attr = ATR_DOWN_LIFT ;
 		hit_work_set( ew ) ;
 	}
-	no = ew->atck_level * 4 + ew->type * 2 + ew->sub_type ;
+	no = ( lv ? 1 : 0 ) * 4 + ew->type * 2 + ew->sub_type ;	/* mediums mod: the medium's are the heavy's */
 	pl_char_set( ew, Char_Effect, no + 2 ) ;
 }
 

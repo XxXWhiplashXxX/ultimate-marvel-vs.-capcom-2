@@ -17,6 +17,8 @@
 #include "pl_color.h"
 #include "pl00_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+
 void pl00_main( PLAYER_WORK *pl_w );
 void pl00_com_ck( PLAYER_WORK *pl_w );
 void pl00_atck_set( PLAYER_WORK *pl_w );
@@ -111,6 +113,33 @@ void pl00_tbl_set( PLAYER_WORK *pl_w )
 	for( i = 0 ; i < 28 ; i++ ) tbl[i] = pl00_tbl[i] ;
 }
 
+/*==============================================================*/
+/* mediums mod: whether each player's special is the medium one, as the first Marvel vs. Capcom has them */
+static Uint8 ryu_med_flag[6] ;
+
+/* a player's own moves from that game */
+static int ryu_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_RYU ) ;
+}
+
+static void ryu_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	ryu_med_flag[pl_w->work_no] = 0 ;
+	if( !ryu_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) ryu_med_flag[pl_w->work_no] = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else ryu_med_flag[pl_w->work_no] = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* is this special the medium one? (shl00_00.c asks too) */
+int ryu_med( PLAYER_WORK *pl_w )
+{
+	return !pl_w->atck_level && ryu_med_flag[pl_w->work_no] ;
+}
+
 /****************************************************************/
 /*			Commands											*/
 /****************************************************************/
@@ -145,6 +174,7 @@ static Uint8 hadou_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_hadou, &pl_w->com_w ) ) return 0 ;
 	if( !pl_w->sjump_flag && lw->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	ryu_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl00_sp_hadou ;
@@ -157,6 +187,7 @@ static Uint8 shouryu_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_shouryu, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	ryu_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl00_sp_shouryu ;
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -169,6 +200,7 @@ static Uint8 tatsu_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_tatsu, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	ryu_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl00_sp_tatsu ;
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -188,6 +220,7 @@ static Uint8 jtatsu_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	ryu_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl00_sp_jtatsu ;
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -204,6 +237,7 @@ static Uint8 jhadou_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	ryu_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl00_sp_jhadou ;
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -323,6 +357,11 @@ static void nml_atck( PLAYER_WORK *pl_w )
 static void stand_punch( PLAYER_WORK *pl_w )
 {
 	pl_w->char_no.b.grp = 7 ;
+	/* mediums mod: in his ultimate version the step and punch is the medium punch's, as in the first Marvel vs. Capcom */
+	if( ryu_own( pl_w ) ){
+		pl_w->routine_2 = 0 ;
+		if( pl_w->nml_no == 1 && ( pl_w->atck_lever & KEY_FORWARD ) ) goto step ;
+	}
 	switch( pl_w->nml_no ){
 	case 0:
 		pl_w->char_no.b.no = 0 ;
@@ -339,7 +378,8 @@ static void stand_punch( PLAYER_WORK *pl_w )
 		pl_w->nml_level = 1 ;
 		break ;
 	case 2:
-		if( pl_w->atck_lever & KEY_FORWARD ){
+		if( ( pl_w->atck_lever & KEY_FORWARD ) && !ryu_own( pl_w ) ){
+		step :
 			pl_w->char_no.b.grp = 20 ;
 			pl_w->char_no.b.no = 0 ;
 			pl_w->atck_no = pl00_at_fwd_hp_1 ;
@@ -396,6 +436,11 @@ static void crouch_punch( PLAYER_WORK *pl_w )
 static void stand_kick( PLAYER_WORK *pl_w )
 {
 	pl_w->char_no.b.grp = 8 ;
+	/* mediums mod: and the jumping kick is the medium kick's */
+	if( ryu_own( pl_w ) ){
+		pl_w->routine_2 = 0 ;
+		if( pl_w->nml_no == 1 && ( pl_w->atck_lever & KEY_FORWARD ) ) goto hop ;
+	}
 	switch( pl_w->nml_no ){
 	case 0:
 		pl_w->char_no.b.no = 0 ;
@@ -412,7 +457,8 @@ static void stand_kick( PLAYER_WORK *pl_w )
 		pl_w->nml_level = 1 ;
 		break ;
 	case 2:
-		if( pl_w->atck_lever & KEY_FORWARD ){
+		if( ( pl_w->atck_lever & KEY_FORWARD ) && !ryu_own( pl_w ) ){
+		hop :
 			pl_w->char_no.b.grp = 20 ;
 			pl_w->char_no.b.no = 1 ;
 			pl_w->atck_no = pl00_at_fwd_hk ;
@@ -616,7 +662,7 @@ static void nml_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void stand_punch_move( PLAYER_WORK *pl_w )
 {
-	switch( pl_w->nml_no ){
+	switch( ryu_own( pl_w ) && pl_w->routine_2 ? 2 : pl_w->nml_no ){	/* mediums mod: the step and the jumping kick */
 	case 0:
 	case 1:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
@@ -647,7 +693,7 @@ static void crouch_punch_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void stand_kick_move( PLAYER_WORK *pl_w )
 {
-	switch( pl_w->nml_no ){
+	switch( ryu_own( pl_w ) && pl_w->routine_2 ? 2 : pl_w->nml_no ){	/* mediums mod: the step and the jumping kick */
 	case 0:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
 		break ;
@@ -1051,7 +1097,7 @@ static void hadou_init( PLAYER_WORK *pl_w, PL00_LOCAL_W *lw )
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->atck_no = pl_w->atck_level + 48 ;
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
+	pl_char_set( pl_w, Char_Special, ryu_med( pl_w ) ? 18 : pl_w->atck_level ) ;	/* mediums mod */
 }
 
 /*--------------------------------------------------------------*/
@@ -1137,7 +1183,10 @@ static void shouryu_init( PLAYER_WORK *pl_w, PL00_LOCAL_W *lw )
 	pl_w->sjump_flag = 0 ;
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_gauge_add( pl_w, 10 ) ;
-	if( !pl_w->atck_level ){
+	if( ryu_med( pl_w ) ){	/* mediums mod */
+		spd_x = DOT_X( 8.0f ) ;
+		pl_w->spd.y = DOT_Y( 12.0f ) ;
+	} else if( !pl_w->atck_level ){
 		spd_x = 10.0f ;
 		pl_w->spd.y = DOT_Y( 8.0f ) ;
 	} else {
@@ -1148,11 +1197,11 @@ static void shouryu_init( PLAYER_WORK *pl_w, PL00_LOCAL_W *lw )
 	pl_w->spd.x = spd_x ;
 	pl_w->acc.x = pl_w->pl_dir ? -0.7291666f : 0.7291666f ;
 	pl_w->acc.y = -DOT_Y( 0.5f ) ;
-	pl_w->atck_no = pl_w->atck_level + 51 ;
+	pl_w->atck_no = ryu_med( pl_w ) ? 53 : pl_w->atck_level + 51 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	lw->hit_cnt = shouryu_hits[pl_w->atck_level * 2] ;
 	lw->guard_cnt = shouryu_hits[pl_w->atck_level * 2 + 1] ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 2 ) ;
+	pl_char_set( pl_w, Char_Special, ryu_med( pl_w ) ? 19 : pl_w->atck_level + 2 ) ;	/* mediums mod */
 }
 
 /*--------------------------------------------------------------*/
@@ -1207,7 +1256,7 @@ static void tatsu_hit( PLAYER_WORK *pl_w )
 {
 	if( pl_w->cg_type > 0 ){
 		pl_w->cg_type = 0 ;
-		pl_w->atck_no = pl_w->atck_level + 57 ;
+		pl_w->atck_no = ryu_med( pl_w ) ? 59 : pl_w->atck_level + 57 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 }
@@ -1240,12 +1289,13 @@ static void tatsu_init( PLAYER_WORK *pl_w )
 	pl_sp_ef_set( pl_w ) ;
 	pl_gauge_add( pl_w, 10 ) ;
 	pl_w->pos.y = pl_w->ground_y ;
-	pl_w->atck_no = pl_w->atck_level + 57 ;
+	pl_w->atck_no = ryu_med( pl_w ) ? 59 : pl_w->atck_level + 57 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_w->spd.y = DOT_Y( 4.0f ) ;
 	pl_w->acc.y = -DOT_Y( 0.375f ) ;
 	pl_air_set( pl_w ) ;
 	spd = pl_w->atck_level ? 6.25f : DOT_X( 2.5f ) ;
+	if( ryu_med( pl_w ) ) spd = DOT_X( 3.125f ) ;	/* mediums mod */
 	pl_w->spd.x = pl_w->pl_dir ? spd : -spd ;
 	pl_w->acc.x = 0.0f ;
 	pl_char_set( pl_w, Char_Special, 4 ) ;
@@ -1265,7 +1315,7 @@ static void tatsu_rise( PLAYER_WORK *pl_w )
 		return ;
 	}
 	pl_w->routine_2 ++ ;
-	pl_w->timer0 = pl_w->atck_level * 2 ;
+	pl_w->timer0 = ryu_med( pl_w ) ? 1 : pl_w->atck_level * 2 ;	/* mediums mod */
 	pl_char_set( pl_w, Char_Special, 6 ) ;
 	tatsu_hit( pl_w ) ;
 }
@@ -1316,7 +1366,7 @@ static void jtatsu_hit( PLAYER_WORK *pl_w )
 {
 	if( pl_w->cg_type > 0 ){
 		pl_w->cg_type = 0 ;
-		pl_w->atck_no = pl_w->atck_level + 60 ;
+		pl_w->atck_no = ryu_med( pl_w ) ? 62 : pl_w->atck_level + 60 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 }
@@ -1348,9 +1398,10 @@ static void jtatsu_init( PLAYER_WORK *pl_w )
 
 	pl_w->routine_2 ++ ;
 	pl_gauge_add( pl_w, 5 ) ;
-	pl_w->atck_no = pl_w->atck_level + 60 ;
+	pl_w->atck_no = ryu_med( pl_w ) ? 62 : pl_w->atck_level + 60 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	spd = pl_w->atck_level ? DOT_X( 2.5f ) : 2.5f ;
+	if( ryu_med( pl_w ) ) spd = DOT_X( 2.0f ) ;	/* mediums mod */
 	if( pl_w->pl_dir ){
 		if( pl_w->spd.x < 0.0f ) spd = -spd ;
 	} else {
@@ -1359,7 +1410,7 @@ static void jtatsu_init( PLAYER_WORK *pl_w )
 	}
 	pl_w->spd.x += spd ;
 	pl_w->acc.x = 0.0f ;
-	pl_w->timer0 = pl_w->atck_level * 2 ;
+	pl_w->timer0 = ryu_med( pl_w ) ? 1 : pl_w->atck_level * 2 ;	/* mediums mod */
 	pl_char_set( pl_w, Char_Special, 8 ) ;
 }
 
@@ -1454,7 +1505,7 @@ static void jhadou_init( PLAYER_WORK *pl_w, PL00_LOCAL_W *lw )
 	pl_w->spd.y /= 8.0f ;
 	pl_w->acc.y /= 64.0f ;
 	pl_w->acc.x = 0.0f ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 14 ) ;
+	pl_char_set( pl_w, Char_Special, ryu_med( pl_w ) ? 21 : pl_w->atck_level + 14 ) ;	/* mediums mod */
 }
 
 /*--------------------------------------------------------------*/
@@ -2055,19 +2106,26 @@ PLAYER_WORK *pl00_catch_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/* mediums mod: the buttons that throw: the heavies, and the mediums as in the first Marvel vs. Capcom */
+static int catch_sw_ck( PLAYER_WORK *pl_w )
+{
+	return pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && ryu_own( pl_w ) ) ;
+}
+
+/*==============================================================*/
 static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && catch_sw_ck( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && catch_sw_ck( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -2089,7 +2147,8 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	/* mediums mod: in the air his ultimate version throws with a punch, not the kick, as in that game */
+	if( pl_w->atck_pk == ( ryu_own( pl_w ) ? 0 : 1 ) && catch_sw_ck( pl_w ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
@@ -2383,12 +2442,22 @@ void	pl00_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	ryu_med_flag[pl_w->work_no] = 0 ;
+	if( mod_ultimate( PL_RYU ) ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		ryu_med_flag[pl_w->work_no] = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
 /****************************************************************/
 void	pl00_sp_zero( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: the same move as the assist */
+	if( mod_ultimate( PL_RYU ) ){
+		pl00_sp_assist( pl_w ) ;
+		return ;
+	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	switch( pl_w->pl_personal ){

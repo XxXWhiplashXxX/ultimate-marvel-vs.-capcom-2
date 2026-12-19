@@ -9,6 +9,9 @@
 #include "pl_char_old.h"
 #include "pl00_def.h"
 
+extern int ryu_med( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl00.c */
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c) */
+
 /* a fireball's speed, its start from Ryu, its animation and attack, by strength */
 typedef struct SHL00_00_DATA {
 	Sint16	spd_x, spd_y;
@@ -86,7 +89,11 @@ static void shl00_00_init( PLAYER_WORK *ew )
 	}
 	if( !ew->type ) plw->shot_flag = 1 ;
 	shl00_00_shot_set( ew, pl_w, &shl00_00_tbl[ew->atck_level + ew->type * 2] ) ;
-	if( pl_w->team_type == 3 ){
+	if( ryu_med( pl_w ) ){	/* mediums mod: the medium's speed */
+		ew->spd.x = ew->type ? DOT_X( 3.75f ) : DOT_X( 4.75f ) ;
+		if( !pl_w->disp_dir ) ew->spd.x = -ew->spd.x ;
+	}
+	if( pl_w->team_type == 3 && !mod_ultimate( PL_RYU ) ){	/* mediums mod: his ultimate version's counter hits as the assist does */
 		ew->atck_no = pl00_at_vc_hadou ;
 		HIT_RESET( ew ) ;
 	}
