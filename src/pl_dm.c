@@ -9,6 +9,8 @@
 #include "effect.h"
 #include "pl_dmg.h"
 #include "combo.h"
+
+extern int mod_air_recover_ok( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, F1's RECOVERY */
 #include "pl_sub.h"
 #include "pl_char_old.h"
 #include "pl_act.h"
@@ -317,7 +319,7 @@ static void dm_buttobi_fly( PLAYER_WORK *pl_w )
 	}
 	if( !pl_w->recover_ng_flag && pl_w->vital_new && -- pl_w->recover_timer < 0 ){
 		pl_w->recover_timer = 0 ;
-		if( pl_w->spd.y < -DOT_Y( 6.0f ) ){
+		if( pl_w->spd.y < -DOT_Y( 6.0f ) && mod_air_recover_ok( pl_w ) ){	/* mediums mod */
 			pl_act_set( pl_w, N_AIR_RECOVER ) ;
 			return ;
 		}
@@ -333,7 +335,7 @@ static void dm_buttobi_fly( PLAYER_WORK *pl_w )
 		}
 	}
 	if( pl_w->spd.y < 0.0f && pl_land_ck( pl_w ) ){
-		if( pl_w->vital_new && !pl_w->recover_ng_flag ){
+		if( pl_w->vital_new && !pl_w->recover_ng_flag && mod_air_recover_ok( pl_w ) ){	/* mediums mod */
 			pl_w->spd.y = -( pl_w->spd.y / 2.0f ) ;
 			land_se_req( pl_w ) ;
 			land_dust_set( &pl_w->pos, pl_w->pl_no ) ;
@@ -511,7 +513,7 @@ static void dm_07_1( PLAYER_WORK *pl_w )
 	}
 	if( !pl_w->recover_ng_flag && pl_w->vital_new && -- pl_w->recover_timer < 0 ){
 		pl_w->recover_timer = 0 ;
-		if( pl_w->spd.y < -DOT_Y( 6.0f ) ){
+		if( pl_w->spd.y < -DOT_Y( 6.0f ) && mod_air_recover_ok( pl_w ) ){	/* mediums mod */
 			pl_act_set( pl_w, N_AIR_RECOVER ) ;
 			return ;
 		}
@@ -522,7 +524,7 @@ static void dm_07_1( PLAYER_WORK *pl_w )
 	if( pl_w->spd.y <= 0.0f && pl_land_ck( pl_w ) ){
 		land_se_req( pl_w ) ;
 		land_dust_set( &pl_w->pos, pl_w->pl_no ) ;
-		if( !pl_w->recover_ng_flag && pl_w->vital_new ){
+		if( !pl_w->recover_ng_flag && pl_w->vital_new && mod_air_recover_ok( pl_w ) ){	/* mediums mod */
 			pl_w->spd.y = -( pl_w->spd.y / 2.0f ) ;
 			pl_act_set( pl_w, N_AIR_RECOVER ) ;
 		}
@@ -982,7 +984,7 @@ static void dm_slam_fly( PLAYER_WORK *pl_w )
 	}
 	if( !pl_w->recover_ng_flag && pl_w->vital_new && -- pl_w->recover_timer < 0 ){
 		pl_w->recover_timer = 0 ;
-		if( pl_w->spd.y < -DOT_Y( 6.0f ) ){
+		if( pl_w->spd.y < -DOT_Y( 6.0f ) && mod_air_recover_ok( pl_w ) ){	/* mediums mod */
 			pl_act_set( pl_w, N_AIR_RECOVER ) ;
 			return ;
 		}
@@ -995,7 +997,7 @@ static void dm_slam_fly( PLAYER_WORK *pl_w )
 		}
 	}
 	if( pl_w->spd.y < 0.0f && pl_land_ck( pl_w ) ){
-		if( pl_w->vital_new && !pl_w->recover_ng_flag ){
+		if( pl_w->vital_new && !pl_w->recover_ng_flag && mod_air_recover_ok( pl_w ) ){	/* mediums mod */
 			pl_w->spd.y = -( pl_w->spd.y / 2.0f ) ;
 			land_se_req( pl_w ) ;
 			land_dust_set( &pl_w->pos, pl_w->pl_no ) ;

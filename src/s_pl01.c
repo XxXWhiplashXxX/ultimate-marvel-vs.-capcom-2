@@ -18,6 +18,9 @@
 #include "pl_act.h"
 #include "pl01_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+extern int mod_switch( int side, int which ) ;	/* mediums mod: the port's (nl_am.c) */
+
 void pl01_main( PLAYER_WORK *pl_w );
 void pl01_com_ck( PLAYER_WORK *pl_w );
 void pl01_atck_set( PLAYER_WORK *pl_w );
@@ -134,6 +137,51 @@ void pl01_tbl_set( PLAYER_WORK *pl_w )
 
 	for( i = 0 ; i < 28 ; i++ ) tbl[i] = pl01_tbl[i] ;
 }
+
+/*==============================================================*/
+/* mediums mod: whether each player's special is the medium one, as the first Marvel vs. Capcom has them */
+static Uint8 zan_med_flag[6] ;
+
+/* a player's own moves from that game */
+static int zan_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_ZANGIEF ) ;
+}
+
+/* and his medium buttons on: the 4-button commands MvC2 moved his medium moves to (back + LP, air down + LP, the
+   command throw) give way to the medium buttons. With them off, the commands work as in MvC2 */
+static int zan_btn( PLAYER_WORK *pl_w )
+{
+	return zan_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+static void zan_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	zan_med_flag[pl_w->work_no] = 0 ;
+	if( !zan_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) zan_med_flag[pl_w->work_no] = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else zan_med_flag[pl_w->work_no] = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* is this special the medium one? */
+static int zan_med( PLAYER_WORK *pl_w )
+{
+	return !pl_w->atck_level && zan_med_flag[pl_w->work_no] ;
+}
+
+/* a value of a light and heavy pair by strength: the medium's is between them */
+#define ZAN_LV( pl, l, h )	( zan_med( pl ) ? ( ( l ) + ( h ) ) / 2 : ( pl )->atck_level ? ( h ) : ( l ) )
+
+/* the attack rows of the mediums, put in the empty rows 0x1a to 0x1f (mod_moves.c) */
+#define ZAN_AT_SCREW_M		0x1a	/* Spinning Pile Driver */
+#define ZAN_AT_JSCREW_M		0x1b	/* in the air */
+#define ZAN_AT_RUSSIAN_M	0x1c	/* Aerial Russian Slam */
+#define ZAN_AT_PB_M			0x1d	/* Flying Powerbomb's grab hit */
+#define ZAN_AT_PB_SLAM_M	0x1e	/* its slam after the standing grab */
+#define ZAN_AT_PB_RUN_M		0x1f	/* its slam after the grab at the end of the run */
 
 /****************************************************************/
 /*			Commands; Mecha Zangief (armor_flag) has his own	*/
@@ -268,6 +316,7 @@ static Uint8 banish_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_banish, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	zan_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl01_sp_banish ;
@@ -286,6 +335,7 @@ static Uint8 screw_ck( PLAYER_WORK *pl_w )
 		else pl_w->jump_com_cnt = 1 ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	zan_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	if( pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;
 	else pl_w->routine_2 = 0 ;
@@ -300,6 +350,7 @@ static Uint8 powerbomb_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_powerbomb, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	zan_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl01_sp_powerbomb ;
@@ -324,6 +375,7 @@ static Uint8 russian_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_russian, &pl_w->com_w4 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w4 ) ;
+	zan_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl01_sp_russian ;
@@ -412,6 +464,8 @@ static Uint8 catch_com_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em ;
 
+	/* mediums mod: in his ultimate version, with the medium buttons, the grab is on MP alone (pl01_catch_ck) */
+	if( zan_btn( pl_w ) ) return 0 ;
 	if( !com_nml_ck( pl_w, com_catch, &pl_w->com_w9 ) ) return 0 ;
 	if( !( em = pl_catch_ck( pl_w ) ) ) return 0 ;
 	pl_w->catch_no = 0xc9 ;
@@ -488,9 +542,16 @@ void pl01_main( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void stand_punch( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: in his ultimate version the step is the medium punch's with the stick forward, as in the first
+	   Marvel vs. Capcom, and the light punch with the stick back is a light punch */
+	if( zan_own( pl_w ) ){
+		pl_w->routine_2 = 0 ;
+		if( pl_w->nml_no == 1 && ( pl_w->atck_lever & KEY_FORWARD ) ) goto step ;
+	}
 	switch( pl_w->nml_no ){
 	case 0:
-		if( pl_w->atck_lever & KEY_BACK ){
+		if( ( pl_w->atck_lever & KEY_BACK ) && !zan_btn( pl_w ) ){
+		step :
 			pl_w->routine_2 ++ ;
 			pl_w->char_no.b.no = 3 ;
 			pl_w->atck_no = pl01_at_back_lp ;
@@ -631,9 +692,13 @@ static void nml_atck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void jump_punch( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: in his ultimate version the dive is the medium punch's with the stick down, as in the first
+	   Marvel vs. Capcom, and the light punch with the stick down is a light punch */
+	if( zan_own( pl_w ) && pl_w->nml_no == 1 && ( pl_w->atck_lever & KEY_DOWN ) ) goto dive ;
 	switch( pl_w->nml_no ){
 	case 0:
-		if( pl_w->atck_lever & KEY_DOWN ){
+		if( ( pl_w->atck_lever & KEY_DOWN ) && !zan_btn( pl_w ) ){
+		dive :
 			pl_w->routine_2 = 2 ;
 			pl_w->routine_3 = 0 ;
 			pl_w->jump_atk_cnt &= JATK_P_MASK ;
@@ -808,7 +873,7 @@ void pl01_atck_set( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void stand_punch_move( PLAYER_WORK *pl_w )
 {
-	switch( pl_w->nml_no ){
+	switch( zan_own( pl_w ) && pl_w->routine_2 ? 0 : pl_w->nml_no ){	/* mediums mod: the step */
 	case 0:
 		switch( pl_w->routine_2 ){
 		case 0:
@@ -977,7 +1042,7 @@ static void lever_atck0_land( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void jump_punch_move( PLAYER_WORK *pl_w )
 {
-	switch( pl_w->nml_no ){
+	switch( zan_own( pl_w ) && pl_w->routine_2 == 2 ? 0 : pl_w->nml_no ){	/* mediums mod: the dive */
 	case 0:
 		switch( pl_w->routine_2 ){
 		case 0:
@@ -1642,7 +1707,7 @@ static void banish_init( PLAYER_WORK *pl_w )
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 6 ) ;
 	sp_start( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 4 ) ;
+	pl_char_set( pl_w, Char_Special, zan_med( pl_w ) ? 4 : pl_w->atck_level + 4 ) ;	/* mediums mod */
 }
 
 /*--------------------------------------------------------------*/
@@ -1664,7 +1729,7 @@ static void banish_move( PLAYER_WORK *pl_w )
 	}
 	pl_w->spd.x = 0.0f ;
 	if( HI_BYTE( pl_w->cg_rival ) ){
-		pl_w->spd.x = banish_spd[HI_BYTE( pl_w->cg_rival ) - 1][pl_w->atck_level] * 1.6666666f / 256.0f ;
+		pl_w->spd.x = ZAN_LV( pl_w, banish_spd[HI_BYTE( pl_w->cg_rival ) - 1][0], banish_spd[HI_BYTE( pl_w->cg_rival ) - 1][1] ) * 1.6666666f / 256.0f ;
 		if( !pl_w->disp_dir ) pl_w->spd.x = -pl_w->spd.x ;
 		if( HI_BYTE( pl_w->cg_rival ) == 2 ) shl01_00_set( pl_w ) ;
 		HI_BYTE( pl_w->cg_rival ) = 0 ;
@@ -1771,10 +1836,10 @@ static void screw_jump( PLAYER_WORK *pl_w )
 	pl_w->sp_ng_timer = 3 ;
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_3 ++ ;
-		pl_w->spd.x = screw_spd[pl_w->atck_level][0] * 1.6666666f / 65536.0f ;
+		pl_w->spd.x = ZAN_LV( pl_w, screw_spd[0][0], screw_spd[1][0] ) * 1.6666666f / 65536.0f ;
 		pl_w->acc.x = 0.0f ;
-		pl_w->spd.y = screw_spd[pl_w->atck_level][1] * 2.142857f / 65536.0f ;
-		pl_w->acc.y = screw_spd[pl_w->atck_level][2] * 2.142857f / 65536.0f ;
+		pl_w->spd.y = ZAN_LV( pl_w, screw_spd[0][1], screw_spd[1][1] ) * 2.142857f / 65536.0f ;
+		pl_w->acc.y = ZAN_LV( pl_w, screw_spd[0][2], screw_spd[1][2] ) * 2.142857f / 65536.0f ;
 		if( pl_w->pos.x >= 0.0f ) pl_w->spd.x = -pl_w->spd.x ;
 		pl_char_set( pl_w, Char_Catch, 12 ) ;
 	}
@@ -1870,8 +1935,8 @@ static void screw_slam( PLAYER_WORK *pl_w )
 		em = pl_w->catch_w ;
 		em->dm_hit_w = pl_w ;
 		em->catch_type = 2 ;
-		em->atck_no = pl_w->atck_level + 37 ;
-		pl_w->atck_no = pl_w->atck_level + 37 ;
+		em->atck_no = zan_med( pl_w ) ? ZAN_AT_SCREW_M : pl_w->atck_level + 37 ;	/* mediums mod */
+		pl_w->atck_no = zan_med( pl_w ) ? ZAN_AT_SCREW_M : pl_w->atck_level + 37 ;	/* mediums mod */
 		pl_w->atck_pow = lw->mash / 2 + 32 ;
 	}
 }
@@ -1993,10 +2058,10 @@ static void screw_j_jump( PLAYER_WORK *pl_w )
 	pl_w->sp_ng_timer = 3 ;
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_3 ++ ;
-		pl_w->spd.x = screw_j_spd[pl_w->atck_level][0] * 1.6666666f / 65536.0f ;
+		pl_w->spd.x = ZAN_LV( pl_w, screw_j_spd[0][0], screw_j_spd[1][0] ) * 1.6666666f / 65536.0f ;
 		pl_w->acc.x = 0.0f ;
-		pl_w->spd.y = screw_j_spd[pl_w->atck_level][1] * 2.142857f / 65536.0f ;
-		pl_w->acc.y = screw_j_spd[pl_w->atck_level][2] * 2.142857f / 65536.0f ;
+		pl_w->spd.y = ZAN_LV( pl_w, screw_j_spd[0][1], screw_j_spd[1][1] ) * 2.142857f / 65536.0f ;
+		pl_w->acc.y = ZAN_LV( pl_w, screw_j_spd[0][2], screw_j_spd[1][2] ) * 2.142857f / 65536.0f ;
 		if( pl_w->pos.x >= 0.0f ) pl_w->spd.x = -pl_w->spd.x ;
 		pl_char_set( pl_w, Char_Catch, 12 ) ;
 	}
@@ -2083,8 +2148,8 @@ static void screw_j_slam( PLAYER_WORK *pl_w )
 		SCR_EXCEP_SET ;
 		em = pl_w->catch_w ;
 		em->catch_type = 2 ;
-		em->atck_no = pl_w->atck_level + 61 ;
-		pl_w->atck_no = pl_w->atck_level + 61 ;
+		em->atck_no = zan_med( pl_w ) ? ZAN_AT_JSCREW_M : pl_w->atck_level + 61 ;	/* mediums mod */
+		pl_w->atck_no = zan_med( pl_w ) ? ZAN_AT_JSCREW_M : pl_w->atck_level + 61 ;	/* mediums mod */
 		pl_w->atck_pow = lw->mash / 2 + 32 ;
 	}
 }
@@ -2198,11 +2263,11 @@ static void powerbomb_dash( PLAYER_WORK *pl_w )
 				pl_w->spd.x = DOT_X( 3.5f ) ;
 				pl_w->acc.x = 0.013020833f ;
 			}
-			pl_w->timer0 = powerbomb_time[0][pl_w->atck_level] ;
+			pl_w->timer0 = ZAN_LV( pl_w, powerbomb_time[0][0], powerbomb_time[0][1] ) ;
 		} else {
 			pl_w->spd.x = DOT_X( 2.0f ) ;
 			pl_w->acc.x = 0.013020833f ;
-			pl_w->timer0 = powerbomb_time[1][pl_w->atck_level] ;
+			pl_w->timer0 = ZAN_LV( pl_w, powerbomb_time[1][0], powerbomb_time[1][1] ) ;
 		}
 		if( !pl_w->pl_dir ){
 			pl_w->spd.x = -pl_w->spd.x ;
@@ -2288,8 +2353,8 @@ static void powerbomb_g_lift( PLAYER_WORK *pl_w )
 			pl_w->atck_no = pl01_at_powerbomb_h ;
 			em->atck_no = pl01_at_powerbomb_h ;
 		} else {
-			pl_w->atck_no = pl_w->atck_level + 63 ;
-			em->atck_no = pl_w->atck_level + 63 ;
+			pl_w->atck_no = zan_med( pl_w ) ? ZAN_AT_PB_M : pl_w->atck_level + 63 ;	/* mediums mod */
+			em->atck_no = zan_med( pl_w ) ? ZAN_AT_PB_M : pl_w->atck_level + 63 ;	/* mediums mod */
 		}
 		catch_damage( pl_w ) ;
 	}
@@ -2308,10 +2373,10 @@ static void powerbomb_g_jump( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		pl_w->routine_3 ++ ;
-		pl_w->spd.x = powerbomb_g_spd[pl_w->atck_level][0] * 1.6666666f / 65536.0f ;
-		pl_w->acc.x = powerbomb_g_spd[pl_w->atck_level][1] * 1.6666666f / 65536.0f ;
-		pl_w->spd.y = powerbomb_g_spd[pl_w->atck_level][2] * 2.142857f / 65536.0f ;
-		pl_w->acc.y = powerbomb_g_spd[pl_w->atck_level][3] * 2.142857f / 65536.0f ;
+		pl_w->spd.x = ZAN_LV( pl_w, powerbomb_g_spd[0][0], powerbomb_g_spd[1][0] ) * 1.6666666f / 65536.0f ;
+		pl_w->acc.x = ZAN_LV( pl_w, powerbomb_g_spd[0][1], powerbomb_g_spd[1][1] ) * 1.6666666f / 65536.0f ;
+		pl_w->spd.y = ZAN_LV( pl_w, powerbomb_g_spd[0][2], powerbomb_g_spd[1][2] ) * 2.142857f / 65536.0f ;
+		pl_w->acc.y = ZAN_LV( pl_w, powerbomb_g_spd[0][3], powerbomb_g_spd[1][3] ) * 2.142857f / 65536.0f ;
 		if( !pl_w->pl_dir ){
 			pl_w->spd.x = -pl_w->spd.x ;
 			pl_w->acc.x = -pl_w->acc.x ;
@@ -2334,7 +2399,7 @@ static void powerbomb_g_turn( PLAYER_WORK *pl_w )
 	pl_char_move( pl_w ) ;
 	if( pl_w->spd.y > 0.0f ) return ;
 	pl_w->routine_3 ++ ;
-	pl_w->spd.x = powerbomb_g_turn_spd[pl_w->atck_level] * 1.6666666f / 256.0f ;
+	pl_w->spd.x = ZAN_LV( pl_w, powerbomb_g_turn_spd[0], powerbomb_g_turn_spd[1] ) * 1.6666666f / 256.0f ;
 	if( !pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
 }
 
@@ -2381,8 +2446,8 @@ static void powerbomb_g_bound( PLAYER_WORK *pl_w )
 			em->atck_no = pl01_at_powerbomb_slam_h ;
 			pl_w->atck_no = pl01_at_powerbomb_slam_h ;
 		} else {
-			em->atck_no = pl_w->atck_level + 65 ;
-			pl_w->atck_no = pl_w->atck_level + 65 ;
+			em->atck_no = zan_med( pl_w ) ? ZAN_AT_PB_SLAM_M : pl_w->atck_level + 65 ;	/* mediums mod */
+			pl_w->atck_no = zan_med( pl_w ) ? ZAN_AT_PB_SLAM_M : pl_w->atck_level + 65 ;	/* mediums mod */
 		}
 	}
 }
@@ -2442,10 +2507,10 @@ static void powerbomb_r_jump( PLAYER_WORK *pl_w )
 	pl_w->sp_ng_timer = 3 ;
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_3 ++ ;
-		pl_w->spd.x = powerbomb_r_spd[pl_w->atck_level][0] * 1.6666666f / 65536.0f ;
-		pl_w->acc.x = powerbomb_r_spd[pl_w->atck_level][1] * 1.6666666f / 65536.0f ;
-		pl_w->spd.y = powerbomb_r_spd[pl_w->atck_level][2] * 2.142857f / 65536.0f ;
-		pl_w->acc.y = powerbomb_r_spd[pl_w->atck_level][3] * 2.142857f / 65536.0f ;
+		pl_w->spd.x = ZAN_LV( pl_w, powerbomb_r_spd[0][0], powerbomb_r_spd[1][0] ) * 1.6666666f / 65536.0f ;
+		pl_w->acc.x = ZAN_LV( pl_w, powerbomb_r_spd[0][1], powerbomb_r_spd[1][1] ) * 1.6666666f / 65536.0f ;
+		pl_w->spd.y = ZAN_LV( pl_w, powerbomb_r_spd[0][2], powerbomb_r_spd[1][2] ) * 2.142857f / 65536.0f ;
+		pl_w->acc.y = ZAN_LV( pl_w, powerbomb_r_spd[0][3], powerbomb_r_spd[1][3] ) * 2.142857f / 65536.0f ;
 		if( !pl_w->pl_dir ){
 			pl_w->spd.x = -pl_w->spd.x ;
 			pl_w->acc.x = -pl_w->acc.x ;
@@ -2501,8 +2566,8 @@ static void powerbomb_r_bound( PLAYER_WORK *pl_w )
 			em->atck_no = pl01_at_powerbomb_run_h ;
 			pl_w->atck_no = pl01_at_powerbomb_run_h ;
 		} else {
-			em->atck_no = pl_w->atck_level + 67 ;
-			pl_w->atck_no = pl_w->atck_level + 67 ;
+			em->atck_no = zan_med( pl_w ) ? ZAN_AT_PB_RUN_M : pl_w->atck_level + 67 ;	/* mediums mod */
+			pl_w->atck_no = zan_med( pl_w ) ? ZAN_AT_PB_RUN_M : pl_w->atck_level + 67 ;	/* mediums mod */
 		}
 	}
 }
@@ -3074,9 +3139,9 @@ static void russian_init( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	sp_start( pl_w ) ;
 	pl_gauge_add( pl_w, 12 ) ;
-	pl_w->timer0 = russian_time[pl_w->atck_level] ;
-	pl_w->spd.x = russian_spd[pl_w->armor_flag >> 7][pl_w->atck_level][0] * 1.6666666f / 65536.0f ;
-	pl_w->acc.x = russian_spd[pl_w->armor_flag >> 7][pl_w->atck_level][1] * 1.6666666f / 65536.0f ;
+	pl_w->timer0 = ZAN_LV( pl_w, russian_time[0], russian_time[1] ) ;
+	pl_w->spd.x = ZAN_LV( pl_w, russian_spd[pl_w->armor_flag >> 7][0][0], russian_spd[pl_w->armor_flag >> 7][1][0] ) * 1.6666666f / 65536.0f ;
+	pl_w->acc.x = ZAN_LV( pl_w, russian_spd[pl_w->armor_flag >> 7][0][1], russian_spd[pl_w->armor_flag >> 7][1][1] ) * 1.6666666f / 65536.0f ;
 	pl_w->spd.y = DOT_Y( 4.5f ) ;
 	pl_w->acc.y = -DOT_Y( 0.125f ) ;
 	if( !pl_w->pl_dir ){
@@ -3156,8 +3221,8 @@ static void russian_slam( PLAYER_WORK *pl_w )
 			em->atck_no = pl01_at_russian_h ;
 			pl_w->atck_no = pl01_at_russian_h ;
 		} else {
-			em->atck_no = pl_w->atck_level + 59 ;
-			pl_w->atck_no = pl_w->atck_level + 59 ;
+			em->atck_no = zan_med( pl_w ) ? ZAN_AT_RUSSIAN_M : pl_w->atck_level + 59 ;	/* mediums mod */
+			pl_w->atck_no = zan_med( pl_w ) ? ZAN_AT_RUSSIAN_M : pl_w->atck_level + 59 ;	/* mediums mod */
 		}
 	}
 }
@@ -4139,6 +4204,16 @@ PLAYER_WORK *pl01_catch_ck( PLAYER_WORK *pl_w )
 		}
 	default :
 		if( !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
+		/* mediums mod: in his ultimate version MP throws with the grab of the command throw and MK with the kick
+		   throw, as in the first Marvel vs. Capcom */
+		if( zan_own( pl_w ) && !pl_w->atck_level && pl_w->nml_no == 1 ){
+			if( ( em = pl_catch_ck( pl_w ) ) ){
+				pl_w->catch_no = pl_w->atck_pk ? 1 : 9 ;
+				lw->lever = pl_w->atck_lever ;
+				return em ;
+			}
+			return 0 ;
+		}
 		if( pl_w->atck_level ){
 			if( !pl_w->atck_pk ){
 				if( ( em = pl_catch_ck( pl_w ) ) ){
@@ -4736,12 +4811,22 @@ void pl01_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	zan_med_flag[pl_w->work_no] = 0 ;
+	if( mod_ultimate( PL_ZANGIEF ) && pl_w->pl_personal ){	/* mediums mod: the medium ones (the lariat has no strengths) */
+		pl_w->atck_level = 0 ;
+		zan_med_flag[pl_w->work_no] = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
 /****************************************************************/
 void pl01_sp_zero( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: the same move as the assist */
+	if( mod_ultimate( PL_ZANGIEF ) ){
+		pl01_sp_assist( pl_w ) ;
+		return ;
+	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	switch( pl_w->pl_personal ){
@@ -4775,7 +4860,8 @@ int pl01_catch_atck_ck( PLAYER_WORK *pl_w )
 		if( atck == 37 || atck == 38 || atck == 61 || atck == 62
 		 || atck == 65 || atck == 66 || atck == 67 || atck == 68
 		 || atck == 76 || atck == 77 || atck == 78 || atck == 79
-		 || atck == 84 || atck == 85 || atck == 86 || atck == 87 ) return 1 ;
+		 || atck == 84 || atck == 85 || atck == 86 || atck == 87
+		 || atck == ZAN_AT_SCREW_M || atck == ZAN_AT_JSCREW_M || atck == ZAN_AT_PB_SLAM_M || atck == ZAN_AT_PB_RUN_M ) return 1 ;	/* mediums mod */
 	}
 	return 0 ;
 }

@@ -43,6 +43,7 @@ typedef struct EF28_LOCAL_W {
 extern PLAYER_WORK *shl28_00_set( PLAYER_WORK *pl_w, int no );
 extern PLAYER_WORK *shl28_01_set( PLAYER_WORK *pl_w, Uint8 type );
 extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
 
 void pl28_main( PLAYER_WORK *pl_w );
 void pl28_com_ck( PLAYER_WORK *pl_w );
@@ -155,6 +156,12 @@ static int gamb_own( PLAYER_WORK *pl_w )
 	return !pl_w->cpu_flag && mod_ultimate( PL_GAMBIT ) ;
 }
 
+/* his own buttons from that game; with the medium buttons off, MvC2's commands */
+static int gamb_btn( PLAYER_WORK *pl_w )
+{
+	return gamb_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
 static void gamb_med_set( PLAYER_WORK *pl_w )
 {
 	Uint16 sw ;
@@ -184,7 +191,7 @@ void pl28_com_ck( PLAYER_WORK *pl_w )
 	if( pl_vcounter_ck( pl_w ) ) return ;
 	if( explosion_ck( pl_w ) ) return ;
 	if( explosion_f_ck( pl_w ) ) return ;
-	if( !gamb_own( pl_w ) && slash2_ck( pl_w ) ) return ;	/* mediums mod: in his ultimate version, HP's */
+	if( !gamb_btn( pl_w ) && slash2_ck( pl_w ) ) return ;	/* mediums mod: in his ultimate version, HP's */
 	if( slash_ck( pl_w ) ) return ;
 	if( trick_ck( pl_w ) ) return ;
 	if( royal_ck( pl_w ) ) return ;
@@ -234,7 +241,7 @@ static Uint8 slash_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_slash, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
 	gamb_med_set( pl_w ) ;	/* mediums mod: LP's stands, MP's hops, HP's is the three slashes that go forward */
-	pl_w->pl_sp_type = gamb_own( pl_w ) && gamb_level( pl_w ) == 1 ? pl28_sp_slash2 : pl28_sp_slash ;
+	pl_w->pl_sp_type = gamb_btn( pl_w ) && gamb_level( pl_w ) == 1 ? pl28_sp_slash2 : pl28_sp_slash ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	act_st_set( pl_w, N_SPECIAL ) ;

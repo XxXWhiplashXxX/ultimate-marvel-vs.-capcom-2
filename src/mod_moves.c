@@ -821,6 +821,63 @@ static void ryu_set( PLAYER_WORK *pl_w, int no )
 }
 
 /****************************************************************/
+/*			Zangief												*/
+/*			The damage that was higher in the first Marvel vs.	*/
+/*			Capcom, standing LP's faster recovery, and the		*/
+/*			medium specials' attack rows, between this game's	*/
+/*			light and heavy, in the empty rows 0x1a to 0x1f		*/
+/*			(s_pl01.c uses them)								*/
+/****************************************************************/
+static const struct { Uint8 no, at, val ; } zan_val[] = {
+	{ 0x00, R_DAMAGE, 7 },	/* standing LP; was 6 */
+	{ 0x01, R_DAMAGE, 13 },	/* MP; was 10 */
+	{ 0x02, R_DAMAGE, 19 },	/* HP; was 18 */
+	{ 0x03, R_DAMAGE, 7 },	/* LK; was 6 */
+	{ 0x04, R_DAMAGE, 13 },	/* MK; was 10 */
+	{ 0x05, R_DAMAGE, 10 },	/* HK; was 9 */
+	{ 0x19, R_DAMAGE, 12 },	/* its second hit; was 9 */
+	{ 0x06, R_DAMAGE, 7 },	/* crouching LP; was 6 */
+	{ 0x0a, R_DAMAGE, 12 },	/* MK; was 10 */
+	{ 0x0d, R_DAMAGE, 11 },	/* jumping MP; was 10 */
+	{ 0x10, R_DAMAGE, 11 },	/* MK; was 10 */
+	{ 0x13, R_DAMAGE, 11 },	/* MP with the stick up; was 10 */
+	{ 0x15, R_DAMAGE, 13 },	/* the dive; was 10 */
+	{ 0x17, R_DAMAGE, 14 },	/* the step; was 10 */
+	{ 0x4c, R_DAMAGE, 22 },	/* Final Atomic Buster's last slam, the least mashed; was 20 */
+} ;
+
+/* the mediums' rows: a copy of the light's, with the damage between the light's and the heavy's */
+static const struct { Uint8 no, from, dmg ; } zan_med_row[] = {
+	{ 0x1a, 0x25, 32 },	/* Spinning Pile Driver: 30 and 34 */
+	{ 0x1b, 0x3d, 26 },	/* in the air: 24 and 28 */
+	{ 0x1c, 0x3b, 22 },	/* Aerial Russian Slam: 22 and 22 */
+	{ 0x1d, 0x3f, 8 },	/* Flying Powerbomb's grab hit: 8 and 8 */
+	{ 0x1e, 0x41, 18 },	/* its slam: 16 and 20 */
+	{ 0x1f, 0x43, 22 },	/* its slam after the run: 20 and 24 */
+} ;
+
+/*==============================================================*/
+static void zan_set( PLAYER_WORK *pl_w )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *tbl ;
+	Uint8 *frame ;
+	unsigned i ;
+
+	if( !mod_ultimate( PL_ZANGIEF ) ) return ;
+	for( i = 0 ; i < sizeof( zan_med_row ) / sizeof( zan_med_row[0] ) ; i ++ ){
+		memcpy( &pl_w->hit_data_tbl[zan_med_row[i].no], &pl_w->hit_data_tbl[zan_med_row[i].from], 28 ) ;
+		( ( Uint8 * )&pl_w->hit_data_tbl[zan_med_row[i].no] )[R_DAMAGE] = zan_med_row[i].dmg ;
+	}
+	for( i = 0 ; i < sizeof( zan_val ) / sizeof( zan_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[zan_val[i].no] )[zan_val[i].at] = zan_val[i].val ;
+	/* standing LP: its fifth frame is 4 long, as in that game; was 6 */
+	tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+	tbl = ( Uint32 * )( top + tbl[Char_Stand_P] ) ;
+	frame = top + tbl[0] ;
+	frame[4 * 20 + 2] = 4 ;
+}
+
+/****************************************************************/
 /*			A player's data was loaded							*/
 /****************************************************************/
 void mod_moves_set( PLAYER_WORK *pl_w, int no )
@@ -830,4 +887,5 @@ void mod_moves_set( PLAYER_WORK *pl_w, int no )
 	if( pl_w->load_type == PL_BONE_WOLVERINE ) bone_set( pl_w ) ;
 	if( pl_w->load_type == PL_GAMBIT ) gamb_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_RYU ) ryu_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_ZANGIEF ) zan_set( pl_w ) ;
 }

@@ -583,11 +583,15 @@ const char* game_title(void) {
 /* mediums mod: the characters with a switch on F1's ULTIMATE. Each is a bit of host_ultimate, by the game's number */
 const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
     { 63, "team_size", "TEAM SIZE" },   /* no character, but the host's in netplay like them: select.c's MOD_TEAM_SIZE */
+    { 62, "recovery", "RECOVERY" },     /* the same, three ways (ULT_RECOVERY): EASY sets 62, FIGHTERZ 60 (pl_com.c's MOD_*) */
+    { 61, "easy_crossover", "EASY CROSSOVER" },   /* pl_com.c's MOD_EASY_CROSS */
+    { 59, "unfly_fix", "UNFLY FIX" },   /* pl_act.c's MOD_UNFLY_FIX */
     { 0x1b, "ultimate_chun_li", "CHUN-LI" },
     { 0x07, "ultimate_wolverine", "WOLVERINE" },
     { 0x39, "ultimate_bone_claw", "BONE CLAW" },
     { 0x28, "ultimate_gambit", "GAMBIT" },
     { 0x00, "ultimate_ryu", "RYU" },
+    { 0x01, "ultimate_zangief", "ZANGIEF" },
 };
 
 int ultimate_on(int which) {
@@ -595,8 +599,36 @@ int ultimate_on(int which) {
     return v == NULL || strcmp(v, "off") != 0;
 }
 
+/* RECOVERY's three: OFF, EASY and FIGHTERZ (the default), as mvc2.cfg has them */
+static const char* const recovery_words[3] = { "OFF", "EASY", "FIGHTERZ" };
+
+static int recovery_saved(void) {
+    const char* v = config_get("recovery");
+    if (v == NULL) {
+        v = config_get("heavy_teching");    /* the test version's switch */
+        return v != NULL && strcmp(v, "off") == 0 ? 0 : 2;
+    }
+    return strcmp(v, "off") == 0 ? 0 : strcmp(v, "easy") == 0 ? 1 : 2;
+}
+
+/* a row's value as F1 shows it */
+const char* ultimate_word(int which) {
+    if (which == ULT_RECOVERY) {
+        return recovery_words[recovery_saved()];
+    }
+    return ultimate_on(which) ? "ON" : "OFF";
+}
+
 int ultimate_playing(int which) {
     return host_ultimate >> ultimate_chars[which].type & 1;
+}
+
+/* the same, as the game plays it */
+const char* ultimate_playing_word(int which) {
+    if (which == ULT_RECOVERY) {
+        return recovery_words[host_ultimate >> 60 & 1 ? 2 : host_ultimate >> 62 & 1 ? 1 : 0];
+    }
+    return ultimate_playing(which) ? "ON" : "OFF";
 }
 
 /* every character's switch, for the game. MVC2_ULTIMATE=hex: a test run's */
@@ -605,13 +637,23 @@ uint64_t config_ultimate(void) {
     uint64_t bits = 0;
     int i;
     for (i = 0; i < ULT_CHARS; i++) {
-        bits |= (uint64_t)(getenv("MVC2_FRAMES") != NULL || ultimate_on(i)) << ultimate_chars[i].type;
+        if (i == ULT_RECOVERY && getenv("MVC2_FRAMES") == NULL) {
+            bits |= (uint64_t)(recovery_saved() == 1) << 62 | (uint64_t)(recovery_saved() == 2) << 60;
+        } else {
+            bits |= (uint64_t)(getenv("MVC2_FRAMES") != NULL || ultimate_on(i)) << ultimate_chars[i].type;
+        }
     }
     return e != NULL ? strtoull(e, NULL, 16) : bits;
 }
 
-void ultimate_turn(int which) {
-    config_set(ultimate_chars[which].key, ultimate_on(which) ? "off" : "on");
+/* step: 1 or -1, RECOVERY's way through its three */
+void ultimate_turn(int which, int step) {
+    if (which == ULT_RECOVERY) {
+        static const char* const keys[3] = { "off", "easy", "fighterz" };
+        config_set("recovery", keys[(recovery_saved() + 3 + step) % 3]);
+    } else {
+        config_set(ultimate_chars[which].key, ultimate_on(which) ? "off" : "on");
+    }
     host_ultimate = config_ultimate();
 }
 

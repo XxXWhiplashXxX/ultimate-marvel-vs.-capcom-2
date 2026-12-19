@@ -344,6 +344,7 @@ void input_mod(HOST_INPUT* in) {
     for (pl = 0; pl < 2; pl++) {
         if (mod_now(MOD_MEDIUMS) != 0) {
             in->player[pl] &= ~(uint32_t)(JVS_MP | JVS_MK);
+            in->player[pl] |= JVS_NO_MED;
         }
         if (mod_now(MOD_LIGHTS) != 1) {
             in->player[pl] |= mod_now(MOD_LIGHTS) == 0 ? JVS_NO_LL | JVS_RAPID : JVS_NO_LL;

@@ -106,6 +106,7 @@ static Uint8 hazan_ck( PLAYER_WORK *pl_w );
 static Uint8 shichisei_ck( PLAYER_WORK *pl_w );	/* mediums mod */
 static Uint8 hyakuretsu2_ck( PLAYER_WORK *pl_w );
 extern int mod_ultimate( int type ) ;			/* mediums mod: the port's (nl_am.c) */
+extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
 static Uint8 hyakuretsu_ck( PLAYER_WORK *pl_w );
 static int snapback_ck( PLAYER_WORK *pl_w );
 static int chouhatsu_ck( PLAYER_WORK *pl_w );
@@ -165,6 +166,12 @@ static void chun_med_set( PLAYER_WORK *pl_w )
 int chun_med( PLAYER_WORK *pl_w )
 {
 	return !pl_w->atck_level && chun_med_flag[pl_w->work_no] ;
+}
+
+/* her own buttons from that game; with the medium buttons off, MvC2's commands */
+static int chun_btn( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_CHUN_LI ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
 }
 
 /* forward or back and MP throws too, as in that game */
@@ -625,10 +632,12 @@ static void jump_kick( PLAYER_WORK *pl_w )
 	case 1:
 		pl_w->char_no.b.no = 1 ;
 		pl_w->atck_no = ATCK_JUMP_MK ;
-		if( !pl_w->cpu_flag && ( pl_w->atck_lever & KEY_DOWN ) && mod_ultimate( PL_CHUN_LI ) ){	/* mediums mod: the head stomp's button in the first Marvel vs. Capcom */
-			pl_w->routine_2 ++ ;
-			pl_w->char_no.b.no = 6 ;
-			pl_w->atck_no = pl1b_at_jdown_hk ;
+		if( chun_btn( pl_w ) ){	/* mediums mod: the first Marvel vs. Capcom's buttons */
+			if( pl_w->atck_lever & KEY_DOWN ){	/* the head stomp */
+				pl_w->routine_2 ++ ;
+				pl_w->char_no.b.no = 6 ;
+				pl_w->atck_no = pl1b_at_jdown_hk ;
+			}
 		}
 		pl_se_req( pl_w, SE_SWING_M ) ;
 		if( !pl_w->sjump_flag ) pl_w->chain_tbl = j_mk_tbl ;
@@ -638,7 +647,7 @@ static void jump_kick( PLAYER_WORK *pl_w )
 	case 2:
 		pl_w->char_no.b.no = 2 ;
 		pl_w->atck_no = pl1b_at_jump_hk ;
-		if( ( pl_w->atck_lever & KEY_DOWN ) && ( pl_w->cpu_flag || !mod_ultimate( PL_CHUN_LI ) ) ){	/* mediums mod: MK does it in the first Marvel vs. Capcom */
+		if( ( pl_w->atck_lever & KEY_DOWN ) && !chun_btn( pl_w ) ){	/* mediums mod: MK does it in the first Marvel vs. Capcom */
 			pl_w->routine_2 ++ ;
 			pl_w->char_no.b.no = 6 ;
 			pl_w->atck_no = pl1b_at_jdown_hk ;

@@ -18,6 +18,7 @@
 #include "pl00_def.h"
 
 extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
 
 void pl00_main( PLAYER_WORK *pl_w );
 void pl00_com_ck( PLAYER_WORK *pl_w );
@@ -121,6 +122,12 @@ static Uint8 ryu_med_flag[6] ;
 static int ryu_own( PLAYER_WORK *pl_w )
 {
 	return !pl_w->cpu_flag && mod_ultimate( PL_RYU ) ;
+}
+
+/* his own buttons from that game; with the medium buttons off, MvC2's commands */
+static int ryu_btn( PLAYER_WORK *pl_w )
+{
+	return ryu_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
 }
 
 static void ryu_med_set( PLAYER_WORK *pl_w )
@@ -358,7 +365,7 @@ static void stand_punch( PLAYER_WORK *pl_w )
 {
 	pl_w->char_no.b.grp = 7 ;
 	/* mediums mod: in his ultimate version the step and punch is the medium punch's, as in the first Marvel vs. Capcom */
-	if( ryu_own( pl_w ) ){
+	if( ryu_btn( pl_w ) ){
 		pl_w->routine_2 = 0 ;
 		if( pl_w->nml_no == 1 && ( pl_w->atck_lever & KEY_FORWARD ) ) goto step ;
 	}
@@ -378,7 +385,7 @@ static void stand_punch( PLAYER_WORK *pl_w )
 		pl_w->nml_level = 1 ;
 		break ;
 	case 2:
-		if( ( pl_w->atck_lever & KEY_FORWARD ) && !ryu_own( pl_w ) ){
+		if( ( pl_w->atck_lever & KEY_FORWARD ) && !ryu_btn( pl_w ) ){
 		step :
 			pl_w->char_no.b.grp = 20 ;
 			pl_w->char_no.b.no = 0 ;
@@ -437,7 +444,7 @@ static void stand_kick( PLAYER_WORK *pl_w )
 {
 	pl_w->char_no.b.grp = 8 ;
 	/* mediums mod: and the jumping kick is the medium kick's */
-	if( ryu_own( pl_w ) ){
+	if( ryu_btn( pl_w ) ){
 		pl_w->routine_2 = 0 ;
 		if( pl_w->nml_no == 1 && ( pl_w->atck_lever & KEY_FORWARD ) ) goto hop ;
 	}
@@ -457,7 +464,7 @@ static void stand_kick( PLAYER_WORK *pl_w )
 		pl_w->nml_level = 1 ;
 		break ;
 	case 2:
-		if( ( pl_w->atck_lever & KEY_FORWARD ) && !ryu_own( pl_w ) ){
+		if( ( pl_w->atck_lever & KEY_FORWARD ) && !ryu_btn( pl_w ) ){
 		hop :
 			pl_w->char_no.b.grp = 20 ;
 			pl_w->char_no.b.no = 1 ;
@@ -662,7 +669,7 @@ static void nml_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void stand_punch_move( PLAYER_WORK *pl_w )
 {
-	switch( ryu_own( pl_w ) && pl_w->routine_2 ? 2 : pl_w->nml_no ){	/* mediums mod: the step and the jumping kick */
+	switch( ryu_btn( pl_w ) && pl_w->routine_2 ? 2 : pl_w->nml_no ){	/* mediums mod: the step and the jumping kick */
 	case 0:
 	case 1:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
@@ -693,7 +700,7 @@ static void crouch_punch_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void stand_kick_move( PLAYER_WORK *pl_w )
 {
-	switch( ryu_own( pl_w ) && pl_w->routine_2 ? 2 : pl_w->nml_no ){	/* mediums mod: the step and the jumping kick */
+	switch( ryu_btn( pl_w ) && pl_w->routine_2 ? 2 : pl_w->nml_no ){	/* mediums mod: the step and the jumping kick */
 	case 0:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
 		break ;
@@ -2148,7 +2155,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
 	/* mediums mod: in the air his ultimate version throws with a punch, not the kick, as in that game */
-	if( pl_w->atck_pk == ( ryu_own( pl_w ) ? 0 : 1 ) && catch_sw_ck( pl_w ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == ( ryu_btn( pl_w ) ? 0 : 1 ) && catch_sw_ck( pl_w ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;

@@ -151,14 +151,18 @@ extern int host_saves_off;     /* netplay: no save read or written; both sides s
 extern int host_unlock;             /* unlock = all */
 extern uint64_t host_ultimate;      /* mediums mod: the characters that play their ultimate version, a bit each */
 /* each one's switch on F1's ULTIMATE, and its key in mvc2.cfg (start.c). What each changes is in mod/CHANGES.txt */
-enum { ULT_CHARS = 6 };   /* the first is TEAM SIZE, the rest characters */
+enum { ULT_CHARS = 10 };  /* the first ULT_RULES are rules (TEAM SIZE, RECOVERY, EASY CROSSOVER, UNFLY FIX), the rest characters */
+enum { ULT_RULES = 4 };
+enum { ULT_RECOVERY = 1 };  /* RECOVERY's row: OFF, EASY or FIGHTERZ, not on and off */
 extern const struct ULT_CHAR {
     int type;                       /* the game's number for the character (include/fighter.h) */
     const char *key, *name;
 } ultimate_chars[ULT_CHARS];
 int ultimate_on(int which);         /* as mvc2.cfg has it: on unless off */
 int ultimate_playing(int which);    /* as the game plays it: the host's in netplay */
-void ultimate_turn(int which);
+const char* ultimate_word(int which);           /* F1's word for it: ON or OFF, or RECOVERY's */
+const char* ultimate_playing_word(int which);   /* the same, as the game plays it */
+void ultimate_turn(int which, int step);
 uint64_t config_ultimate(void);     /* host_ultimate as mvc2.cfg has it */
 extern int host_freeplay;           /* freeplay = on */
 extern int host_country;            /* region: the arcade board's NLA_COUNTRY */

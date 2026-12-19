@@ -55,6 +55,7 @@ static Uint8 com_hold_release( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uin
 static Uint8 com_hold_retry( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static int med_pair_ck( Uint16 word, Uint16 sw );	/* mediums mod */
 extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
 static Uint8 com_sw_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 com_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 sp_ok_cut_ck( PLAYER_WORK *pl_w );
@@ -227,6 +228,10 @@ Uint8 pl_sjump_ck( PLAYER_WORK *pl_w )
 	COM_WORK *cw = &pl_w->sjump_w ;
 
 	if( pl_w->routine_1 != PL_NORM ) return sjump_ukemi_ck( pl_w ) ;
+	/* mediums mod: F1's UNFLY FIX (mod_ultimate's 59). An air recovery or an air hit leaves every jump attack allowed
+	   (jump_atk_cnt -1), and nothing on the ground takes that back, so a flier's next flight from the ground ends in a
+	   fall with every chain ("unfly mode"). Back on the ground, it's a jump's one punch and one kick again */
+	if( mod_ultimate( 59 ) && pl_w->pl_stance != STANCE_AIR && pl_w->act_st != N_SJUMP ) pl_w->jump_atk_cnt = JATK_ONE ;
 	if( !pl_w->hit_stop ) cw->ok_flag = 0 ;
 #ifdef TARGET_DC	/* the training's dummy, set to super jump */
 	if( Sys->home_mode == HOME_TRAINING && training_work.stance == 3 && training_work.side == 2 - ( pl_w->pl_index & 1 ) ){
@@ -262,6 +267,122 @@ Uint8 pl_sjump_ck( PLAYER_WORK *pl_w )
 /* the throw escape: back, down-back, down and a button */
 static Uint16 com_ukemi[] = { 3, COM_FREE, 0, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_ATCK } ;
 
+/* mediums mod: F1's RECOVERY. EASY (mod_ultimate's MOD_RECOVER_EASY): HP or HK held techs a knockdown or a throw.
+   FIGHTERZ (MOD_RECOVER_FZ): forward, back or up held on the ground techs it, and the air recovery waits for a direction
+   and an attack (mod_air_recover_ok). Either way ukemi_flag is then MOD_UKEMI_STICK, and the get-up (pl_act.c) goes the
+   way the stick is held */
+#define MOD_RECOVER_EASY	62
+#define MOD_RECOVER_FZ	60
+#define MOD_EASY_CROSS	61	/* F1's EASY CROSSOVER: forward and an assist while guarding counters */
+#define MOD_UKEMI_STICK	-2
+#define FZ_ROLL	1	/* mod_fz_kind's: a roll, forward or back */
+#define FZ_UP	2	/* the flip up off the floor */
+#define FZ_LAY	3	/* lying down, down held */
+#define FZ_RISE	4	/* the 15-frame get-up after lying */
+#define FZ_AIR	5	/* an air recovery */
+void mod_fz_set( PLAYER_WORK *pl_w, int kind, int len ) ;
+
+static int heavy_tech_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->cpu_flag ) return 0 ;
+	if( mod_ultimate( MOD_RECOVER_FZ ) ){
+		/* on the floor only: knocked down, or thrown and landed; down lies there (FZ_LAY) */
+		if( pl_w->pl_stance != STANCE_DOWN && ( pl_w->routine_1 != PL_CAUGHT || pl_w->pos.y > pl_w->ground_y ) ) return 0 ;
+		return ( pl_w->pl_sw_new & KEY_LEVER ) != 0 ;
+	}
+	if( !mod_ultimate( MOD_RECOVER_EASY ) ) return 0 ;
+	return ( pl_w->pl_sw_new & KEY_HEAVY ) != 0 ;
+}
+
+/* mediums mod: whether a knocked-away player rights himself in the air now: always, unless F1's RECOVERY is FIGHTERZ,
+   which waits for a direction and an attack held (pl_dm.c) */
+int mod_air_recover_ok( PLAYER_WORK *pl_w )
+{
+	if( !mod_ultimate( MOD_RECOVER_FZ ) ) return 1 ;
+	if( !pl_w->cpu_flag && ( !( pl_w->pl_sw_new & KEY_LEVER ) || !( pl_w->pl_sw_new & KEY_NML ) ) ) return 0 ;
+	mod_fz_set( pl_w, FZ_AIR, 20 ) ;	/* the caller rights him now */
+	return 1 ;
+}
+
+/* mediums mod: FIGHTERZ's timing, FighterZ's frames over MvC2's animations, each player work's: what it does (FZ_*), the
+   frame it started (Sys->game_timer0, which counts the screen's frames; the game's own ticks run twice on some) and how
+   many it lasts */
+Uint8 mod_fz_kind[6] ;
+Sint32 mod_fz_t0[6] ;
+Uint8 mod_fz_len[6] ;
+extern void pl_color_set( PLAYER_WORK *pl_w, int no ) ;
+
+void mod_fz_set( PLAYER_WORK *pl_w, int kind, int len )
+{
+	mod_fz_kind[pl_w->work_no] = kind ;
+	mod_fz_t0[pl_w->work_no] = Sys->game_timer0 ;
+	mod_fz_len[pl_w->work_no] = len ;
+	if( kind == FZ_ROLL || kind == FZ_UP || kind == FZ_AIR ) pl_color_set( pl_w, 8 ) ;	/* the white flash */
+}
+
+/* each frame of a get-up (pl_main.c's act_get_up): 1 when it was done here, not by the get-up itself */
+int mod_fz_get_up( PLAYER_WORK *pl_w )
+{
+	int n = pl_w->work_no ;
+	Sint32 t = Sys->game_timer0 - mod_fz_t0[n] ;
+	Uint16 sw = pl_w->pl_sw_new ;
+
+	switch( mod_fz_kind[n] ){
+	case FZ_ROLL :	/* 21 frames, all invincible, then standing */
+	case FZ_RISE :	/* 15 */
+		pl_w->catch_ng_timer = 2 ;
+		if( t == 4 && mod_fz_kind[n] == FZ_ROLL ) pl_color_set( pl_w, 1 ) ;
+		if( t < mod_fz_len[n] ) return 0 ;
+		if( mod_fz_kind[n] == FZ_ROLL ) pl_color_set( pl_w, 1 ) ;
+		mod_fz_kind[n] = 0 ;
+		pl_w->spd.x = 0.0f ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_stand_ret( pl_w ) ;
+		return 1 ;
+	case FZ_LAY :	/* 34 frames down; then a way recovers, down lies on up to 31 more, and anything else gets up */
+		pl_w->catch_ng_timer = 2 ;
+		pl_w->pl_stance = STANCE_DOWN ;
+		if( t < 34 ) return 1 ;
+		if( sw & ( KEY_FORWARD | KEY_BACK | KEY_UP ) ){
+			mod_fz_kind[n] = 0 ;
+			pl_w->ukemi_flag = MOD_UKEMI_STICK ;
+			pl_act_set( pl_w, N_GET_UP ) ;
+			return 1 ;
+		}
+		if( sw & KEY_DOWN && t < 34 + 31 ) return 1 ;
+		pl_w->ukemi_flag = -1 ;
+		pl_w->jump_dir = -1 ;
+		pl_act_set( pl_w, N_GET_UP ) ;
+		mod_fz_set( pl_w, FZ_RISE, 15 ) ;
+		return 1 ;
+	}
+	return 0 ;
+}
+
+/* each frame of an air recovery (pl_main.c's act_air_recover): 1 while FighterZ's takes away the player's moves */
+int mod_fz_air( PLAYER_WORK *pl_w )
+{
+	int n = pl_w->work_no ;
+	Sint32 t = Sys->game_timer0 - mod_fz_t0[n] ;
+
+	if( mod_fz_kind[n] != FZ_UP && mod_fz_kind[n] != FZ_AIR ) return 0 ;
+	if( mod_fz_kind[n] == FZ_AIR && t == 0 ){	/* FighterZ's: the stick sends it that way */
+		Uint16 sw = pl_w->pl_sw_new ;
+		Float fwd = pl_w->pl_dir ? 1.0f : -1.0f ;
+		pl_w->acc.x = 0.0f ;
+		pl_w->acc.y = -1.4732143f ;
+		pl_w->spd.x = sw & KEY_FORWARD ? fwd * 6.0f : sw & KEY_BACK ? -fwd * 6.0f : 0.0f ;
+		pl_w->spd.y = sw & KEY_UP ? DOT_Y( 10.0f ) : sw & KEY_DOWN ? DOT_Y( -2.0f ) : DOT_Y( 6.0f ) ;
+	}
+	pl_w->catch_ng_timer = 2 ;	/* invincible */
+	if( t == 4 ) pl_color_set( pl_w, 1 ) ;
+	if( t < mod_fz_len[n] ) return 1 ;
+	mod_fz_kind[n] = 0 ;
+	pl_color_set( pl_w, 1 ) ;
+	pl_w->nml_catch_ng_timer = 8 ;	/* no throw for 8 frames more */
+	return 0 ;
+}
+
 /*==============================================================*/
 static Uint8 sjump_ukemi_ck( PLAYER_WORK *pl_w )
 {
@@ -273,6 +394,10 @@ static Uint8 sjump_ukemi_ck( PLAYER_WORK *pl_w )
 			return 0 ;
 		}
 #endif
+		if( heavy_tech_ck( pl_w ) ){	/* mediums mod: F1's RECOVERY */
+			pl_w->ukemi_flag = MOD_UKEMI_STICK ;
+			return 0 ;
+		}
 		if( !com_nml_ck( pl_w, com_ukemi, &pl_w->sjump_w ) ) return 0 ;
 		pl_w->ukemi_flag = -1 ;
 		com_sw_set( pl_w, &pl_w->sjump_w ) ;
@@ -520,7 +645,12 @@ static int vcounter_ck( PLAYER_WORK *pl_w, int no )
 	if( vs_sys_work.vs_st >= VS_END_WAIT ) return 0 ;
 	if( vs_sys_work.team_w[pl_w->pl_no][no]->vital_red_wait ) return 0 ;
 	if( vs_sys_work.be_cnt[pl_w->pl_no] != 1 ) return 0 ;
-	if( !com_nml_ck( pl_w, com_vcounter, &pl_w->vcounter_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_vcounter, &pl_w->vcounter_w ) ){
+		/* mediums mod: F1's EASY CROSSOVER, forward and an assist (its button, newly pressed, picks the partner) */
+		if( pl_w->cpu_flag || !mod_ultimate( MOD_EASY_CROSS ) ) return 0 ;
+		if( !( pl_w->pl_sw_new & KEY_FORWARD ) || !( pl_w->pl_sw_new & ~pl_w->pl_sw_old & KEY_ASSIST ) ) return 0 ;
+		pl_w->vcounter_w.sw = pl_w->pl_sw_new & ~pl_w->pl_sw_old & KEY_ASSIST ;
+	}
 	if( !*pl_w->gauge_level ) return 0 ;
 	if( !pl_w->guard_timer ) return 0 ;
 	if( pl_w->cpu_flag ) tm = cpu_partner_sel( pl_w ) ;

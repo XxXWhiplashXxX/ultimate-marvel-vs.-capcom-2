@@ -85,7 +85,7 @@
 #define SILENT_MOST 10000       /* and one that shows no frame for this long */
 /* the service button too: Flycast sends it, and replays only match with it. Only test mode acts on it */
 #define PLAYER_BITS (JVS_START | JVS_UP | JVS_DOWN | JVS_LEFT | JVS_RIGHT | JVS_B1 | JVS_B2 | JVS_B3 | JVS_B4 | \
-                     JVS_B5 | JVS_B6 | JVS_SERVICE | JVS_MP | JVS_MK | JVS_NO_LL | JVS_RAPID | JVS_KK_JUMP)   /* mediums mod */
+                     JVS_B5 | JVS_B6 | JVS_SERVICE | JVS_MP | JVS_MK | JVS_NO_LL | JVS_RAPID | JVS_KK_JUMP | JVS_NO_MED)   /* mediums mod */
 
 enum { OFF, HOST, JOIN, STRESS };
 enum { M_HELLO = 1, M_WELCOME, M_REFUSE, M_READY = 6, M_GO, M_DATA, M_FIND, M_HERE, M_PUNCH };

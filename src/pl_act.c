@@ -44,6 +44,8 @@ extern Sint16 brake_acc_tbl[];		/* the ground brake on acc.x */
 
 extern void pl_tlocal_init( PLAYER_WORK *pl_w );
 extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern void mod_fz_set( PLAYER_WORK *pl_w, int kind, int tm ) ;	/* mediums mod: pl_com.c, F1's RECOVERY at FIGHTERZ */
 
 /****************************************************************/
 /*			Back to standing, or on into whatever the stick		*/
@@ -1584,6 +1586,29 @@ static void act_get_up( PLAYER_WORK *pl_w )
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_w->char_no.b.no = 0 ;
+	mod_fz_set( pl_w, 0, 0 ) ;	/* mediums mod */
+	if( pl_w->ukemi_flag == -2 ){	/* mediums mod: F1's RECOVERY (pl_com.c): back rolls back (1), forward forward (0), neither gets up */
+		pl_w->ukemi_flag = -1 ;
+		if( mod_ultimate( 60 ) && pl_w->pl_sw_new & KEY_UP ){	/* FIGHTERZ: up flips up into the air */
+			pl_w->jump_dir = -1 ;
+			pl_act_set( pl_w, N_AIR_RECOVER ) ;
+			pl_w->pos.y = pl_w->ground_y ;
+			pl_w->spd.x = 0.0f ;
+			pl_w->acc.x = 0.0f ;
+			pl_w->spd.y = DOT_Y( 13.0f ) ;
+			pl_w->acc.y = -1.4732143f ;
+			mod_fz_set( pl_w, 2, 21 ) ;
+			return ;
+		}
+		if( mod_ultimate( 60 ) && !( pl_w->pl_sw_new & ( KEY_FORWARD | KEY_BACK ) ) ){	/* FIGHTERZ: down lies there */
+			pl_w->pl_stance = STANCE_DOWN ;
+			pl_char_set( pl_w, Char_Damage, 31 ) ;
+			mod_fz_set( pl_w, 3, 0 ) ;
+			return ;
+		}
+		pl_w->jump_dir = pl_w->pl_sw_new & KEY_BACK ? 1 : pl_w->pl_sw_new & KEY_FORWARD ? 0 : -1 ;
+		if( mod_ultimate( 60 ) ) mod_fz_set( pl_w, 1, 21 ) ;
+	}
 	if( pl_w->jump_dir == 0 ){
 		if( pl_w->cpu_flag ) pl_w->char_no.b.no = ( Sys->game_timer0 & 1 ) + 1 ;
 		if( pl_w->cpu_flag ) no = Rnd() & 1 ;

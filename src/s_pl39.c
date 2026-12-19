@@ -119,6 +119,7 @@ static void ( *pl39_tbl[28])( PLAYER_WORK *pl_w ) = {
 
 static Uint8 tornado_ck( PLAYER_WORK *pl_w );
 extern int mod_ultimate( int type ) ;			/* mediums mod: the port's (nl_am.c) */
+extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
 static Uint8 drill_ck( PLAYER_WORK *pl_w );
 static Uint8 berserker_ck( PLAYER_WORK *pl_w );
 static Uint8 weapon_x_ck( PLAYER_WORK *pl_w );
@@ -155,6 +156,12 @@ int bone_level( PLAYER_WORK *pl_w )
 static int bone_own( PLAYER_WORK *pl_w )
 {
 	return !pl_w->cpu_flag && mod_ultimate( PL_BONE_WOLVERINE ) ;
+}
+
+/* his own buttons from that game; with the medium buttons off, MvC2's commands */
+static int bone_btn( PLAYER_WORK *pl_w )
+{
+	return bone_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
 }
 
 /* LP, LP, as in that game: this one has the second jab, but nothing did it. On a hit it comes as rapid fire (pl_act.c),
@@ -634,7 +641,7 @@ static void jump_kick( PLAYER_WORK *pl_w )
 
 	/* mediums mod: the dive is down + MK in X-Men vs. Street Fighter; here it was HK's. From here on it goes as that one */
 	dive = pl_w->nml_no == 2 ;
-	if( bone_own( pl_w ) ){
+	if( bone_btn( pl_w ) ){
 		dive = pl_w->nml_no == 1 && ( pl_w->pl_sw_new & KEY_MK ) ;
 		if( dive && ( pl_w->atck_lever & KEY_DOWN ) && pl_w->pos.y - pl_w->ground_y > 240.0f ){
 			pl_w->nml_no = 2 ;

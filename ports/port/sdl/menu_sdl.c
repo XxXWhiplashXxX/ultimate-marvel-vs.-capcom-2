@@ -110,7 +110,7 @@ static const char* group(int a) {
            : a == ROW_UPDATE     ? "UPDATES"
            : a == ROW_DONE       ? ""
            : a == ROW_MEDIUMS    ? "TWEAKS"
-           : a == ROW_CHARS + 1  ? "CHARACTERS"
+           : a == ROW_CHARS + ULT_RULES ? "CHARACTERS"
                                  : NULL;
 }
 
@@ -353,6 +353,13 @@ static const char* rate_name(void) {
     return text;
 }
 
+/* mediums mod: an ULTIMATE row's value in netplay, the host's */
+static const char* host_word(int which) {
+    static char buf[32];
+    snprintf(buf, sizeof buf, "%-4s (THE HOST'S)", ultimate_playing_word(which));
+    return buf;
+}
+
 static const char* setting(int a, char* buf, size_t size) {
     size_t i;
     if (a == ROW_RENDERER) {
@@ -382,7 +389,7 @@ static const char* setting(int a, char* buf, size_t size) {
     } else if (a >= ROW_MEDIUMS && a <= ROW_NAMES) {      /* mediums mod */
         snprintf(buf, size, "%s", input_mod_word(a - ROW_MEDIUMS));
     } else if (a >= ROW_CHARS) {
-        snprintf(buf, size, "%s", ultimate_on(a - ROW_CHARS) ? "ON" : "OFF");
+        snprintf(buf, size, "%s", ultimate_word(a - ROW_CHARS));
     } else if (a == ROW_UPDATE) {
         snprintf(buf, size, "%s", update_remind() ? "ON" : "OFF");
     } else if (a == ROW_OUTPUT) {
@@ -755,7 +762,7 @@ static void draw_settings(int n) {
             draw_text(VALUE, last, row_off(a) ? "F2  (ARCADE ONLY)" : "F2", row_off(a) ? LOOK_OFF : LOOK_ARROW);
         } else if (row_off(a)) {     /* the region in the Dreamcast version; the rate and the characters in netplay */
             draw_text(VALUE, last, a == ROW_RATE ? "NETPLAY'S" : a < ROW_CHARS ? "USA  (ARCADE ONLY)"
-                                   : ultimate_playing(a - ROW_CHARS) ? "ON   (THE HOST'S)" : "OFF  (THE HOST'S)", LOOK_OFF);
+                                   : host_word(a - ROW_CHARS), LOOK_OFF);
         } else if (row_value(a)) {
             int col = draw_value(last, setting(a, one, sizeof one), a == row && !news_on);
             if (row_new(a)) {
@@ -1001,7 +1008,7 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
     } else if ((left || right || enter) && row >= ROW_MEDIUMS && row <= ROW_NAMES) {     /* mediums mod */
         input_mod_turn(row - ROW_MEDIUMS, left ? -1 : 1);
     } else if ((left || right || enter) && row >= ROW_CHARS && !row_off(row)) {
-        ultimate_turn(row - ROW_CHARS);
+        ultimate_turn(row - ROW_CHARS, left ? -1 : 1);
     } else if (enter && row == ROW_TEST) {
         close_menu();
         ask = MENU_ASK_TEST;

@@ -52,6 +52,8 @@ static void act_sjump_air( PLAYER_WORK *pl_w );
 static void act_air_recover( PLAYER_WORK *pl_w );
 static void act_fall( PLAYER_WORK *pl_w );
 static void act_get_up( PLAYER_WORK *pl_w );
+extern int mod_fz_get_up( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, F1's RECOVERY at FIGHTERZ */
+extern int mod_fz_air( PLAYER_WORK *pl_w ) ;
 static void act_get_up_init( PLAYER_WORK *pl_w );
 static void act_get_up_rise( PLAYER_WORK *pl_w );
 static void act_get_up_roll( PLAYER_WORK *pl_w );
@@ -814,10 +816,11 @@ static void act_air_recover( PLAYER_WORK *pl_w )
 		}
 	}
 	else {
+		int busy = mod_fz_air( pl_w ) ;	/* mediums mod: FIGHTERZ's frames */
 		dm_blow_move( pl_w ) ;
-		if( pl_char_move( pl_w ) < 0 ) goto fall ;
-		if( pl_nml_atck_ck( pl_w ) ) return ;
-		if( pl_guard_req_ck( pl_w ) ) return ;
+		if( pl_char_move( pl_w ) < 0 && !busy ) goto fall ;
+		if( !busy && pl_nml_atck_ck( pl_w ) ) return ;
+		if( !busy && pl_guard_req_ck( pl_w ) ) return ;
 		if( pl_land_ck( pl_w ) ) pl_land_set( pl_w ) ;
 	}
 	return ;
@@ -850,6 +853,7 @@ static void act_get_up( PLAYER_WORK *pl_w )
 		act_get_up_init, act_get_up_rise, act_get_up_roll,
 	} ;
 
+	if( mod_fz_get_up( pl_w ) ) return ;	/* mediums mod: FIGHTERZ's frames */
 	act_get_up_jmp[pl_w->routine_2]( pl_w ) ;
 }
 
