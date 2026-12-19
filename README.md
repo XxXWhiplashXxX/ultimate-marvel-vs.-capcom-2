@@ -1,19 +1,22 @@
 # Marvel vs. Capcom 2: Mediums Mod
 
 A mod of [gibletto's MvC2 decompilation and PC port](https://github.com/gibletto/mvc2-naomi-dc) that adds **medium
-punch and medium kick buttons**. To play it the old way, turn on LIGHT, LIGHT in F1 > SETTINGS, and all the original
-inputs work too. The mod works with both the Dreamcast and arcade versions.
+punch and medium kick buttons**. To play it the old way, set LIGHT, LIGHT to MEDIUMS and turn 2 KICKS
+JUMP off in F1 > SETTINGS. The mod works with both the Dreamcast and arcade versions.
 
 **What's new**
 
-- **MP and MK buttons**, usable as openers or in chains. The original light, light can be turned on in F1 > SETTINGS.
+- **MP and MK buttons**, usable as openers or in chains. The original light, light can be picked in F1 > SETTINGS.
+- **Rapid fire:** on the ground, the 21 characters who can chain LP into LK can do any two lights in a row.
+- **Two kicks super jump**, the way two punches dash. Hold a direction to aim it.
 - **Specials:** motion + MP or MK does the light version.
 - **Supers, dashes and pushblock:** any two punches work, and kick supers take any two kicks.
 - **Tagging:** MP+MK also brings in your second partner.
 - **HP+LK moves** also work with MP+LK or HP+MK.
 - **Assist names:** character select shows the actual move instead of "Anti-air Type".
 
-**Options:** F1 > SETTINGS has switches for the medium buttons, light, light (off at first) and the assist names.
+**Options:** F1 > SETTINGS has switches for the medium buttons, light, light (rapid fire, mediums or off), the two
+kicks super jump and the assist names.
 Everything is unlocked at first; UNLOCK ALL turns that off.
 
 **Default controller layout:** X = LP, Y = MP, RT = HP, A = LK, B = MK, LT = HK, RB = assist 1, LB = assist 2. You can

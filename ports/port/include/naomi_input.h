@@ -13,6 +13,9 @@ enum {
     JVS_LEFT = 0x0800, JVS_RIGHT = 0x0400, JVS_B1 = 0x0200, JVS_B2 = 0x0100,
     JVS_B3 = 0x0080, JVS_B4 = 0x0040, JVS_B5 = 0x0020, JVS_B6 = 0x0010,
     JVS_NO_LL = 0x0002,     /* mediums mod: held while the player's light, light is switched off */
+    /* mediums mod: switches of the player's own, above the board's 16 bits; the game asks mod_switch for them */
+    JVS_RAPID = 0x10000,    /* light, light gives another light */
+    JVS_KK_JUMP = 0x20000,  /* two kicks super jump */
     JVS_MP = 0x0008, JVS_MK = 0x0004,       /* mediums mod: medium punch and kick (the same bits as KEY_MP, KEY_MK) */
 };
 

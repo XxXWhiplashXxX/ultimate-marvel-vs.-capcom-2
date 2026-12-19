@@ -38,6 +38,9 @@
 #define KEY_LP_REAL	0x0002
 #define KEY_LK_REAL	0x0001
 #define KEY_NO_LL	0x4000	/* in pad_sw alone: light, light does not give the medium */
+#define KEY_KK_STOP	0x4000	/* in pl_stop_now alone: two kicks were pressed during the hit stop */
+#define MOD_SW_RAPID	0	/* mod_switch's: light, light gives another light (with KEY_NO_LL) */
+#define MOD_SW_KK_JUMP	1	/* two kicks super jump */
 #define KEY_EXTRA	0x000f	/* all the bits the mod adds */
 /* the light's bit from its medium or from its REAL bit */
 #define KEY_MED_ADD( w )	( ( w ) | ( ( w ) & KEY_MP ) << 6 | ( ( w ) & KEY_MK ) << 4 | ( ( w ) & KEY_LP_REAL ) << 8 | ( ( w ) & KEY_LK_REAL ) << 6 )

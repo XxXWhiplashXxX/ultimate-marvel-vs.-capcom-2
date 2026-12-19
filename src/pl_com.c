@@ -54,6 +54,7 @@ static Uint8 com_hold_wait( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16
 static Uint8 com_hold_release( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 com_hold_retry( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static int med_pair_ck( Uint16 word, Uint16 sw );	/* mediums mod */
+extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
 static Uint8 com_sw_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 com_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 sp_ok_cut_ck( PLAYER_WORK *pl_w );
@@ -209,6 +210,18 @@ static Uint8 dash_cancel_ck( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
+/*			Mediums mod: any two kicks together, the super		*/
+/*			jump's short way, when the player has it on			*/
+/****************************************************************/
+int pl_kk_jump_ck( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	if( pl_w->cpu_flag || !mod_switch( pl_w->pl_no, MOD_SW_KK_JUMP ) ) return 0 ;
+	return sw_now_ck( pl_w, KEY_KICK, &sw, 0 ) ;
+}
+
+/****************************************************************/
 Uint8 pl_sjump_ck( PLAYER_WORK *pl_w )
 {
 	COM_WORK *cw = &pl_w->sjump_w ;
@@ -222,6 +235,13 @@ Uint8 pl_sjump_ck( PLAYER_WORK *pl_w )
 		return 1 ;
 	}
 #endif
+	/* mediums mod: two kicks, now or kept from the hit stop of the attack they cancel */
+	if( pl_kk_jump_ck( pl_w ) && pl_w->hit_stop ) pl_w->pl_stop_now |= KEY_KK_STOP ;
+	if( pl_kk_jump_ck( pl_w ) || ( pl_w->act_st == N_NML_ATCK && pl_w->pl_stop_now & KEY_KK_STOP ) ){
+		cw->step = 0 ;
+		cw->ok_flag = 2 ;
+		return 1 ;
+	}
 	if( !cw->step ){
 		if( pl_w->pl_sw_now & KEY_DOWN ){
 			cw->step = 1 ;

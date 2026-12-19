@@ -43,6 +43,7 @@ extern Sint16 change_in_ofs_tbl[][3];	/* how far in a partner lands, by pl_perso
 extern Sint16 brake_acc_tbl[];		/* the ground brake on acc.x */
 
 extern void pl_tlocal_init( PLAYER_WORK *pl_w );
+extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
 
 /****************************************************************/
 /*			Back to standing, or on into whatever the stick		*/
@@ -164,6 +165,46 @@ int pl_walk_ck( PLAYER_WORK *pl_w, int now )
 	return 1 ;
 }
 
+/* mediums mod: what can follow the second light of a rapid fire: a medium or a heavy, and no third light, which the
+   chain check knows by this being the table */
+static Sint8 rapid_tbl[4] = { 1, 2, 1, 2 } ;
+
+/*==============================================================*/
+/*			Mediums mod: whether this player's lights can be	*/
+/*			rapid fired now: switched on, on the ground, and	*/
+/*			with a character whose LP already goes on to LK		*/
+/*==============================================================*/
+static int rapid_ok( PLAYER_WORK *pl_w )
+{
+	if( pl_w->cpu_flag || pl_w->pl_stance == STANCE_AIR ) return 0 ;
+	if( !mod_switch( pl_w->pl_no, MOD_SW_RAPID ) ) return 0 ;
+	switch( pl_w->pl_type ){
+	case PL_MORRIGAN :
+	case PL_ANAKARIS :
+	case PL_STRIDER :
+	case PL_CYCLOPS :
+	case PL_WOLVERINE :
+	case PL_PSYLOCKE :
+	case PL_ROGUE :
+	case PL_RUBY_HEART :
+	case PL_SONSON :
+	case PL_MARROW :
+	case PL_CHUN_LI :
+	case PL_BB_HOOD :
+	case PL_FELICIA :
+	case PL_KEN :
+	case PL_GAMBIT :
+	case PL_STORM :
+	case PL_WAR_MACHINE :
+	case PL_IRON_MAN :
+	case PL_THANOS :
+	case PL_CAPTAIN_COMMANDO :
+	case PL_BONE_WOLVERINE :
+		return 1 ;
+	}
+	return 0 ;
+}
+
 /****************************************************************/
 /*			A normal attack, if a button was pressed			*/
 /****************************************************************/
@@ -173,6 +214,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	Sint8 no = -1 ;	/* mediums mod: set from the start, as it is looked at before every button is */
 	Sint8 *tbl ;
 	PLAYER_WORK *em ;
+	int second = 0 ;	/* mediums mod: the second light in a row */
 
 	if( pl_w->auto_guard_timer || pl_w->atck_ng_timer ) return 0 ;
 	combo_reset( pl_w ) ;
@@ -180,14 +222,18 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	sw = pl_w->pl_now_lvbt ;
 	if( pl_w->act_st == N_NML_ATCK ) sw |= pl_w->pl_stop_now ;
 	if( !( sw &= KEY_NML ) ) return 0 ;	/* mediums mod: was KEY_ATCK */
+	/* mediums mod: crouching looks for attacks before super jumps, so two kicks have to be seen here */
+	if( pl_w->act_st != N_GUARD && !pl_w->fly_flag && pl_kk_jump_ck( pl_w ) && pl_sjump_set( pl_w ) ) return 1 ;
 	if( pl_w->act_st == N_NML_ATCK ){
 		if( !pl_w->chain_tbl ) return 0 ;
 		if( pl_w->cg_atck_flag & CG_ATCK_NG || !pl_w->hit_flag ) return 0 ;
 		tbl = pl_w->chain_tbl ;
 		if( sw & KEY_LP ){ no = tbl[0] ; bit = KEY_LP ; }
 		if( sw & KEY_LK ){ no = tbl[2] ; bit = KEY_LK ; }
-		/* mediums mod: with light, light switched off, a light never goes on to a medium (the computer's still does) */
-		if( no == 1 && ( pl_w->pad_sw.now & KEY_NO_LL ) && !pl_w->cpu_flag ) no = -1 ;
+		/* mediums mod: with light, light not set to mediums, a light goes on to one more light (rapid fire) or to nothing.
+		   The computer's still gives the medium */
+		if( no == 1 && ( pl_w->pad_sw.now & KEY_NO_LL ) && !pl_w->cpu_flag )
+			no = !pl_w->nml_no && tbl != rapid_tbl && rapid_ok( pl_w ) ? 0 : -1 ;
 		/* mediums mod: a medium goes where the light would, but never down to another light */
 		if( sw & KEY_MP ){ no = tbl[0] ; bit = KEY_MP ; if( no == 0 ) no = 1 ; }
 		if( sw & KEY_MK ){ no = tbl[2] ; bit = KEY_MK ; if( no == 0 ) no = 1 ; }
@@ -196,6 +242,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		if( no == -1 ) return 0 ;
 		if( pl_w->hit_flag ){ }
 		pl_w->jump_atk_cnt |= JATK_ONE ;
+		if( !no && rapid_ok( pl_w ) ) second = 1 ;	/* mediums mod */
 	} else {
 		if( sw & KEY_LP ){ no = 0 ; bit = KEY_LP ; }
 		if( sw & KEY_LK ){ no = 0 ; bit = KEY_LK ; }
@@ -220,6 +267,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	atck_type_set( pl_w ) ;
 	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) pl_dir_set( pl_w ) ;
 	nml_atck_set( pl_w ) ;
+	if( second ) pl_w->chain_tbl = rapid_tbl ;	/* mediums mod */
 	return 1 ;
 }
 

@@ -19,9 +19,17 @@ Back = coin (arcade)
 PLAYING.md is the original project's guide, so the controls it lists are different from this mod's.
 
 MOD OPTIONS: F1 > SETTINGS
-MP AND MK, LIGHT, LIGHT and ASSIST NAMES can each be turned on or off.
-LIGHT, LIGHT starts off: pressing a light twice gives two lights. Turn it on to
-get mediums that way too, as in the original game.
+MP AND MK, 2 KICKS JUMP and ASSIST NAMES can each be turned on or off.
+LIGHT, LIGHT picks what a second light does once the first one connects:
+  RAPID FIRE - one more light, for the characters below (the default)
+  MEDIUMS    - a medium, as in the original game
+  OFF        - nothing
+Rapid fire is for characters who can chain LP into LK, on the ground only:
+Anakaris, B.B. Hood, both Wolverines, Captain Commando, Chun-Li, Cyclops,
+Felicia, Gambit, Iron Man, Ken, Marrow, Morrigan, Psylocke, Rogue, Ruby Heart,
+SonSon, Storm, Strider, Thanos and War Machine. For the rest it is the same as
+OFF, and mediums come from MP and MK.
+2 KICKS JUMP: any two kicks together super jump, as two punches dash.
 UNLOCK ALL starts on, so every character, color and stage is there.
 
 UPDATES

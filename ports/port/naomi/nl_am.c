@@ -308,6 +308,11 @@ int mod_assist_names(void) {
     return assist_names;
 }
 
+/* mediums mod: a player's own switch (key.h's MOD_SW_*), from this frame's controls, so netplay's two sides see the same */
+int mod_switch(int side, int which) {
+    return host_input()->player[side & 1] >> (16 + which) & 1;
+}
+
 /* system (bit 7 test), then two bytes a player: start, service, up, down, left, right, push 1 to 8 */
 void nla_frame_input(void) {
     const HOST_INPUT* in = host_input();

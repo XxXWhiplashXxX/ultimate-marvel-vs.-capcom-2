@@ -293,40 +293,63 @@ int input_held(int pl, const BINDING* b) {
     return 0;
 }
 
-/* mediums mod: the switches of F1's SETTINGS, kept in mvc2.cfg; light, light is off until it's turned on */
-static const char* const mod_keys[MOD_SWITCHES] = { "medium_buttons", "light_light", "assist_names" };
-static int mod_off[MOD_SWITCHES], mod_read;
+/* mediums mod: the switches of F1's SETTINGS, kept in mvc2.cfg. Each one's words, the first of them its default */
+static const struct {
+    const char *key, *word[3];
+} mod_set[MOD_SWITCHES] = {
+    { "medium_buttons", { "on", "off" } },
+    { "light_light", { "rapid", "mediums", "off" } },
+    { "two_kicks_jump", { "on", "off" } },
+    { "assist_names", { "on", "off" } },
+};
+static int mod_at[MOD_SWITCHES], mod_read;
 
-int input_mod_on(int which) {
+static int mod_now(int which) {
     if (!mod_read) {
-        int i;
+        int i, w;
         for (i = 0; i < MOD_SWITCHES; i++) {
-            const char* v = config_get(mod_keys[i]);
-            mod_off[i] = v != NULL ? strcmp(v, "off") == 0 : i == MOD_LIGHTS;
+            const char* v = config_get(mod_set[i].key);
+            for (w = 0; v != NULL && w < 3 && mod_set[i].word[w] != NULL; w++) {
+                if (strcmp(v, mod_set[i].word[w]) == 0) {
+                    mod_at[i] = w;
+                }
+            }
+            if (i == MOD_LIGHTS && v != NULL && strcmp(v, "on") == 0) {
+                mod_at[i] = 1;      /* versions 1.0 and 1.1 had on for mediums */
+            }
         }
         mod_read = 1;
     }
-    return !mod_off[which];
+    return mod_at[which];
 }
 
-void input_mod_turn(int which) {
-    mod_off[which] = input_mod_on(which);
-    config_set(mod_keys[which], mod_off[which] ? "off" : "on");
+const char* input_mod_word(int which) {
+    static const char* const shown[] = { "RAPID FIRE", "MEDIUMS", "OFF" };
+    return which == MOD_LIGHTS ? shown[mod_now(which)] : mod_now(which) ? "OFF" : "ON";
 }
 
-/* off, the medium buttons do nothing; light, light's switch goes to the game as a bit of the player's own controls, so
-   netplay's other side and its rollback see the same */
+void input_mod_turn(int which, int by) {
+    int n = which == MOD_LIGHTS ? 3 : 2;
+    mod_at[which] = (mod_now(which) + by + n) % n;
+    config_set(mod_set[which].key, mod_set[which].word[mod_at[which]]);
+}
+
+/* off, the medium buttons do nothing; light, light's and two kicks' switches go to the game as bits of the player's own
+   controls, so netplay's other side and its rollback see the same */
 void mod_assist_names_set(int on);      /* nl_am.c */
 
 void input_mod(HOST_INPUT* in) {
     int pl;
-    mod_assist_names_set(input_mod_on(MOD_NAMES));
+    mod_assist_names_set(mod_now(MOD_NAMES) == 0);
     for (pl = 0; pl < 2; pl++) {
-        if (!input_mod_on(MOD_MEDIUMS)) {
+        if (mod_now(MOD_MEDIUMS) != 0) {
             in->player[pl] &= ~(uint32_t)(JVS_MP | JVS_MK);
         }
-        if (!input_mod_on(MOD_LIGHTS)) {
-            in->player[pl] |= JVS_NO_LL;
+        if (mod_now(MOD_LIGHTS) != 1) {
+            in->player[pl] |= mod_now(MOD_LIGHTS) == 0 ? JVS_NO_LL | JVS_RAPID : JVS_NO_LL;
+        }
+        if (mod_now(MOD_JUMP) == 0) {
+            in->player[pl] |= JVS_KK_JUMP;
         }
     }
 }

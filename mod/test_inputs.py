@@ -46,7 +46,7 @@ typedef unsigned short Uint16 ;
 #include "bits.h"
 typedef struct { Uint16 now, old, on, off ; } SW_WORK ;
 typedef struct { Uint16 pl_new_lvbt, pl_now_lvbt, pl_last_lvbt, pl_old_lvbt, pl_old2_lvbt, pl_sw_new, pl_sw_now, pl_sw_old;
-	int pl_dir, cpu_flag, cpu_sp_flag, cpu_sp_no ; SW_WORK pad_sw ; } PLAYER_WORK ;
+	int pl_dir, cpu_flag, cpu_sp_flag, cpu_sp_no, pl_no, nml_no ; SW_WORK pad_sw ; } PLAYER_WORK ;
 typedef struct { int timer, step, cnt ; Uint16 sw ; } COM_WORK ;
 typedef struct { unsigned on ; } PAD ;
 #define COM_ALL_SW 0x8000
@@ -59,6 +59,10 @@ static Uint16 key_on[2][6] ;
 static Uint16 got ;
 static Uint8 com_sw_ok( PLAYER_WORK *p, Uint16 *c, COM_WORK *w, Uint16 sw ){ got = sw ; return 1 ; }
 #define com_ok com_sw_ok
+static Sint8 rapid_tbl[4] = { 1, 2, 1, 2 } ;
+static int switches, rapid_who ;	/* rapid_who: a character with rapid fire, on the ground */
+static int rapid_ok( PLAYER_WORK *p ){ return switches & 1 && rapid_who ; }	/* the player's own, as F1 has them */
+static int mod_switch( int side, int which ){ return switches >> which & 1 ; }
 '''
 
 MAIN = r'''
@@ -117,13 +121,27 @@ int main( void )
 	for( i = 0 ; i < 6 ; i ++ ) printf( "special %s %04x\n", n[i], one_button_move( k[i], i < 3 ? KEY_PUNCH : KEY_KICK ) ) ;
 	clear() ;
 	printf( "opener" ) ; for( i = 0 ; i < 6 ; i ++ ) printf( " %d", opener( k[i] ) ) ; printf( "\n" ) ;
-	for( q = 0 ; q < 2 ; q ++ ){
+	for( q = 0 ; q < 4 ; q ++ ){		/* LIGHT, LIGHT as mediums, off, rapid fire, rapid fire for anyone else */
 		p->pad_sw.now = q ? KEY_NO_LL : 0 ;
+		switches = q >= 2 ? 1 << MOD_SW_RAPID : 0 ; rapid_who = q == 2 ;
 		for( j = 0 ; j < 5 ; j ++ ){
+			p->nml_no = j < 2 ? 0 : 1 ;
 			printf( "chain %d %d", q, j ) ;
 			for( i = 0 ; i < 6 ; i ++ ) printf( " %d", chain( p, t[j], k[i] ) ) ;
 			printf( "\n" ) ;
 		}
+	}
+	p->pad_sw.now = KEY_NO_LL ; rapid_who = 1 ; p->nml_no = 0 ; printf( "third light" ) ;
+	for( i = 0 ; i < 6 ; i ++ ) printf( " %d", chain( p, rapid_tbl, k[i] ) ) ; printf( "\n" ) ;
+	/* 2 KICKS JUMP on, off, and for the computer */
+	for( q = 0 ; q < 3 ; q ++ ){
+		printf( "kicks %d", q ) ;
+		for( i = 0 ; i < 6 ; i ++ ) for( j = i ; j < 6 ; j ++ ){
+			clear() ; switches = q == 1 ? 0 : 1 << MOD_SW_KK_JUMP ; frame( 0 ) ; frame( k[i] | k[j] ) ;
+			p->cpu_flag = q == 2 ;
+			if( pl_kk_jump_ck( p ) ) printf( " %s+%s", n[i], n[j] ) ;
+		}
+		printf( "\n" ) ;
 	}
 	/* random presses of the original six buttons have to come out as the original game's own sums give them */
 	clear() ;
@@ -168,8 +186,11 @@ def expected():
     lines.append("opener 0 1 2 0 1 2")              # 0 light, 1 medium, 2 heavy
     chains = ["1 1 2 0 1 2", "1 1 2 1 1 2", "-1 -1 2 1 1 2", "-1 -1 2 -1 -1 2", "-1 -1 -1 -1 -1 -1"]
     no_ll = ["-1 1 2 0 1 2", "-1 1 2 -1 1 2", "-1 -1 2 -1 1 2", "-1 -1 2 -1 -1 2", "-1 -1 -1 -1 -1 -1"]
-    for q, rows in enumerate([chains, no_ll]):      # with LIGHT, LIGHT on, then off
+    rapid = ["0 1 2 0 1 2", "0 1 2 0 1 2"] + no_ll[2:]      # a light goes on to another light; a medium never does
+    for q, rows in enumerate([chains, no_ll, rapid, no_ll]):   # LIGHT, LIGHT as mediums, off, rapid fire, and for anyone else
         lines += ["chain %d %d %s" % (q, j, row) for j, row in enumerate(rows)]
+    lines.append("third light -1 1 2 -1 1 2")
+    lines += ["kicks 0 LK+MK LK+HK MK+HK", "kicks 1", "kicks 2"]
     return lines + ["original buttons wrong 0", "computer 0000"]
 
 
@@ -185,6 +206,7 @@ def main():
         routine(COM, "static int med_pair_ck( Uint16 word, Uint16 sw )"),
         routine(COM, "Uint8 sw_on_ck( PLAYER_WORK *pl_w, Uint16 sw, Uint16 *now )"),
         routine(COM, "Uint8 sw_now_ck( PLAYER_WORK *pl_w, Uint16 sw, Uint16 *now, Uint8 no )"),
+        routine(COM, "int pl_kk_jump_ck( PLAYER_WORK *pl_w )"),
         routine(COM, "static Uint8 com_nml_sw" + args), routine(COM, "static Uint8 com_nml_sw_all" + args),
         "static int tag( PLAYER_WORK *pl_w ){ Uint16 sw ; int no = 1 ;\n", tag, "return no ; }\n",
         "static int chain( PLAYER_WORK *pl_w, Sint8 *tbl, Uint16 sw ){ Sint8 no = -1 ; Uint16 bit = 0 ;\n", chain, "return no ; }\n",
@@ -194,7 +216,7 @@ def main():
         with open(source, "w", encoding="latin-1") as f:
             f.write(program)
         with open(os.path.join(folder, "bits.h"), "w") as f:     # only the buttons' names, wherever else the headers move
-            f.write("".join(re.findall(r"#define KEY_.*\n", read("include/key.h"))))
+            f.write("".join(re.findall(r"#define (?:KEY|MOD_SW)_.*\n", read("include/key.h"))))
             f.write("".join(re.findall(r"#define PDD_DGT_(?:MP|MK|NO_LL).*\n", read("include/shinobi.h"))))
         built = subprocess.run(["gcc", "-w", "-std=gnu89", "-fsigned-char", "-o", out, source], capture_output=True, text=True)
         if built.returncode != 0:
