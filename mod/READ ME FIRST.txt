@@ -1,4 +1,4 @@
-MARVEL VS. CAPCOM 2: MEDIUMS MOD @VERSION@
+ULTIMATE MARVEL VS. CAPCOM 2 @VERSION@
 
 HOW TO PLAY
 1. Unzip this whole folder somewhere.
@@ -49,5 +49,5 @@ ONLINE
 Both players need this same version of the mod. F1 > NETPLAY hosts or joins.
 
 SOURCE CODE (AGPL-3.0)
-https://github.com/XxXWhiplashXxX/mvc2-mediums-mod
+https://github.com/XxXWhiplashXxX/ultimate-marvel-vs.-capcom-2
 Based on https://github.com/gibletto/mvc2-naomi-dc

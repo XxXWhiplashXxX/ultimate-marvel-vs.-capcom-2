@@ -1,7 +1,8 @@
-# Marvel vs. Capcom 2: Mediums Mod
+# Ultimate Marvel vs. Capcom 2
 
 A mod of [gibletto's MvC2 decompilation and PC port](https://github.com/gibletto/mvc2-naomi-dc) that adds **medium
-punch and medium kick buttons**. To play it the old way, set LIGHT, LIGHT to MEDIUMS and turn 2 KICKS
+punch and medium kick buttons**, and brings back moves and damage that its characters had in the older games. It was
+first called Marvel vs. Capcom 2: Mediums Mod. To play it the old way, set LIGHT, LIGHT to MEDIUMS and turn 2 KICKS
 JUMP off in F1 > ULTIMATE. The mod works with both the Dreamcast and arcade versions.
 
 **What's new** ([every change, version by version](mod/CHANGES.txt))

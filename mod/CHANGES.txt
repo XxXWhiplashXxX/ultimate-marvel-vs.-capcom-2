@@ -1,4 +1,4 @@
-MARVEL VS. CAPCOM 2: WHAT THIS MOD CHANGES
+ULTIMATE MARVEL VS. CAPCOM 2: WHAT THIS MOD CHANGES
 
 The characters and tweaks can be turned off in F1 > ULTIMATE. Online, the
 host's CHARACTERS switches are used for both players.
@@ -122,6 +122,7 @@ TWEAKS
 VERSIONS
 
 1.4
+- The mod is now called Ultimate Marvel vs. Capcom 2.
 - Wolverine: his medium specials, LP, LP and his MvC1 damage are back.
 - Bone Claw Wolverine: the same from X-Men vs. Street Fighter, and new assists.
 - Gambit: MvC1's Cajun Slash, his medium specials, his MvC1 damage and new

@@ -13,4 +13,4 @@ sed 's/$/\r/' "$mod/CHANGES.txt" > "$dir/CHANGES.txt"
 # Everything is unlocked from the start, so the line that does it loses its #
 sed -i 's/^# unlock = all/unlock = all/' "$dir/mvc2.cfg"
 grep -q '^unlock = all' "$dir/mvc2.cfg"             # stops here if the original ever changes that line
-printf '\r\n# Mediums Mod: the two update settings above are named mod_update_check and mod_update_remind here\r\n# mod_update_check = on\r\n# mod_update_remind = on\r\n' >> "$dir/mvc2.cfg"
+printf '\r\n# Ultimate Marvel vs. Capcom 2: the two update settings above are named mod_update_check and mod_update_remind here\r\n# mod_update_check = on\r\n# mod_update_remind = on\r\n' >> "$dir/mvc2.cfg"

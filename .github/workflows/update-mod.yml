@@ -128,7 +128,7 @@ jobs:
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: MvC2-Mediums-Mod-${{ needs.merge.outputs.version }}
+          name: Ultimate-MvC2-${{ needs.merge.outputs.version }}
           path: dist/*.zip
           if-no-files-found: error
           retention-days: 30
@@ -155,7 +155,7 @@ jobs:
 
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: MvC2-Mediums-Mod-${{ needs.merge.outputs.version }}
+          name: Ultimate-MvC2-${{ needs.merge.outputs.version }}
           path: dist
 
       - name: Sign the download                           # and check it the way the game does
@@ -182,10 +182,10 @@ jobs:
 
           For online play, both players need this same version.
           EOF
-          gh release create "$VERSION" --draft --target "$REF" --title "Mediums Mod v$VERSION" --notes-file notes.md dist/*.zip dist/*.sig
+          gh release create "$VERSION" --draft --target "$REF" --title "Ultimate Marvel vs. Capcom 2 v$VERSION" --notes-file notes.md dist/*.zip dist/*.sig
 
       - name: Say it's ready                                # an issue, so GitHub sends a message; needs Issues turned on
         continue-on-error: true
         run: |
-          gh issue create --title "Mediums Mod v$VERSION is ready to try" --assignee "$GITHUB_REPOSITORY_OWNER" --body \
+          gh issue create --title "Ultimate Marvel vs. Capcom 2 v$VERSION is ready to try" --assignee "$GITHUB_REPOSITORY_OWNER" --body \
             "It built, its buttons passed the checks, and it's signed. It's based on the original's $TAG. Download the draft from the [releases page](https://github.com/$GH_REPO/releases), play a match, then edit it and click Publish release. Close this after."

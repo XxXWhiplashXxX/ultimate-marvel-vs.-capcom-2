@@ -8,7 +8,7 @@
 
 #include <stddef.h>
 
-#define UPDATE_REPO "XxXWhiplashXxX/mvc2-mediums-mod"
+#define UPDATE_REPO "XxXWhiplashXxX/ultimate-marvel-vs.-capcom-2"
 
 void update_start(void);            /* at the start: the check, in the background, unless update_check = off */
 const char* update_newer(void);     /* a newer release's version once it's known, else NULL */
