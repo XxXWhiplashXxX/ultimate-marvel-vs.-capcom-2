@@ -63,6 +63,9 @@ static Sint8 rapid_tbl[2][4] = { { 1, 2, 0, 2 }, { 1, 2, 1, 2 } } ;
 static int switches, rapid_who ;	/* rapid_who: a character with rapid fire, on the ground */
 static int rapid_ok( PLAYER_WORK *p ){ return switches & 1 && rapid_who ; }	/* the player's own, as F1 has them */
 static int mod_switch( int side, int which ){ return switches >> which & 1 ; }
+/* anyone but the Wolverines, whose second jab isn't repeated */
+static int wolv_jab2_ck( PLAYER_WORK *p ){ return 0 ; }
+static int bone_jab2_ck( PLAYER_WORK *p ){ return 0 ; }
 '''
 
 MAIN = r'''
