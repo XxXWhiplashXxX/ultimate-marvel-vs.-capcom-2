@@ -96,6 +96,25 @@ static void sel_pick_move( void );
 #endif
 static void sel_pick( void );
 static void sel_pl_move( PLAYER_WORK *pl_w );
+
+/* mediums mod: the labels drawn over the select screen. What is up is found again each frame, before and after the
+   sides' steps: a frame that netplay runs again isn't drawn, so the drawing must not change anything */
+static Uint8 assist_name_on[2] ;	/* each side's plates are up this frame */
+static Uint8 team_end_on[2] ;		/* each side can end its team this frame, with this many */
+static void assist_name_disp( void );
+static void team_end_disp( void );
+
+static void mod_label_start( void )
+{
+	assist_name_on[0] = assist_name_on[1] = 0 ;
+	team_end_on[0] = team_end_on[1] = 0 ;
+}
+
+static void mod_label_end( void )
+{
+	if( assist_name_on[0] || assist_name_on[1] ) SysTransSet( assist_name_disp ) ;
+	if( team_end_on[0] || team_end_on[1] ) SysTransSet( team_end_disp ) ;
+}
 static void sel_pl_join( PLAYER_WORK *pl_w );
 static void sel_pl_face_set( PLAYER_WORK *pl_w );
 static void sel_pl_face_wait( PLAYER_WORK *pl_w );
@@ -620,8 +639,10 @@ static void sel_pick_move( void )
 		sel_w.sel_timer -- ;
 		if( sel_w.sel_timer <= 0 ) sel_w.sel_timer = 0 ;
 	}
+	mod_label_start() ;	/* mediums mod */
 	sel_pl_move( &pl_work[0] ) ;
 	sel_pl_move( &pl_work[1] ) ;
+	mod_label_end() ;
 	if( sel_end_bit == ( Sys->play_side | Sys->new_side ) ){
 		if( ( Sys->new_side | Sys->play_side ) == 3 ) Sys->r_no_3 = 4 ;
 		else Sys->r_no_3 = 5 ;
@@ -716,8 +737,10 @@ static void sel_pick( void )
 	ng = vms_work.card_done_bit ;
 	if( ng & 1 ) ;
 	if( ng & 2 ) ;
+	mod_label_start() ;	/* mediums mod */
 	sel_pl_move( &pl_work[0] ) ;
 	sel_pl_move( &pl_work[1] ) ;
+	mod_label_end() ;
 	if( sel_end_bit == ( Sys->play_side | Sys->new_side ) ){
 		if( ( Sys->new_side | Sys->play_side ) == 3 ) Sys->r_no_3 = 4 ;
 		else Sys->r_no_3 = 5 ;
@@ -755,6 +778,9 @@ static void sel_pl_move( PLAYER_WORK *pl_w )
 /*			Waiting for the side to join; its team starts as	*/
 /*			the default one										*/
 /*==============================================================*/
+extern Uint8 mod_team_size[2] ;	/* mediums mod: mod_team.c */
+extern int mod_team_out( PLAYER_WORK *pl_w ) ;
+
 static void sel_pl_join( PLAYER_WORK *pl_w )
 {
 	Sint8 i ;
@@ -770,6 +796,7 @@ static void sel_pl_join( PLAYER_WORK *pl_w )
 		if( st < 7 || st >= 9 ) sel_speed_side = pl_w->side_bit ;
 	}
 	if( Sys->play_side & pl_w->side_bit ) return ;
+	mod_team_size[pl_w->pl_index] = 3 ;	/* mediums mod */
 	if( pl_w->side_bit == Sys->join_side ){
 		sel_w.sel_timer = 0xe10 ;
 		pl_w->route_no = nlRand() % 4 ;
@@ -925,7 +952,14 @@ static void sel_pl_pick_char( PLAYER_WORK *pl_w )
 {
 	sel_char_w = &pl_work[pl_w->timer1 * 2 + pl_w->pl_index] ;
 	sel_char_old = sel_char_w->load_type ;
-	if( sel_w.sel_timer == 0 ){
+	/* mediums mod: START once a character is chosen ends the team there; the places left over take the first character,
+	   to be out of every fight (mod_team.c) */
+	if( pl_w->timer1 && ( sel_sw_on[pl_w->pl_index] & KEY_START ) && !mod_team_out( sel_char_w ) ) mod_team_size[pl_w->pl_index] = pl_w->timer1 ;
+	if( mod_team_out( sel_char_w ) ) sel_char_w->load_type = pl_work[pl_w->pl_index].load_type ;
+	else if( pl_w->timer1 ){
+		team_end_on[pl_w->pl_index] = pl_w->timer1 ;
+	}
+	if( sel_w.sel_timer == 0 || mod_team_out( sel_char_w ) ){
 		sel_sw_on[pl_w->pl_index] = KEY_LP ;
 		sel_char_w->pl_type = sel_char_w->load_type ;
 		goto decide ;
@@ -955,6 +989,7 @@ static void sel_pl_pick_char( PLAYER_WORK *pl_w )
 	if( !( sel_sw_on[pl_w->pl_index] & KEY_BUTTON ) ) return ;
 decide :
 	na_req( pl_w->pl_index * 2 + 65 ) ;
+	if( !mod_team_out( sel_char_w ) )	/* mediums mod */
 	sel_turn_set( sel_char_w, pl_w->pl_index ) ;
 	sel_w.cur_char[pl_w->pl_index] = 0 ;
 	pl_w->routine_1 = 2 ;
@@ -969,6 +1004,7 @@ decide :
 	pl_cnt_up( sel_char_w->load_type ) ;
 #endif
 	sel_char_w->load_color = sel_color_get( pl_w, sel_char_w, sel_sw_on[pl_w->pl_index] ) ;
+	if( mod_team_out( sel_char_w ) ) sel_char_w->load_color = pl_work[pl_w->pl_index].load_color ;	/* mediums mod */
 }
 
 /*==============================================================*/
@@ -1046,7 +1082,6 @@ static const char *const assist_name_tbl[0x3b][3][2] = {
 } ;
 
 extern int mod_assist_names( void ) ;	/* the port's (nl_am.c) */
-static Uint8 assist_name_on[2] ;	/* each side's plates are up this frame */
 
 static void assist_name_disp( void )
 {
@@ -1061,7 +1096,6 @@ static void assist_name_disp( void )
 	nlDispStripCoordMode( 0 ) ;
 	for( side = 0 ; side < 2 ; side ++ ){
 		if( !assist_name_on[side] ) continue ;
-		assist_name_on[side] = 0 ;
 		tw = &pl_work[pl_work[side].timer1 * 2 + side] ;
 		if( ( Uint8 )tw->load_type >= 0x3b ) continue ;
 		for( i = 0 ; i < 3 ; i ++ ){
@@ -1098,6 +1132,44 @@ static void assist_name_disp( void )
 }
 
 /*==============================================================*/
+/*			Mediums mod: what START does, in each side's corner	*/
+/*			while its second or third character is chosen		*/
+/*==============================================================*/
+static void team_end_disp( void )
+{
+	static const char *const str[2] = { "START (SOLO)", "START (DUO)" } ;
+	MES_WORK mes ;
+	NLVERTEX00 vt[4] ;
+	const char *s ;
+	int side, j, k, n, x, w ;
+
+	nlDispStripCoordMode( 0 ) ;
+	for( side = 0 ; side < 2 ; side ++ ){
+		if( !team_end_on[side] ) continue ;
+		s = str[team_end_on[side] - 1] ;
+		x = side ? 640 - 66 : 66 ;
+		for( k = 0 ; k < 2 ; k ++ ){
+			w = k ? 0 : 1 ;
+			vt[0].x = vt[2].x = x - 58 - w + NAME_ADJ_X ;
+			vt[1].x = vt[3].x = x + 58 + w + NAME_ADJ_X ;
+			vt[0].y = vt[1].y = 448 - w + NAME_ADJ_Y ;
+			vt[2].y = vt[3].y = 468 + w + NAME_ADJ_Y ;
+			for( j = 0 ; j < 4 ; j ++ ){
+				vt[j].z = 0.96f - k * 0.002f ;
+				vt[j].col = k ? 0xff101038 : 0xffffffff ;
+			}
+			nlDispStripTrnsl( 4, vt ) ;
+		}
+		for( n = 0 ; s[n] ; n ++ ) mes.str[n] = s[n] ;
+		mes.str[n] = 0 ;
+		mes.type = 57 ;
+		mes.x = ( x - ( n * 9 + 3 ) / 2 + 2 ) / 4 ;
+		mes.y = 113 ;
+		mes_font_disp( &mes ) ;
+	}
+}
+
+/*==============================================================*/
 /*			The member's assist type; when the time runs out	*/
 /*			the side takes it as it is							*/
 /*==============================================================*/
@@ -1107,17 +1179,17 @@ static void sel_pl_pick_type( PLAYER_WORK *pl_w )
 	case 0:
 		if( sel_w.work_step[pl_w->pl_index] == 2 ){
 			pl_w->routine_2 ++ ;
+			if( !mod_team_out( &pl_work[pl_w->timer1 * 2 + pl_w->pl_index] ) )	/* mediums mod */
 			na_req( pl_w->pl_index * 3 + 52 ) ;
 		}
 		break ;
 	case 1:
 		sel_type_w = &pl_work[pl_w->timer1 * 2 + pl_w->pl_index] ;
-		if( mod_assist_names() ){	/* mediums mod: F1's ASSIST NAMES */
-			if( !assist_name_on[0] && !assist_name_on[1] ) SysTransSet( assist_name_disp ) ;
+		if( mod_assist_names() && !mod_team_out( sel_type_w ) ){	/* mediums mod: F1's ASSIST NAMES */
 			assist_name_on[pl_w->pl_index] = 1 ;
 		}
 		sel_type = sel_type_w->pl_personal ;
-		if( sel_w.sel_timer == 0 ){
+		if( sel_w.sel_timer == 0 || mod_team_out( sel_type_w ) ){
 			sel_sw_on[pl_w->pl_index] = KEY_LP ;
 			goto decide ;
 		}

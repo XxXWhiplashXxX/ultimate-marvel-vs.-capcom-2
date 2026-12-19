@@ -1,7 +1,7 @@
 /*
  * menu_sdl.c  The F1 menu over the paused game, on tabs: CONTROLS (each player's keys and buttons), SETTINGS (the
  * sound's output, mode and volume, unlock all, the region, the test menu, a restart, the update reminder and exit),
- * DISPLAY (the picture and the pacing) and NETPLAY (netmenu_sdl.c). A newer release shows at the top on every tab,
+ * ULTIMATE (the mod's: its tweaks, and a switch for each character it changes), DISPLAY (the picture and the pacing) and NETPLAY (netmenu_sdl.c). A newer release shows at the top on every tab,
  * where UPDATE NOW installs it; its box is also the note at the start. Drawn in menu_look.c's look; the keys, a
  * controller or the mouse work it
  */
@@ -42,10 +42,10 @@ static const char* const labels[ACTIONS] = {
     "LIGHT KICK", "HEAVY KICK", "ASSIST 2", "MEDIUM PUNCH", "MEDIUM KICK", "START", "COIN",
 };
 
-/* CONTROLS has the keys and ROW_DEFAULTS, DISPLAY the picture's rows and the pacing's, SETTINGS the rest; NETPLAY is
+/* CONTROLS has the keys and ROW_DEFAULTS, DISPLAY the picture's rows and the pacing's, ULTIMATE the mod's, SETTINGS the rest; NETPLAY is
    netmenu_sdl.c's */
 enum {
-    PAGE_CONTROLS, PAGE_SETTINGS, PAGE_DISPLAY,
+    PAGE_CONTROLS, PAGE_SETTINGS, PAGE_ULTIMATE, PAGE_DISPLAY,
 #ifdef MVC2_NETPLAY
     PAGE_NETPLAY,
 #endif
@@ -53,8 +53,8 @@ enum {
 };
 enum {
     ROW_DEFAULTS = ACTIONS, ROW_RENDERER, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_FULL, ROW_RATE, ROW_VSYNC, ROW_VRR,
-    ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_UNLOCK, ROW_MEDIUMS, ROW_LIGHTS, ROW_JUMP, ROW_NAMES, ROW_REGION,
-    ROW_TEST, ROW_RESTART, ROW_UPDATE, ROW_DONE, ROW_EXIT, ROWS
+    ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_UNLOCK, ROW_REGION, ROW_TEST, ROW_RESTART, ROW_UPDATE, ROW_DONE,
+    ROW_EXIT, ROW_MEDIUMS, ROW_LIGHTS, ROW_JUMP, ROW_NAMES, ROW_CHARS, ROWS = ROW_CHARS + ULT_CHARS
 };
 
 /* a row left out: the sound's mode but on Windows */
@@ -69,11 +69,21 @@ static int arcade(void) {
 
 /* each tab's rows: from its first to the next tab's first */
 static int page_first(int p) {
-    return p == PAGE_CONTROLS ? 0 : p == PAGE_DISPLAY ? ROW_RENDERER : ROW_OUTPUT;
+    return p == PAGE_CONTROLS ? 0 : p == PAGE_DISPLAY ? ROW_RENDERER : p == PAGE_ULTIMATE ? ROW_MEDIUMS : ROW_OUTPUT;
 }
 
 static int page_end(int p) {
-    return p == PAGE_CONTROLS ? ROW_DEFAULTS + 1 : p == PAGE_DISPLAY ? ROW_OUTPUT : ROWS;
+    return p == PAGE_CONTROLS ? ROW_DEFAULTS + 1 : p == PAGE_DISPLAY ? ROW_OUTPUT : p == PAGE_ULTIMATE ? ROWS : ROW_MEDIUMS;
+}
+
+/* the tabs of rows with values: all but CONTROLS and NETPLAY */
+static int page_rows(int p) {
+    return p == PAGE_SETTINGS || p == PAGE_ULTIMATE || p == PAGE_DISPLAY;
+}
+
+/* a row whose value turns */
+static int row_value(int a) {
+    return a < ROW_TEST || a == ROW_UPDATE || a >= ROW_MEDIUMS;
 }
 
 /* the rate: netplay's own while it plays */
@@ -85,9 +95,10 @@ static int netting(void) {
 #endif
 }
 
-/* rows that can't be chosen now: the region and the test menu are the arcade's, the rate netplay's */
+/* rows that can't be chosen now: the region and the test menu are the arcade's, the rate netplay's, and the characters
+   the host's while netplay lasts */
 static int row_off(int a) {
-    return a == ROW_RATE ? netting() : (a == ROW_REGION || a == ROW_TEST) && !arcade();
+    return a == ROW_RATE || a >= ROW_CHARS ? netting() : (a == ROW_REGION || a == ROW_TEST) && !arcade();
 }
 
 /* DISPLAY's and SETTINGS' groups: the name over each group's first row ("" for a gap alone), or NULL */
@@ -98,11 +109,13 @@ static const char* group(int a) {
            : a == ROW_UNLOCK     ? "GAME"
            : a == ROW_UPDATE     ? "UPDATES"
            : a == ROW_DONE       ? ""
+           : a == ROW_MEDIUMS    ? "TWEAKS"
+           : a == ROW_CHARS      ? "CHARACTERS"
                                  : NULL;
 }
 
 /* the line each row is on: CONTROLS' keys, then DEFAULT CONTROLS; DISPLAY's and SETTINGS' rows in groups, each after a
-   gap and its name. A hidden row takes no line. ROWS: the gap after SETTINGS' last */
+   gap and its name. A hidden row takes no line */
 static int row_line(int a) {
     int i, line = 1;
     if (a < ACTIONS) {
@@ -111,7 +124,7 @@ static int row_line(int a) {
     if (a == ROW_DEFAULTS) {
         return 5 + ACTIONS;
     }
-    for (i = a >= ROW_OUTPUT ? ROW_OUTPUT : ROW_RENDERER; i <= a && i < ROWS; i++) {
+    for (i = a >= ROW_MEDIUMS ? ROW_MEDIUMS : a >= ROW_OUTPUT ? ROW_OUTPUT : ROW_RENDERER; i <= a; i++) {
         line += group(i) == NULL ? 0 : group(i)[0] != 0 ? 2 : 1;
         line += i < a && !row_hidden(i);
     }
@@ -368,6 +381,8 @@ static const char* setting(int a, char* buf, size_t size) {
         snprintf(buf, size, "%s", unlock_saved() ? "ON" : "OFF");
     } else if (a >= ROW_MEDIUMS && a <= ROW_NAMES) {      /* mediums mod */
         snprintf(buf, size, "%s", input_mod_word(a - ROW_MEDIUMS));
+    } else if (a >= ROW_CHARS) {
+        snprintf(buf, size, "%s", ultimate_on(a - ROW_CHARS) ? "ON" : "OFF");
     } else if (a == ROW_UPDATE) {
         snprintf(buf, size, "%s", update_remind() ? "ON" : "OFF");
     } else if (a == ROW_OUTPUT) {
@@ -471,7 +486,7 @@ static const char* row_name(int a) {
     case ROW_RESTART: return changes_waiting() ? "RESTART TO TAKE THE CHANGES" : "RESTART THE GAME";
     case ROW_UPDATE: return "REMIND ME";
     case ROW_DONE: return "DONE";
-    default: return "EXIT THE GAME";
+    default: return a >= ROW_CHARS ? ultimate_chars[a - ROW_CHARS].name : "EXIT THE GAME";
     }
 }
 
@@ -481,13 +496,13 @@ static const char* row_name(int a) {
 enum { BOX_LEFT = LEFT - 10, VALUE = 14 };
 
 static const char* const page_names[PAGES] = {
-    "CONTROLS", "SETTINGS", "DISPLAY",
+    "CONTROLS", "SETTINGS", "ULTIMATE", "DISPLAY",
 #ifdef MVC2_NETPLAY
     "NETPLAY",
 #endif
 };
 static const uint32_t page_accents[PAGES] = {
-    LOOK_CONTROLS, LOOK_SOUND, LOOK_SCREEN,
+    LOOK_CONTROLS, LOOK_SOUND, LOOK_GAME, LOOK_SCREEN,
 #ifdef MVC2_NETPLAY
     LOOK_NETPLAY,
 #endif
@@ -510,7 +525,8 @@ static int box_right(void) {
 
 static uint32_t group_accent(int a) {
     return a < ROW_RENDERER ? LOOK_CONTROLS : a < ROW_RATE ? LOOK_SCREEN : a < ROW_OUTPUT ? LOOK_TIMING
-           : a < ROW_UNLOCK ? LOOK_SOUND : a < ROW_UPDATE ? LOOK_GAME : LOOK_UPDATE;
+           : a < ROW_UNLOCK ? LOOK_SOUND : a < ROW_UPDATE ? LOOK_GAME : a < ROW_MEDIUMS ? LOOK_UPDATE
+           : a < ROW_CHARS ? LOOK_GAME : LOOK_SCREEN;
 }
 
 /* the chosen row's bar, across its box */
@@ -737,9 +753,10 @@ static void draw_settings(int n) {
         draw_text(1, last, row_name(a), row_off(a) ? LOOK_OFF : a == row && !news_on ? LOOK_VALUE : LOOK_LABEL);
         if (a == ROW_TEST) {
             draw_text(VALUE, last, row_off(a) ? "F2  (ARCADE ONLY)" : "F2", row_off(a) ? LOOK_OFF : LOOK_ARROW);
-        } else if (row_off(a)) {     /* the region in the Dreamcast version; the rate in netplay */
-            draw_text(VALUE, last, a == ROW_RATE ? "NETPLAY'S" : "USA  (ARCADE ONLY)", LOOK_OFF);
-        } else if (a < ROW_TEST || a == ROW_UPDATE) {
+        } else if (row_off(a)) {     /* the region in the Dreamcast version; the rate and the characters in netplay */
+            draw_text(VALUE, last, a == ROW_RATE ? "NETPLAY'S" : a < ROW_CHARS ? "USA  (ARCADE ONLY)"
+                                   : ultimate_playing(a - ROW_CHARS) ? "ON   (THE HOST'S)" : "OFF  (THE HOST'S)", LOOK_OFF);
+        } else if (row_value(a)) {
             int col = draw_value(last, setting(a, one, sizeof one), a == row && !news_on);
             if (row_new(a)) {
                 draw_text(col + 1, last, "(NEW)", LOOK_PICK);
@@ -758,6 +775,9 @@ static void draw_settings(int n) {
     group_box(first, last);
     if (star) {
         draw_text(0, n - 2, "* NEEDS A RESTART", LOOK_WORD);
+    }
+    if (page == PAGE_ULTIMATE) {
+        draw_text(0, n - 2, "CHANGES.TXT LISTS WHAT EACH ONE CHANGES", LOOK_WORD);
     }
     look_hint(dst, dst_w, dst_h, LEFT, line_y(n - 1), "UP/DOWN CHOOSE  LEFT/RIGHT CHANGE  TAB/LB/RB PAGE", SCALE);
     look_hint(dst, dst_w, dst_h, LEFT, line_y(n), "ENTER/A SELECT   ESC/B DONE", SCALE);
@@ -811,7 +831,10 @@ static void draw_controls(int n) {
 void menu_draw(uint32_t* frame, int w, int h) {
     int p, x, n;
     dst = frame, dst_w = w, dst_h = h;
-    n = row_line(ROWS) + 3;     /* the last line, the help's second, after the footnote: the same on every tab */
+    n = row_line(ROW_EXIT) + 5; /* the last line, the help's second, after the footnote: the same on every tab */
+    if (n < row_line(ROWS - 1) + 4) {
+        n = row_line(ROWS - 1) + 4;
+    }
     line_h = (h - TOP - 7 * SCALE) / n < CH ? (h - TOP - 7 * SCALE) / n : CH;
     look_back(frame, w, h);     /* so the menu reads over anything */
     if (box != BOX_NONE) {
@@ -830,7 +853,7 @@ void menu_draw(uint32_t* frame, int w, int h) {
         return;
     }
 #endif
-    if (page == PAGE_SETTINGS || page == PAGE_DISPLAY) {
+    if (page_rows(page)) {
         draw_settings(n);
     } else {
         draw_controls(n);
@@ -880,7 +903,7 @@ static void button_up(int button) {
 static void turn_page(int way) {
     page = (page + way + PAGES) % PAGES;
     news_on = 0;
-    row = page == PAGE_SETTINGS || page == PAGE_DISPLAY ? page_first(page) : 0;
+    row = page_rows(page) ? page_first(page) : 0;
 #ifdef MVC2_NETPLAY
     if (page == PAGE_NETPLAY) {
         netmenu_open();
@@ -977,6 +1000,8 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
         config_set("unlock", unlock_saved() ? "off" : "all");
     } else if ((left || right || enter) && row >= ROW_MEDIUMS && row <= ROW_NAMES) {     /* mediums mod */
         input_mod_turn(row - ROW_MEDIUMS, left ? -1 : 1);
+    } else if ((left || right || enter) && row >= ROW_CHARS && !row_off(row)) {
+        ultimate_turn(row - ROW_CHARS);
     } else if (enter && row == ROW_TEST) {
         close_menu();
         ask = MENU_ASK_TEST;
@@ -1050,7 +1075,7 @@ static int row_at(int line) {
 /* a row with a value between arrows; the column past its ">" */
 static int value_end(int a) {
     char one[60];
-    if (page == PAGE_CONTROLS || !(a < ROW_TEST || a == ROW_UPDATE)) {
+    if (page == PAGE_CONTROLS || !row_value(a)) {
         return -1;
     }
     return VALUE + 3 + (int)strlen(setting(a, one, sizeof one)) + 1;
@@ -1062,7 +1087,7 @@ static void mouse(SDL_Event* e) {
     int x, y, line, a, p, col, end, click;
     menu_mouse_event(e);
     if (e->type == SDL_EVENT_MOUSE_WHEEL) {
-        if ((page == PAGE_SETTINGS || page == PAGE_DISPLAY) && e->wheel.y != 0 && row_at(row_line(row)) == row &&
+        if (page_rows(page) && e->wheel.y != 0 && row_at(row_line(row)) == row &&
             box == BOX_NONE && !news_on) {
             act(0, 0, e->wheel.y < 0, e->wheel.y > 0, 0, 0, 0);
         }

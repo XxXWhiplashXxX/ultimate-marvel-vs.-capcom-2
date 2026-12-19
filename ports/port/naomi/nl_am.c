@@ -283,6 +283,7 @@ void host_clock(struct tm* out) {
 }
 
 int host_unlock;
+uint64_t host_ultimate;     /* mediums mod */
 
 void nlaGetRTC(NLA_RTC_DATE* date) {
     struct tm now, *tm = &now;
@@ -306,6 +307,11 @@ void mod_assist_names_set(int on) {
 
 int mod_assist_names(void) {
     return assist_names;
+}
+
+/* mediums mod: whether a character plays its ultimate version (F1's ULTIMATE; the host's in netplay) */
+int mod_ultimate(int type) {
+    return (int)(host_ultimate >> (type & 63) & 1);
 }
 
 /* mediums mod: a player's own switch (key.h's MOD_SW_*), from this frame's controls, so netplay's two sides see the same */

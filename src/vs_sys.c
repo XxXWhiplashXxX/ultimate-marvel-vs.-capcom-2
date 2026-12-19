@@ -98,6 +98,9 @@ void vs_sys_init( void )
 /*			Set up a fight: the clock, and each player in		*/
 /*			its team's place									*/
 /****************************************************************/
+extern Uint8 mod_team_size[2] ;	/* mediums mod: mod_team.c */
+extern void mod_team_round_init( void ) ;
+
 void vs_round_init( void )
 {
 	int i ;
@@ -107,6 +110,7 @@ void vs_round_init( void )
 	vs_sys_work.speed_cnt = 1 ;
 	vs_sys_work.speed_flag = 0 ;
 	vs_sys_work.game_mode = stage_no ;
+	mod_team_round_init() ;	/* mediums mod */
 	round_time_init() ;
 	pl_work[0].team_no = pl_work[0].team_order ;
 	pl_work[2].team_no = pl_work[2].team_order ;
@@ -663,7 +667,7 @@ static void win_cnt_set( VS_SYS_WORK *vs_w )
 			}
 		} else if( vs_w->winner_id < 0 ){
 			/* a draw changes nothing */
-		} else if( !vs_w->ko_cnt[vs_w->winner_id] ){
+		} else if( vs_w->ko_cnt[vs_w->winner_id] <= 3 - mod_team_size[vs_w->winner_id] ){	/* mediums mod: those left out don't count */
 			vs_w->no_ko_cnt[vs_w->winner_id] ++ ;
 		} else {
 			vs_w->no_ko_cnt[vs_w->winner_id] = 0 ;

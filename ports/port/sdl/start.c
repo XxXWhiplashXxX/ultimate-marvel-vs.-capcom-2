@@ -580,6 +580,36 @@ const char* game_title(void) {
     return mode == DC ? "Marvel vs. Capcom 2 (Dreamcast)" : "Marvel vs. Capcom 2 (Arcade)";
 }
 
+/* mediums mod: the characters with a switch on F1's ULTIMATE. Each is a bit of host_ultimate, by the game's number */
+const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
+    { 0x1b, "ultimate_chun_li", "CHUN-LI" },
+};
+
+int ultimate_on(int which) {
+    const char* v = config_get(ultimate_chars[which].key);
+    return v == NULL || strcmp(v, "off") != 0;
+}
+
+int ultimate_playing(int which) {
+    return host_ultimate >> ultimate_chars[which].type & 1;
+}
+
+/* every character's switch, for the game. MVC2_ULTIMATE=hex: a test run's */
+uint64_t config_ultimate(void) {
+    const char* e = getenv("MVC2_ULTIMATE");
+    uint64_t bits = 0;
+    int i;
+    for (i = 0; i < ULT_CHARS; i++) {
+        bits |= (uint64_t)(getenv("MVC2_FRAMES") != NULL || ultimate_on(i)) << ultimate_chars[i].type;
+    }
+    return e != NULL ? strtoull(e, NULL, 16) : bits;
+}
+
+void ultimate_turn(int which) {
+    config_set(ultimate_chars[which].key, ultimate_on(which) ? "off" : "on");
+    host_ultimate = config_ultimate();
+}
+
 int start_game(void) {
     const char* unlock = getenv("MVC2_UNLOCK");
 #ifdef MVC2_NETPLAY
@@ -612,8 +642,9 @@ int start_game(void) {
         host_freeplay = getenv("MVC2_FRAMES") == NULL && config_get("freeplay") != NULL &&
                         strcmp(config_get("freeplay"), "on") == 0;
     }
+    host_ultimate = config_ultimate();
 #ifdef MVC2_NETPLAY
-    net_settings(&host_unlock, &host_freeplay, &host_country);
+    net_settings(&host_unlock, &host_freeplay, &host_country, &host_ultimate);
 #endif
 #ifdef MVC2_ARCADE
     if (mode == ARCADE) {

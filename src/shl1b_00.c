@@ -103,6 +103,8 @@ static void shl1b_00_kikou( PLAYER_WORK *ew )
 	shl1b_00_kikou_jmp[ew->routine_0]( ew ) ;
 }
 
+extern int chun_med( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl1b.c */
+
 /* the Kikouken's speed by strength */
 static Float shl1b_00_kikou_spd[2] = { DOT_X( 4.0f ), 10.0f } ;
 
@@ -147,6 +149,7 @@ static void shl1b_00_kikou_init( PLAYER_WORK *ew )
 	ew->acc.x = 0.0f ;
 	ew->acc.y = 0.0f ;
 	ew->spd.x = ew->disp_dir ? shl1b_00_kikou_spd[ew->atck_level] : -shl1b_00_kikou_spd[ew->atck_level] ;
+	if( chun_med( pl_w ) ) ew->spd.x = ew->disp_dir ? DOT_X( 5.0f ) : -DOT_X( 5.0f ) ;	/* mediums mod: the medium's */
 	pl_char_set( ew, 20, 0 ) ;
 }
 
@@ -667,6 +670,7 @@ static void shl1b_00_shichisei_count( PLAYER_WORK *ew )
 	ew->timer0 = 2 ;
 	if( !-- ew->timer1 ){
 		ew->routine_1 ++ ;
+		pl_se_req( ew, 74 ) ;	/* mediums mod: the last burst, with the explosion of Final Justice */
 		ew->timer0 = 64 ;
 	ew->timer1 = 64 ;
 	}
@@ -743,6 +747,7 @@ static void shl1b_00_9_move( PLAYER_WORK *ew )
 	if( !ew->routine_1 && !-- ew->timer0 ){
 		ew->routine_1 ++ ;
 		ew->disp_flag = 1 ;
+		pl_se_req( ew, 2 ) ;	/* mediums mod: each letter lands with a hit, as in MvC1 */
 	}
 }
 

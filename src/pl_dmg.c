@@ -136,6 +136,7 @@ static void dm_ko_set3( PLAYER_WORK *dm_w );
 void catch_hit_set( PLAYER_WORK *pl_w );
 void catch_hit_set2( PLAYER_WORK *pl_w );
 static void dm_red_set( PLAYER_WORK *dm_w, Sint16 *dmg );
+extern void mod_team_damage( PLAYER_WORK *pl_w, Sint16 *dmg ) ;	/* mediums mod: mod_team.c */
 void vital_sub( PLAYER_WORK *pl_w, Sint16 dmg );
 static void dm_ko_req( PLAYER_WORK *pl_w );
 void catch_ko_ck( PLAYER_WORK *pl_w );
@@ -1053,6 +1054,7 @@ static void guard_ef_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 	if( !( hd->atck_kind & ( A_SPECIAL | A_HYPER ) ) && ( ( Uint16 )at_w->atck_attr & ATR_CHIP ) && dm_w->vital_new == 1 ) return ;
 	if( hd->hit_flag & NO_CHIP ) return ;
 	if( vs_sys_work.vs_st != VS_FIGHT || !dm_w->vital_new ) return ;
+	mod_team_damage( dm_w, &dmg ) ;	/* mediums mod */
 #ifdef TARGET_DC	/* a home rule: no red vital */
 	if( Sys->red_vital_rule != 1 )
 #endif
@@ -1292,10 +1294,13 @@ static void dm_buttobi_ukemi_ng( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 }
 
 /*==============================================================*/
+extern void mod_team_snap( PLAYER_WORK *dm_w, PLAYER_WORK *at_w ) ;	/* mediums mod: mod_team.c */
+
 static void dm_snap( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 {
 	Uint8 no ;
 
+	mod_team_snap( dm_w, &pl_work[at_w->work_no] ) ;	/* mediums mod */
 	if( !dm_w->snap_partner ) no = at_w->atck_level ;
 	else no = dm_w->snap_partner ;
 	if( vs_sys_w->ko_cnt[dm_w->pl_no] >= 2 || dm_w->team_no || !no ){
@@ -2052,6 +2057,7 @@ static void dm_red_set( PLAYER_WORK *dm_w, Sint16 *dmg )
 	Float red ;
 	Sint16 no ;
 
+	mod_team_damage( dm_w, dmg ) ;	/* mediums mod */
 #ifdef TARGET_DC	/* the home rules: a shared vital, or the red part none or all */
 	if( !*dmg ) return ;
 	if( Sys->share_vital ) red = *dmg ;

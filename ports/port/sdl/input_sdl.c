@@ -293,7 +293,7 @@ int input_held(int pl, const BINDING* b) {
     return 0;
 }
 
-/* mediums mod: the switches of F1's SETTINGS, kept in mvc2.cfg. Each one's words, the first of them its default */
+/* mediums mod: the switches of F1's ULTIMATE, kept in mvc2.cfg. Each one's words, the first of them its default */
 static const struct {
     const char *key, *word[3];
 } mod_set[MOD_SWITCHES] = {

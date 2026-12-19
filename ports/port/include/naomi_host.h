@@ -149,6 +149,17 @@ extern uint32_t host_frame_us;      /* netplay: each frame's length for the game
 extern long long host_shared_clock;
 extern int host_saves_off;     /* netplay: no save read or written; both sides start from the game's defaults */
 extern int host_unlock;             /* unlock = all */
+extern uint64_t host_ultimate;      /* mediums mod: the characters that play their ultimate version, a bit each */
+/* each one's switch on F1's ULTIMATE, and its key in mvc2.cfg (start.c). What each changes is in mod/CHANGES.txt */
+enum { ULT_CHARS = 1 };
+extern const struct ULT_CHAR {
+    int type;                       /* the game's number for the character (include/fighter.h) */
+    const char *key, *name;
+} ultimate_chars[ULT_CHARS];
+int ultimate_on(int which);         /* as mvc2.cfg has it: on unless off */
+int ultimate_playing(int which);    /* as the game plays it: the host's in netplay */
+void ultimate_turn(int which);
+uint64_t config_ultimate(void);     /* host_ultimate as mvc2.cfg has it */
 extern int host_freeplay;           /* freeplay = on */
 extern int host_country;            /* region: the arcade board's NLA_COUNTRY */
 void* host_user_eeprom(void);       /* the game's settings, as the EEPROM keeps them (nl_am.c), or NULL */

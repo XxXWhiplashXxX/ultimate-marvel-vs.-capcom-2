@@ -27,6 +27,7 @@ extern void pl_prio_set( PLAYER_WORK *pl_l, PLAYER_WORK *ef_l ) ;
 extern void pl_push_ck( void ) ;
 extern void vital_red_recover( void ) ;
 extern void vital_red_timer( void ) ;
+extern void mod_team_red_move( void ) ;	/* mediums mod: mod_team.c */
 #ifdef TARGET_DC
 extern void vital_drain_move( void ) ;
 #endif
@@ -105,6 +106,7 @@ void pl_work_move( void )
 		pl_push_ck() ;
 	}
 	vital_red_recover() ;
+	mod_team_red_move() ;	/* mediums mod */
 	vital_red_timer() ;
 	cpu_level_set() ;
 #ifdef TARGET_DC	/* the home rules */

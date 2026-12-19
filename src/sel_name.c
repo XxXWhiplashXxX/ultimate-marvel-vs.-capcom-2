@@ -22,6 +22,7 @@ static VEC3 sel_name_pos_tbl[2][3] = {
 	},
 } ;
 
+extern int mod_team_out( PLAYER_WORK *pl_w ) ;	/* mediums mod: mod_team.c */
 static void sel_name_main( PLAYER_WORK *ew );
 
 /****************************************************************/
@@ -66,6 +67,7 @@ static void sel_name_main( PLAYER_WORK *ew )
 		sel_name_in, sel_name_out, sel_name_free,
 	} ;
 
+	if( mod_team_out( &pl_work[ew->sub_type * 2 + ew->type] ) ) ew->disp_flag = 0 ;	/* mediums mod */
 	ef05_plate_jmp[ew->routine_0]( ew ) ;
 }
 

@@ -2,11 +2,11 @@
 
 A mod of [gibletto's MvC2 decompilation and PC port](https://github.com/gibletto/mvc2-naomi-dc) that adds **medium
 punch and medium kick buttons**. To play it the old way, set LIGHT, LIGHT to MEDIUMS and turn 2 KICKS
-JUMP off in F1 > SETTINGS. The mod works with both the Dreamcast and arcade versions.
+JUMP off in F1 > ULTIMATE. The mod works with both the Dreamcast and arcade versions.
 
-**What's new**
+**What's new** ([every change, version by version](mod/CHANGES.txt))
 
-- **MP and MK buttons**, usable as openers or in chains. The original light, light can be picked in F1 > SETTINGS.
+- **MP and MK buttons**, usable as openers or in chains. The original light, light can be picked in F1 > ULTIMATE.
 - **Rapid fire:** on the ground, the 21 characters who can chain LP into LK can do each light twice in a
   row, and LP, LP still goes on to LK.
 - **Two kicks super jump**, the way two punches dash. Hold a direction to aim it.
@@ -15,10 +15,14 @@ JUMP off in F1 > SETTINGS. The mod works with both the Dreamcast and arcade vers
 - **Tagging:** MP+MK also brings in your second partner.
 - **HP+LK moves** also work with MP+LK or HP+MK.
 - **Assist names:** character select shows the actual move instead of "Anti-air Type".
+- **Team size:** press START on character select after your first or second character to play solo or as a duo, with
+  more defense to make up for it.
+- **Characters' best versions:** moves cut from MvC2 come back, one character at a time. Chun-Li is first, with Seven
+  Stars from the first Marvel vs. Capcom.
 
-**Options:** F1 > SETTINGS has switches for the medium buttons, light, light (rapid fire, mediums or off), the two
+**Options:** F1 > ULTIMATE has a switch for each changed character, and for the medium buttons, light, light (rapid fire, mediums or off), the two
 kicks super jump and the assist names.
-Everything is unlocked at first; UNLOCK ALL turns that off.
+Everything is unlocked at first; UNLOCK ALL in F1 > SETTINGS turns that off.
 
 **Default controller layout:** X = LP, Y = MP, RT = HP, A = LK, B = MK, LT = HK, RB = assist 1, LB = assist 2. You can
 change it in F1 > CONTROLS.

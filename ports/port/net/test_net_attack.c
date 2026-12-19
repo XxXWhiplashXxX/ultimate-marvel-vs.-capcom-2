@@ -37,11 +37,11 @@
 #include "net_code.h"
 
 /* net_play.c's packets */
-#define PROTO 13
+#define PROTO 14
 enum { M_HELLO = 1, M_WELCOME, M_REFUSE, M_READY = 6, M_GO, M_DATA, M_FIND, M_HERE, M_PUNCH };
-#define HELLO_SIZE 103
-#define WELCOME_SIZE 103
-#define WELCOME_MAC 87
+#define HELLO_SIZE 111
+#define WELCOME_SIZE 111
+#define WELCOME_MAC 95
 #define READY_SIZE 108
 #define READY_MAC 92
 #define GO_SIZE 38

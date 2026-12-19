@@ -1,0 +1,67 @@
+MARVEL VS. CAPCOM 2: WHAT THIS MOD CHANGES
+
+The characters and tweaks can be turned off in F1 > ULTIMATE. Online, the
+host's CHARACTERS switches are used for both players.
+
+
+CHARACTERS
+Launchers, chains and combo rules stay MvC2's. Characters not listed here are
+as they were.
+
+CHUN-LI
+- Seven Stars (Shichisei Ranka), her air super from the first Marvel vs.
+  Capcom, is back. In the air: down, down-forward, forward + two kicks.
+- Her medium specials are back, as in that game: Kikoken with MP, and
+  Tenshokyaku, Sen'en Shu and Lightning Legs (ground and air) with MK.
+- Her assists are the medium versions too.
+- Head stomp is down + MK in the air, as in that game, not down + HK.
+- Forward or back + MP next to the opponent throws, on the ground and in the
+  air.
+- All damage is that game's. Most of it goes up; throws (16 to 14) and the head
+  stomp (10 to 8) go down.
+- Lightning Legs can also start with down, down-forward, forward + kick; tap the
+  kick to keep it going. Tapping to start it still works.
+- Lightning Legs juggles as in that game, and the first hits of Hazan
+  Tenshokyaku no longer push the opponent away.
+- Her launcher, chains, air knockback and snapback stay MvC2's.
+
+
+TEAM SIZE
+On character select, press START after your first or second character to play
+solo or as a duo. Each player picks their own team size.
+- Trio: as in the original.
+- Duo: takes 2/3 damage (1.5x defense). Both assist buttons and both tag
+  inputs call your one partner.
+- Solo: takes 1/3 damage (3x defense). Assists and tags do nothing.
+- Red health for a solo works as in Skullgirls. Against a team, landing a
+  snapback gives back 2/3 of it, 1/3 if it only hits an assist, and nothing
+  from a knocked out character. A solo can hold up to 1/3 of the bar as red
+  health against a trio, or 1/2 against a duo.
+- A team that lands a snapback on a solo removes all of their red health.
+- Solo against solo has no red health.
+
+
+TWEAKS
+- MP AND MK: medium punch and medium kick have their own buttons.
+- LIGHT, LIGHT: rapid fire lights, mediums as in the original, or nothing.
+- 2 KICKS JUMP: any two kicks together super jump.
+- ASSIST NAMES: character select shows each assist's actual move.
+
+
+VERSIONS
+
+NEXT VERSION
+- Chun-Li: Seven Stars, her medium specials and her MvC1 damage are back.
+- Teams of one, two or three.
+- New ULTIMATE page in F1, with the tweaks above and a switch for each changed
+  character.
+
+1.2
+- Rapid fire lights, for characters who can chain LP into LK.
+- Two kicks super jump.
+
+1.1
+- UPDATE NOW installs new versions of the mod by itself.
+
+1.0
+- MP and MK buttons, and the assist names on character select.

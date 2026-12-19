@@ -4,6 +4,7 @@
 #include "work.h"
 #include "select.h"
 
+extern int mod_team_out( PLAYER_WORK *pl_w ) ;	/* mediums mod: mod_team.c */
 static void sel_pic_main( PLAYER_WORK *ew );
 
 /****************************************************************/
@@ -46,7 +47,7 @@ static void sel_pic_main( PLAYER_WORK *ew )
 		if( sel_w.pick_flag[ew->type] & ( 16 << ew->sub_type ) ){
 			pl_w = ew->ef_w ;
 			ew->routine_0 ++ ;
-			ew->disp_flag = 1 ;
+			ew->disp_flag = !mod_team_out( pl_w ) ;	/* mediums mod */
 			ew->obj = obj_dm01->obj[sel_pic_obj_tbl[ew->type][pl_w->pl_personal]] ;
 		}
 		break ;

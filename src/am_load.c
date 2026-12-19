@@ -665,6 +665,8 @@ static void pl_data_req( void )
 /*			sprites, colours, animations and the computer's		*/
 /*			data												*/
 /****************************************************************/
+void mod_moves_set( PLAYER_WORK *pl_w, int no ) ;	/* mediums mod: mod_moves.c */
+
 void pl_data_set( PLAYER_WORK *pl_w, int no )
 {
 	Sint32 *dat ;
@@ -697,6 +699,7 @@ void pl_data_set( PLAYER_WORK *pl_w, int no )
 	pl_w->cpu_answer_adrs = ( struct CPU_DATA * )DATA_ADRS( anm, 7 ) ;
 	pl_w->cpu_adrs[2] = ( struct CPU_DATA * )DATA_ADRS( anm, 6 ) ;
 	pl_w->cpu_ex_adrs = ( Sint32 * )DATA_ADRS( anm, 8 ) ;
+	mod_moves_set( pl_w, no ) ;	/* mediums mod */
 }
 
 /*==============================================================*/

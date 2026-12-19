@@ -191,6 +191,8 @@ void pl_restart( void )
 }
 
 /*==============================================================*/
+extern int mod_team_out( PLAYER_WORK *pl_w ) ;	/* mediums mod: mod_team.c */
+
 static void pl_restart_set( PLAYER_WORK *pl_w )
 {
 	pl_w->col_flag = -1 ;
@@ -208,7 +210,7 @@ static void pl_restart_set( PLAYER_WORK *pl_w )
 	pl_w->vital_new = 144 ;
 	pl_w->vital_red = 144 ;
 	pl_w->ko_flag = 0 ;
-	if( pl_w->team_no && ABYSS_CK( pl_w ) ){
+	if( pl_w->team_no && ABYSS_CK( pl_w ) || mod_team_out( pl_w ) ){	/* mediums mod: or a place the team leaves out */
 		pl_w->vital_new = 0 ;
 		pl_w->vital_red = 0 ;
 	}

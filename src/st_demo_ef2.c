@@ -74,8 +74,10 @@ static void st_demo_ef2_move( PLAYER_WORK *ew, int cnt, int ofs )
 /****************************************************************/
 void st_demo_ef2_set( int no, int side )
 {
+	extern int mod_team_out( PLAYER_WORK *pl_w ) ;	/* mediums mod: mod_team.c */
 	PLAYER_WORK *ew ;
 
+	if( mod_team_out( &pl_work[no % 3 * 2 + no / 3] ) ) return ;
 	if( ( ew = work_get( 0, CHAIN_SET, LIST_END ) ) ){
 		ew->disp_flag = 0 ;
 		ew->type = no ;

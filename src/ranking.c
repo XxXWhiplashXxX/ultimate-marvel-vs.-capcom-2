@@ -96,6 +96,8 @@ static const Uint8 rank_chr_tbl[0x60] = {
 /*			The scene's models, camera, fog and the				*/
 /*			ranking's pages										*/
 /*==============================================================*/
+extern Uint8 mod_team_size[2] ;	/* mediums mod: mod_team.c */
+
 static void rank_disp_set( void )
 {
 	static VEC3 light_dir = { 0.0f, 1.0f, 1.0f } ;
@@ -131,8 +133,8 @@ static void rank_disp_set( void )
 	scr_work.shift_y = 0.0f ;
 	rank_bg_set( 0 ) ;
 	rank_bg_set( 2 ) ;
-	rank_frame_set( 0 ) ;
-	rank_frame_set( 1 ) ;
+	if( mod_team_size[Sys->rank_side & 1] > 2 ) rank_frame_set( 0 ) ;	/* mediums mod: only who is in the team; 2 is in front */
+	if( mod_team_size[Sys->rank_side & 1] > 1 ) rank_frame_set( 1 ) ;
 	rank_frame_set( 2 ) ;
 	if( Sys->game_status == 96 && Sys->event_flag ){
 		page = vs_sys_work.winner_id + 1 ;
@@ -347,6 +349,7 @@ static void rank_demo_init( void )
 
 	Sys->r_no_3 = 4 ;
 	Sys->rank_side = 0 ;
+	mod_team_size[0] = mod_team_size[1] = 3 ;	/* mediums mod */
 #ifdef TARGET_DC
 	Sys->rank_disp = ( Sys->demo_no + 3 ) % 3 ;
 	Sys->vs_flag = Sys->rank_disp & 1 ;

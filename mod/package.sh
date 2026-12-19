@@ -9,6 +9,7 @@ cp "$mod/../LICENSE" "$dir/LICENSE.txt"
 cp "$mod/../ports/NOTICE.md" "$dir/NOTICE.md"
 cp "$mod"/licenses/*.txt "$dir/licenses/"
 sed "s/@VERSION@/v$version/; s/\$/\r/" "$mod/READ ME FIRST.txt" > "$dir/READ ME FIRST.txt"     # \r: Windows line ends
+sed 's/$/\r/' "$mod/CHANGES.txt" > "$dir/CHANGES.txt"
 # Everything is unlocked from the start, so the line that does it loses its #
 sed -i 's/^# unlock = all/unlock = all/' "$dir/mvc2.cfg"
 grep -q '^unlock = all' "$dir/mvc2.cfg"             # stops here if the original ever changes that line

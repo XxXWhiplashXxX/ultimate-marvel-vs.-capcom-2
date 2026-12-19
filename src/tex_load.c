@@ -103,6 +103,8 @@ static NLthd tex0e_thd[] = {
 /*			Load a player's data file to buffer no, and set		*/
 /*			up the player from it								*/
 /****************************************************************/
+void mod_moves_set( PLAYER_WORK *pl_w, int no ) ;	/* mediums mod: mod_moves.c */
+
 void pl_data_load( PLAYER_WORK *pl_w, int no )
 {
 #ifdef TARGET_DC
@@ -159,6 +161,7 @@ void pl_data_load( PLAYER_WORK *pl_w, int no )
 	pl_w->cpu_adrs[2] = FILE_PART( chr, 6 ) ;
 	pl_w->cpu_ex_adrs = FILE_PART( chr, 8 ) ;
 #endif
+	mod_moves_set( pl_w, no ) ;	/* mediums mod */
 }
 
 /****************************************************************/

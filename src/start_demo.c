@@ -209,6 +209,8 @@ static void st_demo_end( void )
 /*			The team order: a held button swaps two of the		*/
 /*			side's characters									*/
 /*==============================================================*/
+extern Uint16 mod_team_order_sw( int side, Uint16 sw ) ;	/* mediums mod: mod_team.c */
+
 static void team_order_set( void )
 {
 	Uint16 sw ;
@@ -216,7 +218,7 @@ static void team_order_set( void )
 	if( Sys->play_side & 1 ){
 		int no ;
 
-		sw = pl_work[0].pad_sw.now & KEY_ASSIST ;
+		sw = mod_team_order_sw( 0, pl_work[0].pad_sw.now & KEY_ASSIST ) ;
 		if( sw == KEY_ASSIST ){
 			no = pl_work[2].team_order ;
 			pl_work[2].team_order = pl_work[4].team_order ;
@@ -237,7 +239,7 @@ swap_0_4 :
 	if( Sys->play_side & 2 ){
 		Uint8 no ;
 
-		sw = pl_work[1].pad_sw.now & KEY_ASSIST ;
+		sw = mod_team_order_sw( 1, pl_work[1].pad_sw.now & KEY_ASSIST ) ;
 		if( sw == KEY_ASSIST ){
 			no = pl_work[3].team_order ;
 			pl_work[3].team_order = pl_work[5].team_order ;

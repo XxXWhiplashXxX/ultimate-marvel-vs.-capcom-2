@@ -631,6 +631,9 @@ void pl_change( PLAYER_WORK *pl_w )
 /****************************************************************/
 void demo_init( void )
 {
+	extern Uint8 mod_team_size[2] ;	/* mediums mod */
+
+	mod_team_size[0] = mod_team_size[1] = 3 ;
 	memset( &SystemWork.game_timer, 0, SYS_HALF ) ;
 	Sys->entry_side = 3 ;
 	Sys->play_side = 0 ;

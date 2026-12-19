@@ -72,6 +72,7 @@ static Uint16 com_senretsu[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl1b_sp
 static Uint16 com_hazan[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl1b_sp_hazan, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_KICK } ; /* Hazan Tenshoukyaku */
 static Uint16 com_shichisei[] = { 3, COM_AIR | COM_HYPER | COM_ALL_SW, pl1b_sp_shichisei, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ; /* Shichisei Ranka */
 static Uint16 com_hyakuretsu[] = { 4, 10, pl1b_sp_hyakuretsu, 0, KEY_KICK } ; /* Hyakuretsukyaku */
+static Uint16 com_hyakuretsu2[] = { 3, 0, pl1b_sp_hyakuretsu, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ; /* mediums mod: the same, by a motion */
 
 static void ( *pl1b_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl1b_main,
@@ -102,6 +103,9 @@ static Uint8 senen_ck( PLAYER_WORK *pl_w );
 static Uint8 kikoushou_ck( PLAYER_WORK *pl_w );
 static Uint8 senretsu_ck( PLAYER_WORK *pl_w );
 static Uint8 hazan_ck( PLAYER_WORK *pl_w );
+static Uint8 shichisei_ck( PLAYER_WORK *pl_w );	/* mediums mod */
+static Uint8 hyakuretsu2_ck( PLAYER_WORK *pl_w );
+extern int mod_ultimate( int type ) ;			/* mediums mod: the port's (nl_am.c) */
 static Uint8 hyakuretsu_ck( PLAYER_WORK *pl_w );
 static int snapback_ck( PLAYER_WORK *pl_w );
 static int chouhatsu_ck( PLAYER_WORK *pl_w );
@@ -129,11 +133,13 @@ void pl1b_com_ck( PLAYER_WORK *pl_w )
 	if( pl_vcounter_ck( pl_w ) ) return ;
 	if( hyakuretsu_ck( pl_w ) ) return ;
 	if( hazan_ck( pl_w ) ) return ;
+	if( shichisei_ck( pl_w ) ) return ;	/* mediums mod */
 	if( senretsu_ck( pl_w ) ) return ;
 	if( kikoushou_ck( pl_w ) ) return ;
 	if( kikou_ck( pl_w ) ) return ;
 	if( tenshou_ck( pl_w ) ) return ;
 	if( senen_ck( pl_w ) ) return ;
+	if( hyakuretsu2_ck( pl_w ) ) return ;	/* mediums mod */
 	if( snapback_ck( pl_w ) ) return ;
 	if( chouhatsu_ck( pl_w ) ) return ;
 	if( pl_air_dash_ck( pl_w, &pl_w->com_w12 ) ) return ;
@@ -142,6 +148,31 @@ void pl1b_com_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/* mediums mod: whether each player's special is the medium one, as the first Marvel vs. Capcom has them */
+static Uint8 chun_med_flag[6] ;
+
+static void chun_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	chun_med_flag[pl_w->work_no] = 0 ;
+	if( !mod_ultimate( PL_CHUN_LI ) || pl_w->cpu_flag || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) chun_med_flag[pl_w->work_no] = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else chun_med_flag[pl_w->work_no] = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+int chun_med( PLAYER_WORK *pl_w )
+{
+	return !pl_w->atck_level && chun_med_flag[pl_w->work_no] && pl_w->team_type != 3 ;
+}
+
+/* forward or back and MP throws too, as in that game */
+static int chun_mp_catch( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && pl_w->nml_no == 1 && ( pl_w->pl_sw_new & ( KEY_FORWARD | KEY_BACK ) ) && mod_ultimate( PL_CHUN_LI ) ;
+}
+
 static Uint8 kikou_ck( PLAYER_WORK *pl_w )
 {
 	PL1B_LOCAL_W *lw = ( PL1B_LOCAL_W * )pl_w->tlocal ;
@@ -149,6 +180,7 @@ static Uint8 kikou_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_kikou, &pl_w->com_w0 ) ) return 0 ;
 	if( lw->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	chun_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1b_sp_kikou ;
@@ -161,6 +193,7 @@ static Uint8 tenshou_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_tenshou, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	chun_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1b_sp_tenshou ;
@@ -173,6 +206,7 @@ static Uint8 senen_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_senen, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	chun_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1b_sp_senen ;
@@ -220,6 +254,23 @@ static Uint8 hazan_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Mediums mod: Shichisei Ranka, in the air. The game	*/
+/*			has the move but never looks for its command		*/
+/*==============================================================*/
+static Uint8 shichisei_ck( PLAYER_WORK *pl_w )
+{
+	if( !mod_ultimate( PL_CHUN_LI ) ) return 0 ;	/* F1's ULTIMATE */
+	if( !com_nml_ck( pl_w, com_shichisei, &pl_w->com_w8 ) ) return 0 ;
+	if( !*pl_w->gauge_level ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w8 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl1b_sp_shichisei ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
 /*			Once a jump in the air								*/
 /*==============================================================*/
 static Uint8 hyakuretsu_ck( PLAYER_WORK *pl_w )
@@ -231,8 +282,33 @@ static Uint8 hyakuretsu_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w7 ) ;
+	chun_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl1b_sp_hyakuretsu ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: the same, by down, down-forward,		*/
+/*			forward and a kick, with more time for the next		*/
+/*			tap. After the Tenshoukyaku, whose motion it can	*/
+/*			look like											*/
+/*==============================================================*/
+static Uint8 hyakuretsu2_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->cpu_flag || !mod_ultimate( PL_CHUN_LI ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_hyakuretsu2, &pl_w->com_w9 ) ) return 0 ;
+	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
+		if( pl_w->jump_com_cnt ) return 0 ;
+		pl_w->jump_com_cnt ++ ;
+	}
+	com_sw_set( pl_w, &pl_w->com_w9 ) ;
+	chun_med_set( pl_w ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = 0 ;
+	pl_w->routine_3 = 1 ;
 	pl_w->pl_sp_type = pl1b_sp_hyakuretsu ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
@@ -549,6 +625,11 @@ static void jump_kick( PLAYER_WORK *pl_w )
 	case 1:
 		pl_w->char_no.b.no = 1 ;
 		pl_w->atck_no = ATCK_JUMP_MK ;
+		if( !pl_w->cpu_flag && ( pl_w->atck_lever & KEY_DOWN ) && mod_ultimate( PL_CHUN_LI ) ){	/* mediums mod: the head stomp's button in the first Marvel vs. Capcom */
+			pl_w->routine_2 ++ ;
+			pl_w->char_no.b.no = 6 ;
+			pl_w->atck_no = pl1b_at_jdown_hk ;
+		}
 		pl_se_req( pl_w, SE_SWING_M ) ;
 		if( !pl_w->sjump_flag ) pl_w->chain_tbl = j_mk_tbl ;
 		else pl_w->chain_tbl = sj_mk_tbl ;
@@ -557,7 +638,7 @@ static void jump_kick( PLAYER_WORK *pl_w )
 	case 2:
 		pl_w->char_no.b.no = 2 ;
 		pl_w->atck_no = pl1b_at_jump_hk ;
-		if( pl_w->atck_lever & KEY_DOWN ){
+		if( ( pl_w->atck_lever & KEY_DOWN ) && ( pl_w->cpu_flag || !mod_ultimate( PL_CHUN_LI ) ) ){	/* mediums mod: MK does it in the first Marvel vs. Capcom */
 			pl_w->routine_2 ++ ;
 			pl_w->char_no.b.no = 6 ;
 			pl_w->atck_no = pl1b_at_jdown_hk ;
@@ -825,6 +906,10 @@ static void jump_kick_move( PLAYER_WORK *pl_w )
 		break ;
 	case 0:
 	case 1:
+		if( pl_w->routine_2 ){	/* mediums mod: the head stomp */
+			lever_atck2( pl_w ) ;
+			break ;
+		}
 		if( pl_char_move( pl_w ) < 0 ) pl_jump_ret( pl_w ) ;
 		break ;
 	}
@@ -1249,17 +1334,20 @@ static void sp_tenshou( PLAYER_WORK *pl_w )
 }
 
 /* Tenshoukyaku: its speeds for each strength, and the attack of each kick */
-static JUMP_SPD tenshou_spd[2] = {
+static JUMP_SPD tenshou_spd[3] = {
 	{ 10.0f, -DOT_X( 0.375f ), DOT_Y( 10.0f ), -DOT_Y( 0.5f ) },
 	{ DOT_X( 8.0f ), -DOT_X( 0.25f ), 30.0f, -DOT_Y( 0.5f ) },
+	{ DOT_X( 8.0f ), -DOT_X( 0.3125f ), DOT_Y( 12.0f ), -DOT_Y( 0.5f ) },	/* mediums mod: the medium's */
 } ;
 static Sint32 tenshou_atck[6] = { 0x33, 0x34, 0x33, 0x34, 0x37, 0x38 } ;
 
 /*==============================================================*/
 static void tenshou_init( PLAYER_WORK *pl_w )
 {
+	int lv = chun_med( pl_w ) ? 2 : pl_w->atck_level ;	/* mediums mod */
+
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl_w->atck_level ? 0x37 : 0x34 ;
+	pl_w->atck_no = lv == 2 ? 0x35 : lv ? 0x37 : 0x34 ;
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 12 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1267,13 +1355,13 @@ static void tenshou_init( PLAYER_WORK *pl_w )
 	pl_w->pos.y = pl_w->ground_y ;
 	if( Sys->voice_type ) pl_voice_req( pl_w, 20 ) ;
 	else pl_voice_req( pl_w, 26 ) ;
-	pl_w->spd.x = pl_w->pl_dir ? tenshou_spd[pl_w->atck_level].spd_x : -tenshou_spd[pl_w->atck_level].spd_x ;
-	pl_w->acc.x = pl_w->pl_dir ? tenshou_spd[pl_w->atck_level].acc_x : -tenshou_spd[pl_w->atck_level].acc_x ;
-	pl_w->spd.y = tenshou_spd[pl_w->atck_level].spd_y ;
-	pl_w->acc.y = tenshou_spd[pl_w->atck_level].acc_y ;
+	pl_w->spd.x = pl_w->pl_dir ? tenshou_spd[lv].spd_x : -tenshou_spd[lv].spd_x ;
+	pl_w->acc.x = pl_w->pl_dir ? tenshou_spd[lv].acc_x : -tenshou_spd[lv].acc_x ;
+	pl_w->spd.y = tenshou_spd[lv].spd_y ;
+	pl_w->acc.y = tenshou_spd[lv].acc_y ;
 	pl_sp_ef_set( pl_w ) ;
 	shl1b_00_set( pl_w, 4, 2 ) ;
-	pl_w->char_no.b.no = pl_w->atck_level ? 3 : 1 ;
+	pl_w->char_no.b.no = lv == 2 ? 2 : lv ? 3 : 1 ;
 	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
 }
 
@@ -1320,6 +1408,7 @@ static void tenshou_move( PLAYER_WORK *pl_w )
 	if( ( !pl_w->pl_dir && pl_w->spd.x > 0.0f ) || ( pl_w->pl_dir && pl_w->spd.x < 0.0f ) ) RATE_CLR_X( pl_w ) ;
 	if( pl_w->cg_type ){
 		pl_w->atck_no = tenshou_atck[( pl_w->cg_type >> 1 ) - 1] ;
+		if( chun_med( pl_w ) ) pl_w->atck_no += 2 ;	/* mediums mod: 0x35 and 0x36 */
 		HIT_RESET( pl_w ) ;
 		pl_w->cg_type = 0 ;
 	}
@@ -1351,16 +1440,19 @@ static void sp_senen( PLAYER_WORK *pl_w )
 }
 
 /* Sen'en Shuu: its speeds for each strength */
-static Float senen_spd[2][2] = {
+static Float senen_spd[3][2] = {
 	{ DOT_X( 2.0f ), DOT_Y( 16.0f ) },
 	{ DOT_X( 8.0f ), DOT_Y( 10.0f ) },
+	{ DOT_X( 4.0f ), DOT_Y( 12.0f ) },	/* mediums mod: the medium's */
 } ;
 
 /*==============================================================*/
 static void senen_init( PLAYER_WORK *pl_w )
 {
+	int lv = chun_med( pl_w ) ? 2 : pl_w->atck_level ;	/* mediums mod */
+
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl_w->atck_level ? 0x3b : 0x39 ;
+	pl_w->atck_no = lv == 2 ? 0x3a : lv ? 0x3b : 0x39 ;
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 12 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1371,12 +1463,12 @@ static void senen_init( PLAYER_WORK *pl_w )
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_w->timer1 = 0 ;
-	pl_w->spd.x = pl_w->pl_dir ? senen_spd[pl_w->atck_level][0] : -senen_spd[pl_w->atck_level][0] ;
-	pl_w->spd.y = senen_spd[pl_w->atck_level][1] ;
+	pl_w->spd.x = pl_w->pl_dir ? senen_spd[lv][0] : -senen_spd[lv][0] ;
+	pl_w->spd.y = senen_spd[lv][1] ;
 	pl_w->acc.y = -2.142857f ;
 	pl_sp_ef_set( pl_w ) ;
 	shl1b_00_set( pl_w, 4, 1 ) ;
-	pl_w->char_no.b.no = pl_w->atck_level ? 6 : 4 ;
+	pl_w->char_no.b.no = lv == 2 ? 5 : lv ? 6 : 4 ;
 	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
 }
 
@@ -1825,13 +1917,14 @@ static void hyakuretsu_init( PLAYER_WORK *pl_w, PL1B_LOCAL_W *lw )
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 7 ) ;
 	pl_dir_set( pl_w ) ;
-	lw->tap_timer = 15 ;
+	lw->tap_timer = pl_w->routine_3 ? 30 : 15 ;	/* mediums mod: 30 by the motion */
+	pl_w->routine_3 = 0 ;
 	if( pl_w->pl_stance == STANCE_AIR ){
 		pl_w->spd.x /= 16.0f ;
 		pl_w->spd.y /= 8.0f ;
 		pl_w->acc.y /= 64.0f ;
 		pl_w->acc.x = 0.0f ;
-		pl_w->char_no.b.no = pl_w->atck_level ? 15 : 13 ;
+		pl_w->char_no.b.no = chun_med( pl_w ) ? 14 : pl_w->atck_level ? 15 : 13 ;
 	} else {
 		pl_w->pl_stance = STANCE_STAND ;
 		pl_w->pos.y = pl_w->ground_y ;
@@ -1839,7 +1932,7 @@ static void hyakuretsu_init( PLAYER_WORK *pl_w, PL1B_LOCAL_W *lw )
 		pl_w->spd.y = 0.0f ;
 		pl_w->acc.x = 0.0f ;
 		pl_w->acc.y = 0.0f ;
-		pl_w->char_no.b.no = pl_w->atck_level ? 9 : 7 ;
+		pl_w->char_no.b.no = chun_med( pl_w ) ? 8 : pl_w->atck_level ? 9 : 7 ;
 		pl_sp_ef_set( pl_w ) ;
 	}
 	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
@@ -1854,8 +1947,8 @@ static void hyakuretsu_init( PLAYER_WORK *pl_w, PL1B_LOCAL_W *lw )
 /*==============================================================*/
 static void hyakuretsu_kick( PLAYER_WORK *pl_w, PL1B_LOCAL_W *lw )
 {
-	static Uint8 hyakuretsu_tap[2] = { 0, 6 } ;
-	Uint8 level ;
+	static Uint8 hyakuretsu_tap[3] = { 0, 6, 3 } ;	/* mediums mod: 3, the medium's */
+	Uint8 level, med ;
 	Uint8 atck ;
 	Sint8 kick ;
 	Sint8 save ;
@@ -1865,6 +1958,7 @@ static void hyakuretsu_kick( PLAYER_WORK *pl_w, PL1B_LOCAL_W *lw )
 		pl_w->timer0 = pl_w->cg_type ;
 		if( pl_w->pl_stance == STANCE_AIR ) atck = pl_w->atck_level ? 0x55 : 0x53 ;
 		else atck = pl_w->atck_level ? 0x4f : 0x4d ;
+		if( chun_med( pl_w ) ) atck ++ ;	/* mediums mod: 0x54 and 0x4e */
 		pl_w->atck_no = atck ;
 		HIT_RESET( pl_w ) ;
 	}
@@ -1874,15 +1968,17 @@ static void hyakuretsu_kick( PLAYER_WORK *pl_w, PL1B_LOCAL_W *lw )
 		if( -- lw->tap_timer < 0 ) pl_w->routine_2 ++ ;
 	} else {
 		level = ( pl_w->pl_sw_now & KEY_LK ) ? 0 : 1 ;
-		if( lw->tap_timer <= hyakuretsu_tap[level] ) pl_w->routine_2 ++ ;
+		med = !level && mod_ultimate( PL_CHUN_LI ) && ( pl_w->pl_sw_now & KEY_MK ) && !( pl_w->pl_sw_now & KEY_LK_REAL ) ;	/* mediums mod */
+		if( lw->tap_timer <= hyakuretsu_tap[med ? 2 : level] ) pl_w->routine_2 ++ ;
 		else {
 			lw->tap_timer = 15 ;
-			if( pl_w->atck_level == level ) return ;
+			if( pl_w->atck_level == level && chun_med( pl_w ) == med ) return ;
 			pl_w->atck_level = level ;
+			chun_med_flag[pl_w->work_no] = med ;
 			save = pl_w->cg_ctr ;
 			kick = pl_w->cg_type ;
-			if( pl_w->pl_stance == STANCE_AIR ) pl_w->char_no.b.no = pl_w->atck_level ? 15 : 13 ;
-			else pl_w->char_no.b.no = pl_w->atck_level ? 9 : 7 ;
+			if( pl_w->pl_stance == STANCE_AIR ) pl_w->char_no.b.no = med ? 14 : pl_w->atck_level ? 15 : 13 ;
+			else pl_w->char_no.b.no = med ? 8 : pl_w->atck_level ? 9 : 7 ;
 			pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
 			shl1b_00_set( pl_w, 4, 3 ) ;
 			while( pl_w->cg_type != kick ){
@@ -1901,7 +1997,7 @@ static void hyakuretsu_stop( PLAYER_WORK *pl_w, PL1B_LOCAL_W *lw )
 	if( HI_BYTE( pl_w->cg_rival ) & 1 ){
 		pl_w->routine_2 ++ ;
 		if( pl_w->pl_stance == STANCE_AIR ) pl_w->char_no.b.no = pl_w->atck_level ? 18 : 16 ;
-		else pl_w->char_no.b.no = pl_w->atck_level ? 12 : 10 ;
+		else pl_w->char_no.b.no = chun_med( pl_w ) ? 11 : pl_w->atck_level ? 12 : 10 ;
 		pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
 	}
 }
@@ -2030,7 +2126,7 @@ static void shichisei_catch( PLAYER_WORK *pl_w )
 	pl_w->delay_timer = 2 ;
 	pl_w->hyper_bg_tm = 5 ;
 	pl_w->routine_2 ++ ;
-	pl_w->timer0 = 300 ;
+	pl_w->timer0 = 220 ;	/* mediums mod: 300 left a wait once the bursts are over; MvC1 goes on at once */
 	pl_w->catch_flag = 1 ;
 	pl_w->catch_ng_timer = 2 ;
 	pl_w->push_ng_timer = 2 ;
@@ -2105,6 +2201,7 @@ static void shichisei_fall( PLAYER_WORK *pl_w )
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_char_set( pl_w, Char_Super, 15 ) ;
+	fall_se_req( pl_w ) ;	/* mediums mod: the landing, as in MvC1 */
 }
 
 /*--------------------------------------------------------------*/
@@ -2299,7 +2396,7 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || chun_mp_catch( pl_w ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -2321,7 +2418,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || chun_mp_catch( pl_w ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -2528,6 +2625,10 @@ void	pl1b_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl1b_sp_senen ;
 		pl_w->atck_level = 1 ;
 		break ;
+	}
+	if( mod_ultimate( PL_CHUN_LI ) ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		chun_med_flag[pl_w->work_no] = 1 ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }

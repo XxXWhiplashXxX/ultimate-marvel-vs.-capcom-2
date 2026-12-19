@@ -37,8 +37,10 @@ static void st_demo_ef1_move( PLAYER_WORK *ew )
 /****************************************************************/
 void st_demo_ef1_set( int no )
 {
+	extern int mod_team_out( PLAYER_WORK *pl_w ) ;	/* mediums mod: mod_team.c */
 	PLAYER_WORK *ew ;
 
+	if( mod_team_out( &pl_work[no % 3 * 2 + no / 3] ) ) return ;
 	if( no % 3 != 1 ){
 		int i = no % 3 * 2 + no / 3 ;
 

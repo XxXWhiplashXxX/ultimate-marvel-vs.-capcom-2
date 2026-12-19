@@ -21,6 +21,7 @@ void sel_cpu_team_set( Sint8 side )
 
 	pl_w = &pl_work[side] ;
 	ow = &pl_work[side ^ 1] ;
+	{ extern Uint8 mod_team_size[2] ; mod_team_size[side] = 3 ; }	/* mediums mod */
 	sel_w.pick_flag[side] = 0 ;
 	if( Sys->stage_cnt == 7 ){
 		for( pl_w->timer1 = 0 ; pl_w->timer1 < 3 ; pl_w->timer1 ++ ){

@@ -28,7 +28,8 @@
  *                                        (on some hosts a save costs more than replaying a frame). If either side
  *                                        wants limited saving, both use it
  *
- * Both sides start from the game's defaults, with no saves read or written, and the host's unlock, free play and clock.
+ * Both sides start from the game's defaults, with no saves read or written, and the host's unlock, free play, characters
+ * (F1's ULTIMATE) and clock.
  * Each side plays with its own player 1 controls, the host as player 1; in a test run, with its player's half of the
  * press list.
  *
@@ -58,13 +59,13 @@
 #include "game_id.h"
 
 #define INPUT_SIZE 4
-#define PROTO 13
+#define PROTO 14               /* 14: the mediums mod's characters in the welcome */
 #define LATE_MOST 512
 #define HELLO_FIELDS 35       /* then a tag (the room code's key's), and the joining side's public key */
 #define HELLO_BODY 75
-#define HELLO_SIZE 103        /* as long as the welcome, the end zeros */
-#define WELCOME_SIZE 103
-#define WELCOME_MAC 87
+#define HELLO_SIZE 111        /* as long as the welcome, the end zeros */
+#define WELCOME_SIZE 111
+#define WELCOME_MAC 95
 #define READY_SIZE 108
 #define READY_MAC 92
 #define GO_SIZE 38
@@ -156,6 +157,7 @@ static FILE* frames_file;  /* MVC2_NET_FRAMES */
 /* what the host sends: its settings */
 static struct {
     uint8_t dc, unlock, freeplay, limited, country;
+    uint64_t ultimate;      /* mediums mod: the characters that play their ultimate version */
     int64_t clock;
     uint8_t window, delay;  /* the lower prediction window and the longer delay of the two sides' */
     uint8_t auto_delay;     /* either side's net_delay = auto */
@@ -697,6 +699,7 @@ static void welcome(const char* to, const unsigned char* h, const TERMS* t, uint
     put64(p + n, cookie(to, h)), n += 8;
     p[n++] = t->auto_delay;
     memcpy(p + n, own_public, 32), n += 32;
+    put64(p + n, shared.ultimate), n += 8;
     mac_put(p, n, k.mac_hj);
     crypto_wipe(&k, sizeof k);
     send_to(to, p, WELCOME_SIZE);
@@ -738,6 +741,7 @@ static void got_welcome(const unsigned char* p, int n) {
     peer_catches_up = p[26];
     shared.window = p[27], shared.delay = p[28], shared.rate = rate;
     shared.country = p[37];
+    shared.ultimate = get64(p + 87);
     shared.auto_delay = p[54];
     welcome_time = get32(p + 33);
     ping_ms = (double)((uint32_t)now_ms() + time_base - welcome_time);
@@ -1252,6 +1256,7 @@ int net_start(const NET_FRONT* f) {
         shared.unlock = (uint8_t)setting_on("MVC2_UNLOCK", "unlock", "all");
         shared.freeplay = (uint8_t)setting_on("MVC2_FREEPLAY", "freeplay", "on");
         shared.country = (uint8_t)own_country();
+        shared.ultimate = config_ultimate();
         shared.clock = e != NULL ? (int64_t)strtoll(e, NULL, 10) : (int64_t)time(NULL);
         shared.clock = shared.clock < CLOCK_LO ? CLOCK_LO : shared.clock > CLOCK_HI ? CLOCK_HI : shared.clock;
         snprintf(title, sizeof title, "Marvel vs. Capcom 2: waiting for the other player on port %u", port);
@@ -1386,11 +1391,12 @@ int net_start(const NET_FRONT* f) {
     return 1;
 }
 
-void net_settings(int* unlock, int* freeplay, int* country) {
+void net_settings(int* unlock, int* freeplay, int* country, uint64_t* ultimate) {
     if (net_play()) {
         *unlock = shared.unlock;
         *freeplay = shared.freeplay;
         *country = shared.country;
+        *ultimate = shared.ultimate;
     }
 }
 

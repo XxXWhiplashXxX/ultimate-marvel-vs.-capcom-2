@@ -14,6 +14,7 @@ static VEC3 sel_face_pos_tbl[2] = {
 	{ -0.0f, 0.0f, -0.0f },
 } ;
 
+extern int mod_team_out( PLAYER_WORK *pl_w ) ;	/* mediums mod: mod_team.c */
 static void sel_face_main( PLAYER_WORK *ew );
 
 /****************************************************************/
@@ -64,6 +65,7 @@ static void sel_face_main( PLAYER_WORK *ew )
 	} ;
 
 	ef05_face_jmp[ew->routine_0]( ew ) ;
+	if( mod_team_out( ew->ef_w ) ) ew->disp_flag = 0 ;	/* mediums mod: a place left out shows nobody */
 }
 
 /*==============================================================*/
