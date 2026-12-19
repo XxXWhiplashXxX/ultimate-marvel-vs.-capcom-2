@@ -7,7 +7,8 @@ JUMP off in F1 > SETTINGS. The mod works with both the Dreamcast and arcade vers
 **What's new**
 
 - **MP and MK buttons**, usable as openers or in chains. The original light, light can be picked in F1 > SETTINGS.
-- **Rapid fire:** on the ground, the 21 characters who can chain LP into LK can do any two lights in a row.
+- **Rapid fire:** on the ground, the 21 characters who can chain LP into LK can do each light twice in a
+  row, and LP, LP still goes on to LK.
 - **Two kicks super jump**, the way two punches dash. Hold a direction to aim it.
 - **Specials:** motion + MP or MK does the light version.
 - **Supers, dashes and pushblock:** any two punches work, and kick supers take any two kicks.

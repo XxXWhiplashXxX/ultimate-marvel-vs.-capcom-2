@@ -21,7 +21,8 @@ PLAYING.md is the original project's guide, so the controls it lists are differe
 MOD OPTIONS: F1 > SETTINGS
 MP AND MK, 2 KICKS JUMP and ASSIST NAMES can each be turned on or off.
 LIGHT, LIGHT picks what a second light does once the first one connects:
-  RAPID FIRE - one more light, for the characters below (the default)
+  RAPID FIRE - the same light once more, for the characters below (the default).
+               LP, LP still goes on to LK: LP LP LK LK MP MK HP
   MEDIUMS    - a medium, as in the original game
   OFF        - nothing
 Rapid fire is for characters who can chain LP into LK, on the ground only:

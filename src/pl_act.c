@@ -165,9 +165,9 @@ int pl_walk_ck( PLAYER_WORK *pl_w, int now )
 	return 1 ;
 }
 
-/* mediums mod: what can follow the second light of a rapid fire: a medium or a heavy, and no third light, which the
-   chain check knows by this being the table */
-static Sint8 rapid_tbl[4] = { 1, 2, 1, 2 } ;
+/* mediums mod: what can follow the second of a light rapid fired, LP then LK: as after the first, but not a third of it,
+   which the chain check knows by this being the table. So LP, LP still goes on to LK */
+static Sint8 rapid_tbl[2][4] = { { 1, 2, 0, 2 }, { 1, 2, 1, 2 } } ;
 
 /*==============================================================*/
 /*			Mediums mod: whether this player's lights can be	*/
@@ -214,7 +214,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	Sint8 no = -1 ;	/* mediums mod: set from the start, as it is looked at before every button is */
 	Sint8 *tbl ;
 	PLAYER_WORK *em ;
-	int second = 0 ;	/* mediums mod: the second light in a row */
+	int second = 0 ;	/* mediums mod: the same light again */
 
 	if( pl_w->auto_guard_timer || pl_w->atck_ng_timer ) return 0 ;
 	combo_reset( pl_w ) ;
@@ -230,10 +230,13 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		tbl = pl_w->chain_tbl ;
 		if( sw & KEY_LP ){ no = tbl[0] ; bit = KEY_LP ; }
 		if( sw & KEY_LK ){ no = tbl[2] ; bit = KEY_LK ; }
-		/* mediums mod: with light, light not set to mediums, a light goes on to one more light (rapid fire) or to nothing.
+		/* mediums mod: with light, light not set to mediums, a light goes on to itself once more (rapid fire) or to nothing.
 		   The computer's still gives the medium */
-		if( no == 1 && ( pl_w->pad_sw.now & KEY_NO_LL ) && !pl_w->cpu_flag )
-			no = !pl_w->nml_no && tbl != rapid_tbl && rapid_ok( pl_w ) ? 0 : -1 ;
+		if( no == 1 && ( pl_w->pad_sw.now & KEY_NO_LL ) && !pl_w->cpu_flag ){
+			second = !pl_w->nml_no && pl_w->atck_pk == ( bit == KEY_LK )
+				&& tbl != rapid_tbl[0] && tbl != rapid_tbl[1] && rapid_ok( pl_w ) ;
+			no = second ? 0 : -1 ;
+		}
 		/* mediums mod: a medium goes where the light would, but never down to another light */
 		if( sw & KEY_MP ){ no = tbl[0] ; bit = KEY_MP ; if( no == 0 ) no = 1 ; }
 		if( sw & KEY_MK ){ no = tbl[2] ; bit = KEY_MK ; if( no == 0 ) no = 1 ; }
@@ -242,7 +245,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		if( no == -1 ) return 0 ;
 		if( pl_w->hit_flag ){ }
 		pl_w->jump_atk_cnt |= JATK_ONE ;
-		if( !no && rapid_ok( pl_w ) ) second = 1 ;	/* mediums mod */
+		if( no ) second = 0 ;	/* mediums mod: a medium or heavy pressed with it */
 	} else {
 		if( sw & KEY_LP ){ no = 0 ; bit = KEY_LP ; }
 		if( sw & KEY_LK ){ no = 0 ; bit = KEY_LK ; }
@@ -267,7 +270,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	atck_type_set( pl_w ) ;
 	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) pl_dir_set( pl_w ) ;
 	nml_atck_set( pl_w ) ;
-	if( second ) pl_w->chain_tbl = rapid_tbl ;	/* mediums mod */
+	if( second ) pl_w->chain_tbl = rapid_tbl[pl_w->atck_pk] ;	/* mediums mod */
 	return 1 ;
 }
 
