@@ -661,6 +661,11 @@ static void gamb_set( PLAYER_WORK *pl_w, int no )
 	}
 	if( !mod_ultimate( PL_GAMBIT ) ) return ;
 	for( i = 0 ; i < sizeof( gamb_val ) / sizeof( gamb_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[gamb_val[i].no] )[gamb_val[i].at] = gamb_val[i].val ;
+	/* the light Kinetic Card on the ground: its fourth frame is 4 long, not 10, so it leaves 6 frames sooner and combos
+	   after standing HK as it does in the first Marvel vs. Capcom */
+	tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+	tbl = ( Uint32 * )( top + tbl[Char_Special] ) ;
+	( top + tbl[0] )[3 * 20 + 2] = 4 ;
 }
 
 /****************************************************************/

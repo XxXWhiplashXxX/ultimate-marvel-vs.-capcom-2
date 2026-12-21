@@ -56,6 +56,7 @@ static Uint8 com_hold_retry( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint1
 static int med_pair_ck( Uint16 word, Uint16 sw );	/* mediums mod */
 extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
 extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+#define MOD_AIR_CANCEL	0x18	/* mediums mod: F1's AIR CANCEL, on the first Abyss's bit (no one picks him) */
 static Uint8 com_sw_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 com_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 sp_ok_cut_ck( PLAYER_WORK *pl_w );
@@ -124,6 +125,22 @@ Uint8 pl_dash_set( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
+/*			Mediums mod: F1's AIR CANCEL (mod_ultimate's		*/
+/*			MOD_AIR_CANCEL, the never-picked Abyss's bit). An	*/
+/*			air normal that has hit or been blocked may go on	*/
+/*			into an air dash, an air jump or flight in the		*/
+/*			frames a chain into the next normal would take		*/
+/****************************************************************/
+int mod_air_cancel_ok( PLAYER_WORK *pl_w )
+{
+	if( pl_w->cpu_flag || !mod_ultimate( MOD_AIR_CANCEL ) ) return 0 ;
+	if( pl_w->act_st != N_NML_ATCK || pl_w->pl_stance != STANCE_AIR ) return 0 ;
+	if( pl_w->routine_1 != PL_NORM ) return 0 ;
+	if( pl_w->cg_atck_flag & CG_ATCK_NG || !pl_w->hit_flag ) return 0 ;
+	return 1 ;
+}
+
+/****************************************************************/
 Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 {
 	Uint16 sw ;
@@ -153,7 +170,7 @@ Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 	cw->step = 0 ;
 	if( pl_w->pl_stance != STANCE_AIR ) return 0 ;
 	if( pl_w->routine_1 ) return 0 ;
-	if( pl_w->cg_atck_flag & CG_ATCK_ALL ) return 0 ;
+	if( pl_w->cg_atck_flag & CG_ATCK_ALL && !mod_air_cancel_ok( pl_w ) ) return 0 ;	/* mediums mod: AIR CANCEL */
 	if( pl_w->jump_dash_cnt ) return 0 ;
 	if( pl_w->act_st == N_AIR_DASH ) return 0 ;
 	if( pl_w->act_st == N_AIR_GUARD ) return 0 ;
@@ -187,7 +204,7 @@ Uint8 pl_air_dash_sw_ck( PLAYER_WORK *pl_w )
 		if( pl_w->pos.y < y ) return 0 ;
 	}
 	if( !sw_now_ck( pl_w, 0x0300, &sw, 0 ) ) return 0 ;
-	if( ( pl_w->cg_atck_flag & CG_ATCK_ALL ) && pl_w->fly_flag ) return 0 ;
+	if( ( pl_w->cg_atck_flag & CG_ATCK_ALL ) && pl_w->fly_flag && !mod_air_cancel_ok( pl_w ) ) return 0 ;	/* mediums mod: AIR CANCEL */
 	if( !sp_ok_ck( pl_w ) ) return 0 ;
 	pl_w->dir = ( pl_w->pl_sw_new & KEY_LEVER ) >> 10 ;
 	if( !pl_w->fly_flag ) pl_w->jump_dash_cnt ++ ;

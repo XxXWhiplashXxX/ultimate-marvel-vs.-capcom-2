@@ -147,6 +147,9 @@ static int wolv_own( PLAYER_WORK *pl_w )
 	return !pl_w->cpu_flag && mod_ultimate( PL_WOLVERINE ) ;
 }
 
+/* in the dive, so that HP or HK from it on a hit (chain_tbl) isn't another dive */
+static Uint8 wolv_in_dive[6] ;
+
 /* LP, LP, as in that game: this one has the second jab, but nothing did it. On a hit it comes as rapid fire (pl_act.c),
    and standing also once the first is far enough along (stand_punch_move) */
 #define AT_JAB_2	25
@@ -641,6 +644,8 @@ static void jump_punch( PLAYER_WORK *pl_w )
 {
 	int no, atck, voice ;
 
+	wolv_in_dive[pl_w->work_no] = 0 ;	/* mediums mod */
+
 	switch( pl_w->nml_no ){
 	case 0:
 		atck = 12 ;
@@ -680,6 +685,9 @@ static void jump_punch( PLAYER_WORK *pl_w )
 static void jump_kick( PLAYER_WORK *pl_w )
 {
 	int no, atck, voice ;
+	int from_dive = wolv_in_dive[pl_w->work_no] ;	/* mediums mod */
+
+	wolv_in_dive[pl_w->work_no] = 0 ;
 
 	switch( pl_w->nml_no ){
 	case 0:
@@ -697,15 +705,18 @@ static void jump_kick( PLAYER_WORK *pl_w )
 		pl_w->nml_level = no ;
 		break ;
 	case 2:
-		if( pl_w->atck_lever & KEY_DOWN ){
+		if( ( pl_w->atck_lever & KEY_DOWN ) && !from_dive ){	/* mediums mod: not again from the dive */
 			if( pl_w->pos.y - pl_w->ground_y > 240.0f ){
 				atck = 19 ;
 				no = 5 ;
 				voice = 22 ;
 				pl_w->routine_2 = 1 ;
 				pl_w->jump_atk_cnt &= JATK_P_MASK ;
+				/* mediums mod: from a super jump the dive goes on to HP or HK on a hit, as a medium does in the first Marvel
+				   vs. Capcom; without them it bounces off */
+				pl_w->chain_tbl = pl_w->sjump_flag && wolv_own( pl_w ) ? mk_tbl : hk_tbl ;
+				wolv_in_dive[pl_w->work_no] = 1 ;
 				pl_w->sjump_flag = 0 ;
-				pl_w->chain_tbl = hk_tbl ;
 				pl_w->spd.x = 0.0f ;
 				pl_w->spd.y = 0.0f ;
 				pl_w->acc.x = 0.0f ;
@@ -1050,10 +1061,12 @@ static void dive_fall( PLAYER_WORK *pl_w )
 		if( pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
 		pl_w->jump_dir = -1 ;
 		dir = pl_w->pl_dir ;
+		wolv_in_dive[pl_w->work_no] = 0 ;	/* mediums mod */
 		pl_jump_ret( pl_w ) ;
 		pl_w->pl_dir = dir ;
 		pl_w->disp_dir = dir ;
 	} else if( pl_w->pos.y < pl_w->ground_y ){
+		wolv_in_dive[pl_w->work_no] = 0 ;	/* mediums mod */
 		pl_w->routine_2 ++ ;
 		pl_w->pos.y = pl_w->ground_y ;
 		pl_w->pl_stance = STANCE_STAND ;

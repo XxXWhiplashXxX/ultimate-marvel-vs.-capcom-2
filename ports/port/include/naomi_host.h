@@ -151,8 +151,8 @@ extern int host_saves_off;     /* netplay: no save read or written; both sides s
 extern int host_unlock;             /* unlock = all */
 extern uint64_t host_ultimate;      /* mediums mod: the characters that play their ultimate version, a bit each */
 /* each one's switch on F1's ULTIMATE, and its key in mvc2.cfg (start.c). What each changes is in mod/CHANGES.txt */
-enum { ULT_CHARS = 10 };  /* the first ULT_RULES are rules (TEAM SIZE, RECOVERY, EASY CROSSOVER, UNFLY FIX), the rest characters */
-enum { ULT_RULES = 4 };
+enum { ULT_CHARS = 11 };  /* the first ULT_RULES are rules (TEAM SIZE, RECOVERY, EASY CROSSOVER, UNFLY FIX, AIR CANCEL), the rest characters */
+enum { ULT_RULES = 5 };
 enum { ULT_RECOVERY = 1 };  /* RECOVERY's row: OFF, EASY or FIGHTERZ, not on and off */
 extern const struct ULT_CHAR {
     int type;                       /* the game's number for the character (include/fighter.h) */

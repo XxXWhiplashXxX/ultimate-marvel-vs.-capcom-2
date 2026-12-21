@@ -54,6 +54,9 @@ static void act_fall( PLAYER_WORK *pl_w );
 static void act_get_up( PLAYER_WORK *pl_w );
 extern int mod_fz_get_up( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, F1's RECOVERY at FIGHTERZ */
 extern int mod_fz_air( PLAYER_WORK *pl_w ) ;
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_air_cancel_ok( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, F1's AIR CANCEL */
+#define MOD_AIR_CANCEL	0x18	/* mediums mod: F1's AIR CANCEL (pl_com.c's) */
 static void act_get_up_init( PLAYER_WORK *pl_w );
 static void act_get_up_rise( PLAYER_WORK *pl_w );
 static void act_get_up_roll( PLAYER_WORK *pl_w );
@@ -1134,6 +1137,26 @@ static void act_air_guard_back( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Mediums mod: F1's AIR CANCEL. The air jump out of	*/
+/*			an air normal that has hit or been blocked, for the	*/
+/*			characters that have one: up, let go of since the	*/
+/*			jump began, and pressed again						*/
+/*==============================================================*/
+static int mod_air_jump_cancel( PLAYER_WORK *pl_w )
+{
+	Uint8 max ;
+
+	if( !AIR_JUMP_CK( pl_w ) || pl_w->fly_flag || pl_w->cpu_flag || !mod_ultimate( MOD_AIR_CANCEL ) ) return 0 ;
+	if( !( pl_w->pl_new_lvbt & KEY_UP ) ) pl_w->air_jump_cnt |= 0x80 ;	/* as act_jump_air keeps it */
+	if( !mod_air_cancel_ok( pl_w ) ) return 0 ;
+	max = AIR_JUMP2_CK( pl_w ) ? 2 : 1 ;
+	if( ( pl_w->air_jump_cnt & 0x7f ) >= max ) return 0 ;
+	if( !( pl_w->air_jump_cnt & ~0x7f ) || !( pl_w->pl_sw_new & KEY_UP ) ) return 0 ;
+	pl_jump_ret2( pl_w ) ;
+	return pl_air_jump_ck( pl_w ) ;
+}
+
+/*==============================================================*/
 static void act_nml_atck( PLAYER_WORK *pl_w )
 {
 	if( pl_sjump_set( pl_w ) ) return ;
@@ -1142,6 +1165,7 @@ static void act_nml_atck( PLAYER_WORK *pl_w )
 		if( ( !pl_w->pl_dir && pl_w->spd.x < 0.0f ) || ( pl_w->pl_dir && pl_w->spd.x > 0.0f ) ) pl_w->acc.x *= 4.0f ;
 	}
 	if( pl_nml_atck_ck( pl_w ) ) return ;
+	if( mod_air_jump_cancel( pl_w ) ) return ;	/* mediums mod: F1's AIR CANCEL */
 	pl_w->pl_tbl[TBL_ATCK]( pl_w ) ;
 	if( pl_w->speed_up_flag && pl_w->act_st == N_NML_ATCK ) pl_w->pl_tbl[TBL_ATCK]( pl_w ) ;
 }

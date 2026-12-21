@@ -586,6 +586,7 @@ const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
     { 62, "recovery", "RECOVERY" },     /* the same, three ways (ULT_RECOVERY): EASY sets 62, FIGHTERZ 60 (pl_com.c's MOD_*) */
     { 61, "easy_crossover", "EASY CROSSOVER" },   /* pl_com.c's MOD_EASY_CROSS */
     { 59, "unfly_fix", "UNFLY FIX" },   /* pl_act.c's MOD_UNFLY_FIX */
+    { 0x18, "air_cancel", "AIR CANCEL" },   /* pl_com.c's MOD_AIR_CANCEL: the first Abyss's bit, as no one picks him */
     { 0x1b, "ultimate_chun_li", "CHUN-LI" },
     { 0x07, "ultimate_wolverine", "WOLVERINE" },
     { 0x39, "ultimate_bone_claw", "BONE CLAW" },

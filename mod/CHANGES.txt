@@ -169,6 +169,17 @@ jump's usual attacks. The ordinary unfly is unchanged. UNFLY FIX in F1 >
 ULTIMATE turns it off; online, the host's is used.
 
 
+AIR CANCEL
+Air normals cancel into movement, as in Marvel vs. Capcom 3 or FighterZ. Once
+an air normal hits or is blocked, in the same frames it could chain into
+another normal, it can go into:
+- an air dash (characters who have one, also while flying),
+- an air jump (characters with double or triple jumps).
+A whiffed air normal doesn't cancel. Starting flight already cancels air
+normals in MvC2, whiffed ones too, and still does. AIR CANCEL in F1 > ULTIMATE
+turns it off; online, the host's is used.
+
+
 TWEAKS
 - MP AND MK: medium punch and medium kick have their own buttons.
   With MP AND MK off, the characters above keep MvC2's 4-button commands
@@ -182,6 +193,7 @@ TWEAKS
 VERSIONS
 
 NEXT VERSION
+- AIR CANCEL: air normals cancel into air dashes and air jumps on hit or block.
 - RECOVERY: OFF, EASY (hold HP or HK to tech, the stick picks the roll) or
   FIGHTERZ (Dragon Ball FighterZ's air and ground recovery).
 - UNFLY FIX: no more "unfly mode".
@@ -189,6 +201,9 @@ NEXT VERSION
 - Zangief: MvC1's MP grab, stomp and dive, his medium specials, his MvC1
   damage and medium assists.
 - With MP AND MK off, the changed characters keep MvC2's 4-button commands.
+- Both Wolverines: from a super jump, the dive kick goes on to HP or HK on a hit,
+  as a medium does.
+- Gambit: the light Kinetic Card comes out sooner, so it combos after standing HK.
 
 1.4
 - The mod is now called Ultimate Marvel vs. Capcom 2.

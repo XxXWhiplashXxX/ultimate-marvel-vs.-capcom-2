@@ -158,6 +158,9 @@ static int bone_own( PLAYER_WORK *pl_w )
 	return !pl_w->cpu_flag && mod_ultimate( PL_BONE_WOLVERINE ) ;
 }
 
+/* in the dive, so that HP or HK from it on a hit (chain_tbl) isn't another dive */
+static Uint8 bone_in_dive[6] ;
+
 /* his own buttons from that game; with the medium buttons off, MvC2's commands */
 static int bone_btn( PLAYER_WORK *pl_w )
 {
@@ -602,6 +605,8 @@ static void jump_punch( PLAYER_WORK *pl_w )
 {
 	int no, atck, voice ;
 
+	bone_in_dive[pl_w->work_no] = 0 ;	/* mediums mod */
+
 	switch( pl_w->nml_no ){
 	case 0:
 		atck = 12 ;
@@ -638,6 +643,9 @@ static void jump_punch( PLAYER_WORK *pl_w )
 static void jump_kick( PLAYER_WORK *pl_w )
 {
 	int no, atck, voice, dive ;
+	int from_dive = bone_in_dive[pl_w->work_no] ;	/* mediums mod */
+
+	bone_in_dive[pl_w->work_no] = 0 ;
 
 	/* mediums mod: the dive is down + MK in X-Men vs. Street Fighter; here it was HK's. From here on it goes as that one */
 	dive = pl_w->nml_no == 2 ;
@@ -664,15 +672,18 @@ static void jump_kick( PLAYER_WORK *pl_w )
 		pl_w->nml_level = no ;
 		break ;
 	case 2:
-		if( dive && ( pl_w->atck_lever & KEY_DOWN ) ){	/* mediums mod: dive */
+		if( dive && ( pl_w->atck_lever & KEY_DOWN ) && !from_dive ){	/* mediums mod: dive, but not again from the dive */
 			if( pl_w->pos.y - pl_w->ground_y > 240.0f ){
 				atck = 19 ;
 				no = 5 ;
 				voice = 22 ;
 				pl_w->routine_2 = 1 ;
 				pl_w->jump_atk_cnt &= JATK_P_MASK ;
+				/* mediums mod: from a super jump the dive goes on to HP or HK on a hit, as a medium does in the first Marvel
+				   vs. Capcom; without them it bounces off */
+				pl_w->chain_tbl = pl_w->sjump_flag && bone_own( pl_w ) ? mk_tbl : hk_tbl ;
+				bone_in_dive[pl_w->work_no] = 1 ;
 				pl_w->sjump_flag = 0 ;
-				pl_w->chain_tbl = hk_tbl ;
 				pl_w->spd.x = 0.0f ;
 				pl_w->spd.y = 0.0f ;
 				pl_w->acc.x = 0.0f ;
@@ -1035,10 +1046,12 @@ static void dive_fall( PLAYER_WORK *pl_w )
 		if( pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
 		pl_w->jump_dir = -1 ;
 		dir = pl_w->pl_dir ;
+		bone_in_dive[pl_w->work_no] = 0 ;	/* mediums mod */
 		pl_jump_ret( pl_w ) ;
 		pl_w->pl_dir = dir ;
 		pl_w->disp_dir = dir ;
 	} else if( pl_w->pos.y < pl_w->ground_y ){
+		bone_in_dive[pl_w->work_no] = 0 ;	/* mediums mod */
 		pl_w->routine_2 ++ ;
 		pl_w->pos.y = pl_w->ground_y ;
 		pl_w->pl_stance = STANCE_STAND ;
