@@ -10,6 +10,9 @@
 #include "effect.h"
 #include "o_sub1.h"
 #include "pl_char.h"
+#include "fighter.h"
+
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
 #include "pl1b_def.h"
 
 /* the effect's own work */
@@ -802,7 +805,27 @@ static void shl1b_00_10_init( PLAYER_WORK *ew )
 	ew->char_no.b.no = shl1b_00_10_tbl[ew->sub_type].char_no ;
 	ew->pos.x = scr_work.eye[0].x + shl1b_00_10_pos[ew->sub_type].x + -DOT_X( 256.0f ) ;
 	ew->pos.y = scr_work.center_y - shl1b_00_10_pos[ew->sub_type].y + DOT_Y( 128.0f ) ;
+	/* mediums mod: the stars' pictures use palette line 14, MvC1's shared effect line, which here is past Chun-Li's
+	   eight and falls in the next player's; with her ultimate version they use her unused line 7, made white */
+	if( mod_ultimate( PL_CHUN_LI ) ) ew->col_no = ew->master_w->col_no + 7 - 14 ;
 	pl_char_set( ew, Char_Effect, ew->char_no.b.no ) ;
+}
+
+/* mediums mod: the stars solid white, as they show in MvC1 (pen 0 clear) */
+static const Uint16 shl1b_00_10_col[16] = {
+	0x0000, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
+	0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff, 0xffff,
+} ;
+
+static void shl1b_00_10_col_set( PLAYER_WORK *ew )
+{
+	COL_WORK *cw ;
+	int i ;
+
+	if( !mod_ultimate( PL_CHUN_LI ) ) return ;
+	cw = &col_work[ew->master_w->col_no + 7] ;
+	for( i = 0 ; i < 16 ; i ++ ) cw->col[i] = shl1b_00_10_col[i] ;
+	cw->trans_flag = 1 ;
 }
 
 /*--------------------------------------------------------------*/
@@ -818,6 +841,7 @@ static void shl1b_00_10_move( PLAYER_WORK *ew )
 		shl1b_00_end( ew ) ;
 		return ;
 	}
+	shl1b_00_10_col_set( ew ) ;	/* mediums mod */
 	if( !ew->routine_1 ){
 		if( -- ew->timer0 > 0 ) return ;
 		ew->routine_1 ++ ;

@@ -97,11 +97,10 @@ static void sel_pick_move( void );
 static void sel_pick( void );
 static void sel_pl_move( PLAYER_WORK *pl_w );
 
-/* mediums mod: the labels drawn over the select screen. What is up is found again each frame, before and after the
+/* mediums mod: the labels drawn over the select screen (the assist names are drawn with their plates). What is up is found again each frame, before and after the
    sides' steps: a frame that netplay runs again isn't drawn, so the drawing must not change anything */
 static Uint8 assist_name_on[2] ;	/* each side's plates are up this frame */
 static Uint8 team_end_on[2] ;		/* each side can end its team this frame, with this many */
-static void assist_name_disp( void );
 static void team_end_disp( void );
 
 static void mod_label_start( void )
@@ -112,7 +111,6 @@ static void mod_label_start( void )
 
 static void mod_label_end( void )
 {
-	if( assist_name_on[0] || assist_name_on[1] ) SysTransSet( assist_name_disp ) ;
 	if( team_end_on[0] || team_end_on[1] ) SysTransSet( team_end_disp ) ;
 }
 static void sel_pl_join( PLAYER_WORK *pl_w );
@@ -1085,55 +1083,45 @@ static const char *const assist_name_tbl[0x3b][3][2] = {
 } ;
 
 extern int mod_assist_names( void ) ;	/* the port's (nl_am.c) */
+extern void mod_plate_text( const char *const *line, int lines, float x0, float x1, float z0, float z1, float y, Uint32 argb ) ;	/* the port's (nl_obj.c) */
+extern void mod_plate_panel( float x0, float x1, float z0, float z1, float y, float fade ) ;	/* the port's (nl_obj.c) */
+extern void ( *mod_obj_post )( PLAYER_WORK *w ) ;	/* disp.c */
 
-static void assist_name_disp( void )
+/* the move of the member's type i */
+static const char *const *assist_name_get( PLAYER_WORK *tw, int i )
 {
-	static const Sint16 pos[3][2] = { { 80, 285 }, { 123, 334 }, { 173, 390 } } ;	/* the first side's plates; the second's are mirrored */
-	PLAYER_WORK *tw ;
-	MES_WORK mes ;
-	NLVERTEX00 vt[4] ;
-	const char *const *name ;
-	const char *s ;
-	int side, i, j, k, n, x, y, w, sel ;
+	if( tw->load_type == PL_BONE_WOLVERINE && i < 2 && mod_ultimate( PL_BONE_WOLVERINE ) ) return assist_name_tbl[PL_WOLVERINE][i] ;	/* his ultimate version's are the other's */
+	if( tw->load_type == PL_GAMBIT && i == 2 && mod_ultimate( PL_GAMBIT ) ) return gambit_assist_name ;
+	return assist_name_tbl[( Uint8 )tw->load_type][i] ;
+}
 
-	nlDispStripCoordMode( 0 ) ;
-	for( side = 0 ; side < 2 ; side ++ ){
-		if( !assist_name_on[side] ) continue ;
-		tw = &pl_work[pl_work[side].timer1 * 2 + side] ;
-		if( ( Uint8 )tw->load_type >= 0x3b ) continue ;
-		for( i = 0 ; i < 3 ; i ++ ){
-			name = assist_name_tbl[( Uint8 )tw->load_type][i] ;
-			if( tw->load_type == PL_BONE_WOLVERINE && i < 2 && mod_ultimate( PL_BONE_WOLVERINE ) ) name = assist_name_tbl[PL_WOLVERINE][i] ;	/* his ultimate version's are the other's */
-			if( tw->load_type == PL_GAMBIT && i == 2 && mod_ultimate( PL_GAMBIT ) ) name = gambit_assist_name ;
-			if( !name[0][0] ) continue ;
-			x = side ? 640 - pos[i][0] : pos[i][0] ;
-			y = pos[i][1] ;
-			sel = tw->pl_personal == i ;
-			/* the box: a white edge, thicker round the chosen one, and dark inside */
-			for( k = 0 ; k < 2 ; k ++ ){
-				w = k ? 0 : sel ? 4 : 1 ;
-				vt[0].x = vt[2].x = x - 62 - w + NAME_ADJ_X ;
-				vt[1].x = vt[3].x = x + 62 + w + NAME_ADJ_X ;
-				vt[0].y = vt[1].y = y - 14 - w + NAME_ADJ_Y ;
-				vt[2].y = vt[3].y = y + 14 + w + NAME_ADJ_Y ;
-				for( j = 0 ; j < 4 ; j ++ ){
-					vt[j].z = 0.94f - i * 0.004f - k * 0.002f ;
-					vt[j].col = k ? 0xff101038 : 0xffffffff ;
-				}
-				nlDispStripTrnsl( 4, vt ) ;
-			}
-			for( k = 0 ; k < 2 ; k ++ ){
-				s = name[k] ;
-				for( n = 0 ; s[n] ; n ++ ) mes.str[n] = s[n] ;
-				mes.str[n] = 0 ;
-				if( !n ) continue ;
-				mes.type = 57 ;	/* white, 12 high, placed by 4 */
-				mes.x = ( x - ( n * 9 + 3 ) / 2 + 2 ) / 4 ;
-				mes.y = ( y - ( name[1][0] ? 13 - k * 13 : 6 ) + 2 ) / 4 ;
-				mes_font_disp( &mes ) ;
-			}
-		}
-	}
+/* Drawn over the type's plate w (sel_light.c's flare, the side's type sub_type), in its own place and
+   angle: the plate's silver over its type's words, and the move in black. Only drawing: nothing the game keeps changes */
+static void plate_name_disp( PLAYER_WORK *w )
+{
+	PLAYER_WORK *tw = &pl_work[pl_work[w->type].timer1 * 2 + w->type] ;
+	const char *const *name = assist_name_get( tw, w->sub_type ) ;
+	const char *line[2] ;
+
+	line[0] = name[0] ;
+	line[1] = name[1] ;
+	nlPushMatrix( 0 ) ;
+	nlLoadMatrix( &w->obj_mtx ) ;
+	mod_plate_panel( -24.6f, 24.6f, -10.48f, 10.48f, 40.2f, 0.0f ) ;
+	mod_plate_text( line, name[1][0] ? 2 : 1, -21.0f, 21.0f, -9.8f, 9.8f, 40.4f, 0xff000000 ) ;
+	nlPopMatrix( 1 ) ;
+}
+
+/* sel_light.c's flare drawing function: whether the plate gets its move (1), drawn over it once it is */
+int mod_plate_name( PLAYER_WORK *w )
+{
+	PLAYER_WORK *tw ;
+
+	if( w->type > 1 || w->sub_type > 2 || !assist_name_on[w->type] ) return 0 ;
+	tw = &pl_work[pl_work[w->type].timer1 * 2 + w->type] ;
+	if( ( Uint8 )tw->load_type >= 0x3b || !assist_name_get( tw, w->sub_type )[0][0] ) return 0 ;
+	mod_obj_post = plate_name_disp ;
+	return 1 ;
 }
 
 /*==============================================================*/

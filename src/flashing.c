@@ -142,8 +142,11 @@ static void flash_ending( void )
 /****************************************************************/
 /*			This frame's flash									*/
 /****************************************************************/
+int mod_black_bg_tm ;	/* mediums mod: frames left of a black stage that still shows the fighters */
+
 void flash_move( void )
 {
+	if( mod_black_bg_tm > 0 ) mod_black_bg_tm -- ;	/* mediums mod */
 	if( flash_work.timer ){
 		switch( flash_work.type ){
 		case 0:

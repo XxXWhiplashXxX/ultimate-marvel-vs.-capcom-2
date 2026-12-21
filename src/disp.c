@@ -31,6 +31,7 @@ static void obj_disp_list( Uint8 list ) ;
 static void obj_disp( PLAYER_WORK *w, Uint8 list ) ;
 static void obj_fade_set( PLAYER_WORK *w ) ;
 static void obj_func( PLAYER_WORK *w ) ;
+void ( *mod_obj_post )( PLAYER_WORK *w ) ;	/* mediums mod: set by a model's drawing function, drawn after the model, once */
 static void prio_disp( void ) ;
 static void pl_disp( PLAYER_WORK *w ) ;
 static void ef_disp( PLAYER_WORK *w ) ;
@@ -159,6 +160,10 @@ static void obj_disp_list( Uint8 list )
 		if( w->disp_flag && w->obj ){
 			if( w->disp_func ) obj_func( w ) ;
 			obj_disp( w, list ) ;
+			if( mod_obj_post ){	/* mediums mod: what its drawing function asked to draw over it */
+				mod_obj_post( w ) ;
+				mod_obj_post = 0 ;
+			}
 		}
 		w = w->work_next ;
 	} while( w ) ;
@@ -446,7 +451,10 @@ void game_disp( void )
 {
 	int mode ;
 
-	if( ( mode = flash_flag_get() ) ){
+	if( mod_black_bg_tm && !flash_flag_get() ){	/* mediums mod: black behind the fighters, as in MvC1's Shichisei Ranka */
+		prio_disp() ;
+		front_disp() ;
+	} else if( ( mode = flash_flag_get() ) ){
 		if( mode == 1 ){
 			far_obj2_disp() ;
 			front_disp() ;

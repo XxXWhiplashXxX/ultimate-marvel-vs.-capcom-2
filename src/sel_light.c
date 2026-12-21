@@ -84,6 +84,7 @@ static VEC3 sel_light_pos_tbl[2][3] = {
 static void sel_light_main( PLAYER_WORK *ew );
 static void sel_flare_main( PLAYER_WORK *ew );
 static void sel_flare_uv( PLAYER_WORK *w );
+extern int mod_plate_name( PLAYER_WORK *w );
 extern void obj_func_set( PLAYER_WORK *w, void ( *func )( PLAYER_WORK *w ) );
 
 static void sel_light_set( PLAYER_WORK *pl_w );
@@ -413,6 +414,7 @@ static void sel_flare_uv( PLAYER_WORK *w )
 
 	if( Sys->cpu_level_type ) sel_obj_pos_add( w, 109, x, y ) ;
 	else sel_obj_pos_add( w, 103, x, y ) ;
+	mod_plate_name( w ) ;	/* mediums mod: F1's ASSIST NAMES write the move over the type (select.c) */
 }
 
 /*==============================================================*/

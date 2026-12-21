@@ -6,6 +6,7 @@
 #include "vs_sys.h"
 #include "work.h"
 #include "sound.h"
+#include "flashing.h"
 #include "hit.h"
 #include "effect.h"
 #include "pl_com.h"
@@ -2143,6 +2144,7 @@ static void shichisei_catch( PLAYER_WORK *pl_w )
 	pl_w->pos.x = pl_w->pl_dir ? scr_work.eye[0].x + 0.0f : scr_work.eye[0].x + -DOT_X( 16.0f ) ;
 	pl_w->pos.y = scr_work.center_y + -120.0f ;
 	pl_char_set( pl_w, Char_Super, 14 ) ;
+	if( mod_ultimate( PL_CHUN_LI ) ) mod_black_bg_tm = 2 ;	/* mediums mod: a black stage from the catch to the last hit, as in MvC1 */
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_w->spd.x = pl_w->pl_dir ? 0.104166664f : -0.104166664f ;
@@ -2165,6 +2167,7 @@ static void shichisei_throw( PLAYER_WORK *pl_w )
 	pl_w->catch_flag = 1 ;
 	pl_w->catch_ng_timer = 2 ;
 	pl_w->push_ng_timer = 2 ;
+	if( mod_ultimate( PL_CHUN_LI ) ) mod_black_bg_tm = 2 ;	/* mediums mod: keep the stage black */
 	if( --pl_w->timer0 ){
 		pl_w->pos.x += pl_w->spd.x ;
 		pl_w->spd.x += pl_w->acc.x ;
@@ -2181,6 +2184,7 @@ static void shichisei_throw( PLAYER_WORK *pl_w )
 	pl_w->delay_timer = 0 ;
 	pl_w->hyper_bg = 0 ;
 	pl_w->hyper_bg_tm = 0 ;
+	if( mod_ultimate( PL_CHUN_LI ) ) mod_black_bg_tm = 0 ;	/* mediums mod: the black screen ends with the last hit */
 	em->dm_hit_w = pl_w ;
 	em->catch_type = 1 ;
 	em->atck_no = pl1b_at_shichisei_2 ;

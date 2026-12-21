@@ -87,6 +87,9 @@ static void back_color_bright( Uint32 *col0, Uint32 *col1, Uint32 *col2 )
 	if( flash_flag_get() ){
 		back_work.mode = 0 ;
 		*col0 = flash_work.col ;
+	} else if( mod_black_bg_tm ){	/* mediums mod */
+		back_work.mode = 0 ;
+		*col0 = 0 ;
 	} else if( vs_sys_w->hyper_bg_req && vs_sys_w->game_stop ){
 		back_work.mode = 0 ;
 		*col0 = 0 ;

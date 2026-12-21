@@ -1264,3 +1264,212 @@ int nlObjPutLoadTexture(int* obj, const NLthd* thd) {
     }
     return 0;
 }
+
+/* ---- mediums mod: the assist names written on the select screen's plates ---- */
+#include "plate_font.h"
+
+static RD_TEXTURE plate_tex;
+static uint16_t* plate_level[10];
+
+/* the letters' map as ARGB4444, white, with its smaller levels made by averaging */
+static int plate_tex_make(void) {
+    int w = PLATE_FONT_W, h = PLATE_FONT_H, k, x, y;
+    uint16_t* t;
+    if (plate_tex.texels != NULL) {
+        return 1;
+    }
+    if ((t = host_try_malloc((size_t)w * h * 2 * 2)) == NULL) {
+        return 0;
+    }
+    for (k = 0; k < w * h; k++) {
+        int a = plate_font[k >> 1] >> (k & 1 ? 0 : 4) & 15;
+        t[k] = (uint16_t)(a << 12 | 0x0FFF);
+    }
+    plate_level[0] = t;
+    t += w * h;
+    for (k = 1; k < 10 && (w > 1 || h > 1); k++) {
+        int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1;
+        const uint16_t* s = plate_level[k - 1];
+        for (y = 0; y < nh; y++) {
+            for (x = 0; x < nw; x++) {
+                int x0 = x * w / nw, y0 = y * h / nh, x1 = w > 1 ? x0 + 1 : x0, y1 = h > 1 ? y0 + 1 : y0;
+                int a = ((s[y0 * w + x0] >> 12) + (s[y0 * w + x1] >> 12) + (s[y1 * w + x0] >> 12) +
+                         (s[y1 * w + x1] >> 12) + 2) / 4;
+                t[y * nw + x] = (uint16_t)(a << 12 | 0x0FFF);
+            }
+        }
+        plate_level[k] = t;
+        plate_tex.mip[k] = t;
+        t += nw * nh;
+        w = nw, h = nh;
+    }
+    plate_tex.levels = k - 1;
+    plate_tex.width = PLATE_FONT_W;
+    plate_tex.height = PLATE_FONT_H;
+    plate_tex.format = RD_ARGB4444;
+    plate_tex.serial = 0xF1A7E001u;
+    plate_tex.texels = plate_level[0];
+    return 1;
+}
+
+static float plate_width(const char* s) {
+    float w = 0.0f;
+    for (; *s; s++) {
+        if (*s >= 32 && *s < 127) {
+            w += plate_glyph[*s - 32].adv;
+        }
+    }
+    return w;
+}
+
+/* lines (up to 2) centred in the box x0..x1 by z0..z1 (z down the plate) at height y of the model now loaded, seen
+   through the camera, in argb; each line as tall as the box allows, narrowed together to fit its width */
+void mod_plate_text(const char* const* line, int lines, float x0, float x1, float z0, float z1, float y, uint32_t argb) {
+    float m[16], to_screen[16], zneg, px, widest = 0.0f, scale, lh, top;
+    RD_STATE s = { 0 };
+    int i;
+    if (lines < 1 || rd_discard || !plate_tex_make()) {
+        return;
+    }
+    memcpy(&zneg, nl_objput_param + 0x0c, 4);
+    near_w = -zneg > 0.0f ? -zneg : 1e-3f;
+    mul(to_screen, nl_view_matrix(), nl_cnv_proj_pers);
+    mul(m, nl_xmtrx(), to_screen);
+    char half[2][64];
+    const char* two[2];
+    /* one line: taller than each of two, but split at its middle space when it would have to narrow past them */
+    if (lines == 1 && plate_width(line[0]) * ((z1 - z0) / 2 / PLATE_FONT_LINE) > x1 - x0 && strlen(line[0]) < 64) {
+        const char* c;
+        const char* best = NULL;
+        size_t n = strlen(line[0]);
+        for (c = line[0]; *c; c++) {
+            if (*c == ' ' && (best == NULL || labs((long)(c - line[0]) * 2 - (long)n) < labs((long)(best - line[0]) * 2 - (long)n))) {
+                best = c;
+            }
+        }
+        if (best != NULL) {
+            memcpy(half[0], line[0], (size_t)(best - line[0]));
+            half[0][best - line[0]] = 0;
+            strcpy(half[1], best + 1);
+            two[0] = half[0];
+            two[1] = half[1];
+            line = two;
+            lines = 2;
+        }
+    }
+    for (i = 0; i < lines; i++) {
+        float w = plate_width(line[i]);
+        widest = w > widest ? w : widest;
+    }
+    /* lines a little closer than the font's own spacing, as the plates' words are */
+    lh = lines == 1 ? (z1 - z0) * 0.62f : (z1 - z0) / (lines * 0.8f + 0.2f);
+    scale = lh / PLATE_FONT_LINE;
+    if (widest * scale > x1 - x0) {
+        scale = (x1 - x0) / widest;
+    }
+    top = (z0 + z1) * 0.5f - scale * PLATE_FONT_LINE * (lines * 0.8f + 0.2f) * 0.5f;
+    s.list = RD_TRANS;
+    s.depth = RD_GEQUAL;
+    s.zwrite = 0;
+    s.src = RD_SRC_ALPHA;
+    s.dst = RD_INV_SRC_ALPHA;
+    s.shading = RD_MODULATE_ALPHA;
+    s.use_alpha = 1;
+    s.tex_alpha = 1;
+    s.bilinear = 1;
+    s.uv_mode = 3;
+    s.fog = RD_FOG_NONE;
+    s.origin = RD_SCENE;
+    s.tex = &plate_tex;
+    for (i = 0; i < lines; i++) {
+        const char* c = line[i];
+        px = (x0 + x1) * 0.5f - plate_width(c) * scale * 0.5f;
+        for (; *c; c++) {
+            RD_VTX v[4];
+            float lx[4], lz[4];
+            int k, ok = 1;
+            if (*c < 32 || *c >= 127) {
+                continue;
+            }
+            if (plate_glyph[*c - 32].w) {
+                float gx = px + plate_glyph[*c - 32].ox * scale, gz = top + plate_glyph[*c - 32].oy * scale;
+                float gw = plate_glyph[*c - 32].w * scale, gh = plate_glyph[*c - 32].h * scale;
+                lx[0] = gx, lz[0] = gz;
+                lx[1] = gx + gw, lz[1] = gz;
+                lx[2] = gx + gw, lz[2] = gz + gh;
+                lx[3] = gx, lz[3] = gz + gh;
+                for (k = 0; k < 4; k++) {
+                    float w = lx[k] * m[0] + y * m[4] + lz[k] * m[8] + m[12];
+                    if (w <= near_w) {
+                        ok = 0;
+                        break;
+                    }
+                    v[k].z = 1.0f / w;
+                    v[k].x = (lx[k] * m[1] + y * m[5] + lz[k] * m[9] + m[13]) * v[k].z;
+                    v[k].y = (lx[k] * m[2] + y * m[6] + lz[k] * m[10] + m[14]) * v[k].z;
+                    v[k].base = argb;
+                    v[k].offset = 0;
+                }
+                v[0].u = v[3].u = (float)plate_glyph[*c - 32].x / PLATE_FONT_W;
+                v[1].u = v[2].u = (float)(plate_glyph[*c - 32].x + plate_glyph[*c - 32].w) / PLATE_FONT_W;
+                v[0].v = v[1].v = (float)plate_glyph[*c - 32].y / PLATE_FONT_H;
+                v[2].v = v[3].v = (float)(plate_glyph[*c - 32].y + plate_glyph[*c - 32].h) / PLATE_FONT_H;
+                if (ok) {
+                    rd_quad(&s, v);
+                }
+            }
+            px += plate_glyph[*c - 32].adv * scale;
+        }
+        top += PLATE_FONT_LINE * scale * 0.8f;
+    }
+}
+
+/* the plate's silver sheen, as its type pictures have it, over x0..x1 by z0..z1 at height y of the model now loaded:
+   white along the diagonal from the top right to the bottom left of the picture (52.3 by 21), lavender at its other
+   corners; fading out over the last fade of each end (0: none), into the plate beneath */
+void mod_plate_panel(float x0, float x1, float z0, float z1, float y, float fade) {
+    enum { NX = 12, NZ = 3 };
+    float m[16], to_screen[16], zneg;
+    RD_VTX v[2 * (NX + 1)];
+    RD_STATE s = { 0 };
+    int i, j, k;
+    if (rd_discard) {
+        return;
+    }
+    memcpy(&zneg, nl_objput_param + 0x0c, 4);
+    near_w = -zneg > 0.0f ? -zneg : 1e-3f;
+    mul(to_screen, nl_view_matrix(), nl_cnv_proj_pers);
+    mul(m, nl_xmtrx(), to_screen);
+    s.list = RD_TRANS;
+    s.depth = RD_GEQUAL;
+    s.src = RD_SRC_ALPHA;
+    s.dst = RD_INV_SRC_ALPHA;
+    s.shading = RD_MODULATE;
+    s.use_alpha = 1;
+    s.fog = RD_FOG_NONE;
+    s.origin = RD_SCENE;
+    for (j = 0; j < NZ; j++) {
+        for (i = 0; i <= NX; i++) {
+            for (k = 0; k < 2; k++) {
+                float lx = x0 + (x1 - x0) * i / NX, lz = z0 + (z1 - z0) * (j + k) / NZ;
+                float u = (lx + 26.161f) / 52.322f, t = (lz + 10.484f) / 20.968f, d = fabsf(u + t - 1.0f);
+                float edge = fade > 0.0f ? fminf(lx - x0, x1 - lx) / fade : 1.0f, w = lx * m[0] + y * m[4] + lz * m[8] + m[12];
+                RD_VTX* o = &v[i * 2 + k];
+                int c, a;
+                if (w <= near_w) {
+                    return;
+                }
+                d = d > 1.0f ? 1.0f : d;
+                a = fade <= 0.0f || edge >= 1.0f ? 255 : (int)(255.0f * edge);
+                o->z = 1.0f / w;
+                o->x = (lx * m[1] + y * m[5] + lz * m[9] + m[13]) * o->z;
+                o->y = (lx * m[2] + y * m[6] + lz * m[10] + m[14]) * o->z;
+                o->u = o->v = 0.0f;
+                o->offset = 0;
+                c = (int)(255.0f - d * 46.0f);
+                o->base = (uint32_t)a << 24 | (uint32_t)c << 16 | (uint32_t)c << 8 | (uint32_t)(255 - (int)(d * 20.0f));
+            }
+        }
+        rd_strip(&s, v, 2 * (NX + 1));
+    }
+}

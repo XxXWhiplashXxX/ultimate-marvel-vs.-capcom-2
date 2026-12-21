@@ -187,13 +187,16 @@ TWEAKS
   down-back, back + LP throw).
 - LIGHT, LIGHT: rapid fire lights, mediums as in the original, or nothing.
 - 2 KICKS JUMP: any two kicks together super jump.
-- ASSIST NAMES: character select shows each assist's actual move.
+- ASSIST NAMES: character select writes each assist's actual move on its
+  plate.
 
 
 VERSIONS
 
 NEXT VERSION
 - AIR CANCEL: air normals cancel into air dashes and air jumps on hit or block.
+- ASSIST NAMES look like the game: each move is written on its plate, in the
+  plate's own silver, angle and black letters, instead of a box over it.
 - RECOVERY: OFF, EASY (hold HP or HK to tech, the stick picks the roll) or
   FIGHTERZ (Dragon Ball FighterZ's air and ground recovery).
 - UNFLY FIX: no more "unfly mode".
@@ -204,6 +207,8 @@ NEXT VERSION
 - Both Wolverines: from a super jump, the dive kick goes on to HP or HK on a hit,
   as a medium does.
 - Gambit: the light Kinetic Card comes out sooner, so it combos after standing HK.
+- Chun-Li: Shichisei Ranka's seven stars are white again, and the
+  screen goes black from the grab to the last hit, as in MvC1.
 
 1.4
 - The mod is now called Ultimate Marvel vs. Capcom 2.
