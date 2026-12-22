@@ -202,7 +202,7 @@ def expected():
 
 def main():
     tag = between(COM, "\t\t\tif( !sw_now_ck( pl_w, 0x0240", "\t\t}\n\t}\n\tif( !sp_ok_ck")
-    chain = between(ACT, "\t\tif( sw & KEY_LP ){ no = tbl[0]", "\t\tif( no == -1 ) return 0 ;")
+    chain = between(ACT, "\t\tif( sw & KEY_LP ){ no = tbl[0]", "\t\t/* mediums mod: a normal's own button and the stick")
     opener = between(ACT, "\t\tif( sw & KEY_LP ){ no = 0 ;", "\t}\n\tif( !jump_atck_ck")
     args = "( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw )"
     program = "".join([
@@ -215,7 +215,7 @@ def main():
         routine(COM, "int pl_kk_jump_ck( PLAYER_WORK *pl_w )"),
         routine(COM, "static Uint8 com_nml_sw" + args), routine(COM, "static Uint8 com_nml_sw_all" + args),
         "static int tag( PLAYER_WORK *pl_w ){ Uint16 sw ; int no = 1 ;\n", tag, "return no ; }\n",
-        "static int chain( PLAYER_WORK *pl_w, Sint8 *tbl, Uint16 sw ){ Sint8 no = -1 ; Uint16 bit = 0 ; int second = 0 ;\n", chain, "return no ; }\n",
+        "static int chain( PLAYER_WORK *pl_w, Sint8 *tbl, Uint16 sw ){ Sint8 no = -1 ; Uint16 bit = 0 ; int second = 0, half = 0 ;\n", chain, "return no ; }\n",
         "static int opener( Uint16 sw ){ Sint8 no = -1 ; Uint16 bit = 0 ;\n", opener, "return no ; }\n", MAIN])
     with tempfile.TemporaryDirectory() as folder:
         source, out = os.path.join(folder, "test.c"), os.path.join(folder, "test")
