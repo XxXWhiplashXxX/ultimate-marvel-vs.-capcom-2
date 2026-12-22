@@ -276,6 +276,7 @@ static const struct {
 #define R_POWER	9
 #define R_JUG	15
 #define R_GUARD_TIME	20
+#define R_METER	14	/* shc: the gauge it gives */
 static const struct {
 	Uint8	no, at, val ;
 } chun_val[] = {
@@ -371,7 +372,8 @@ static const struct {
 
 
 /* her animations' timings with ULTIMATE on: the shortest start-up (to the first frame that can hit) and recovery (after
-   the last) of those games, her pictures and boxes staying this game's. 0 leaves it as it is */
+   the last) of those games, her pictures and boxes staying this game's. Measured by the attack boxes (the ATK flag is on from the first frame,
+   so start-ups were not cut before 2026-12-22). 0 leaves it as it is */
 static const struct {
 	Uint8	group, no, startup, recovery ;
 } chun_time[] = {
@@ -388,16 +390,21 @@ static const struct {
 
 /*==============================================================*/
 /*			Take frames off an animation's start-up or recovery	*/
-/*			until they are as long as asked; again does nothing	*/
+/*			(by its attack boxes) until they are as long as		*/
+/*			asked; again does nothing							*/
 /*==============================================================*/
-static void chun_retime( Uint8 *top, Uint8 *fr, int startup, int recovery )
+static void box_retime( PLAYER_WORK *pl_w, Uint8 *fr, int startup, int recovery )
 {
 	int n, k, t, first, last, cut ;
+	FRAME_BOX *fb ;
 
 	for( n = 0 ; n < 200 && !( fr[n * 20 + 3] & END_OF_DATA ) ; n ++ ) ;
 	n ++ ;	/* the frames, to the last */
 	first = last = -1 ;
-	for( k = 0 ; k < n ; k ++ ) if( fr[k * 20 + 10] & ATK ){ if( first < 0 ) first = k ; last = k ; }
+	for( k = 0 ; k < n ; k ++ ){
+		fb = &pl_w->frame_box_tbl[fr[k * 20 + 18] | fr[k * 20 + 19] << 8] ;
+		if( fb->atck_box || fb->atck_box2 > 0 ){ if( first < 0 ) first = k ; last = k ; }
+	}
 	if( first < 0 ) return ;
 	if( startup ){
 		for( t = 0, k = 0 ; k < first ; k ++ ) t += fr[k * 20 + 2] ;
@@ -409,7 +416,6 @@ static void chun_retime( Uint8 *top, Uint8 *fr, int startup, int recovery )
 		cut = t - recovery ;
 		for( k = n - 1 ; k > last && cut > 0 ; k -- ) while( cut > 0 && fr[k * 20 + 2] > 1 ){ fr[k * 20 + 2] -- ; cut -- ; }
 	}
-	( void )top ;
 }
 
 extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c): F1's ULTIMATE */
@@ -444,7 +450,7 @@ static void chun_set( PLAYER_WORK *pl_w, int no )
 	for( i = 0 ; i < sizeof( chun_time ) / sizeof( chun_time[0] ) ; i ++ ){
 		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
 		tbl = ( Uint32 * )( top + tbl[chun_time[i].group] ) ;
-		chun_retime( top, top + tbl[chun_time[i].no], chun_time[i].startup, chun_time[i].recovery ) ;
+		box_retime( pl_w, top + tbl[chun_time[i].no], chun_time[i].startup, chun_time[i].recovery ) ;
 	}
 }
 
@@ -507,49 +513,64 @@ static const struct { Uint16 at ; Uint8 group, no ; } wolv_tbl[] = {
 } ;
 
 static const struct { Uint8 no, at, val ; } wolv_val[] = {
-	{ 0x00, R_DAMAGE, 4 },	/* standing LP; was 3 */
-	{ 0x01, R_DAMAGE, 7 },	/* MP; was 6 */
-	{ 0x02, R_DAMAGE, 16 },	/* HP; was 14 */
-	{ 0x03, R_DAMAGE, 4 },	/* LK; was 3 */
-	{ 0x06, R_DAMAGE, 4 },	/* crouching LP; was 3 */
-	{ 0x08, R_DAMAGE, 16 },	/* HP; was 14 */
-	{ 0x09, R_DAMAGE, 5 },	/* LK; was 3 */
-	{ 0x0a, R_DAMAGE, 8 },	/* MK; was 6 */
-	{ 0x0b, R_DAMAGE, 15 },	/* HK; was 14 */
-	{ 0x0c, R_DAMAGE, 5 },	/* jumping LP; was 3 */
-	{ 0x0d, R_DAMAGE, 6 },	/* MP; was 5 */
-	{ 0x0e, R_DAMAGE, 15 },	/* HP; was 10 */
-	{ 0x0f, R_DAMAGE, 5 },	/* LK; was 3 */
-	{ 0x10, R_DAMAGE, 7 },	/* MK; was 6 */
-	{ 0x11, R_DAMAGE, 14 },	/* HK; was 11 */
-	{ 0x1a, R_DAMAGE, 4 },	/* crouching LP, LP; was 3 */
-	{ 0x19, R_DAMAGE, 4 },	/* LP, LP; was 3 */
-	{ 0x1b, R_DAMAGE, 6 },	/* MK, MK; was 3 */
-	{ 0x1c, R_DAMAGE, 7 },	/* MP, MP; was 3 */
-	{ 0x1d, R_DAMAGE, 6 },	/* MP, MP in a super jump; was 3 */
-	{ 0x20, R_DAMAGE, 8 },	/* the punch throw; was 6 */
-	{ 0x25, R_DAMAGE, 8 },	/* the air throw; was 6 */
-	{ 0x3a, R_DAMAGE, 26 },	/* Weapon X, the last; was 22 */
-	{ 0x3b, R_DAMAGE, 8 },	/* Berserker Barrage; was 6 */
-	{ 0x3d, R_DAMAGE, 8 },	/* was 5 */
+	/* the best of X-Men vs. Street Fighter, Marvel Super Heroes vs. Street Fighter and the first Marvel vs. Capcom (auto-pick, 2026-12-22) */
+	{ 0x00, R_DAMAGE, 4 },	/* Standing LP: MvC1; was 3 */
+	{ 0x01, R_DAMAGE, 7 },	/* Standing MP: MvC1; was 6 */
+	{ 0x02, R_DAMAGE, 16 },	/* Standing HP: MvC1; was 14 */
+	{ 0x02, R_STOP, 10 },	/* Standing HP: XvSF/MSHvSF; was 12 */
+	{ 0x03, R_DAMAGE, 4 },	/* Standing LK: MvC1; was 3 */
+	{ 0x05, R_STOP, 10 },	/* Standing HK: XvSF/MSHvSF/MvC1; was 12 */
+	{ 0x06, R_DAMAGE, 4 },	/* Crouching LP: MvC1; was 3 */
+	{ 0x08, R_DAMAGE, 16 },	/* Crouching HP: MvC1; was 14 */
+	{ 0x09, R_DAMAGE, 5 },	/* Crouching LK: MvC1; was 3 */
+	{ 0x0a, R_DAMAGE, 8 },	/* Crouching MK: MvC1; was 6 */
+	{ 0x0a, R_STOP, 10 },	/* Crouching MK: XvSF/MSHvSF; was 11 */
+	{ 0x0b, R_DAMAGE, 15 },	/* Crouching HK: MvC1; was 14 */
+	{ 0x0c, R_DAMAGE, 5 },	/* Jumping LP: MvC1; was 3 */
+	{ 0x0d, R_DAMAGE, 6 },	/* Jumping MP: MvC1; was 5 */
+	{ 0x0d, R_POWER, 4 },	/* Jumping MP: XvSF/MSHvSF; was 8 */
+	{ 0x0e, R_DAMAGE, 15 },	/* Jumping HP: MvC1; was 10 */
+	{ 0x0e, R_STOP, 10 },	/* Jumping HP: XvSF/MSHvSF; was 12 */
+	{ 0x0e, R_POWER, 6 },	/* Jumping HP: XvSF/MSHvSF; was 8 */
+	{ 0x0f, R_DAMAGE, 5 },	/* Jumping LK: MvC1; was 3 */
+	{ 0x10, R_DAMAGE, 7 },	/* Jumping MK: MvC1; was 6 */
+	{ 0x11, R_DAMAGE, 14 },	/* Jumping HK: MvC1; was 11 */
+	{ 0x11, R_STOP, 10 },	/* Jumping HK: XvSF/MSHvSF; was 12 */
+	{ 0x12, R_STOP, 10 },	/* Forward + crouching HP (claw slide): MSHvSF; was 12 */
+	{ 0x13, R_STOP, 10 },	/* Jumping down + HK (dive kick): MSHvSF; was 12 */
+	{ 0x14, R_STOP, 10 },	/* Launcher: XvSF/MSHvSF/MvC1; was 12 */
+	{ 0x19, R_DAMAGE, 4 },	/* Standing LP, second jab (LP, LP): MvC1; was 3 */
+	{ 0x1a, R_DAMAGE, 4 },	/* Crouching LP, second jab: MvC1; was 3 */
+	{ 0x1b, R_DAMAGE, 6 },	/* Standing MK, second hit (press again): MvC1; was 3 */
+	{ 0x1b, R_STOP, 10 },	/* Standing MK, second hit (press again): XvSF/MSHvSF; was 11 */
+	{ 0x1c, R_DAMAGE, 7 },	/* Standing MP, second hit (press again): MvC1; was 3 */
+	{ 0x1c, R_STOP, 10 },	/* Standing MP, second hit (press again): XvSF/MSHvSF; was 11 */
+	{ 0x1d, R_DAMAGE, 6 },	/* Jumping MP, second hit: MvC1; was 3 */
+	{ 0x1d, R_GUARD_TIME, 14 },	/* Jumping MP, second hit: XvSF/MSHvSF; was 11 */
+	{ 0x20, R_DAMAGE, 10 },	/* Punch throw, the throw: XvSF/MSHvSF; was 6 */
+	{ 0x20, R_METER, 8 },	/* Punch throw, the throw meter: XvSF/MSHvSF; was 4 */
+	{ 0x21, R_METER, 8 },	/* Punch throw, mashed hits meter: XvSF/MSHvSF; was 1 */
+	{ 0x22, R_DAMAGE, 10 },	/* Kick throw (jumps up with them), the throw: XvSF; was 6 */
+	{ 0x22, R_METER, 8 },	/* Kick throw (jumps up with them), the throw meter: XvSF/MSHvSF; was 4 */
+	{ 0x23, R_DAMAGE, 4 },	/* Kick throw (jumps up with them), slam down: XvSF; was 2 */
+	{ 0x23, R_METER, 8 },	/* Kick throw (jumps up with them), slam down meter: XvSF/MSHvSF; was 1 */
+	{ 0x24, R_DAMAGE, 3 },	/* Kick throw (jumps up with them), mashed hits: XvSF; was 2 */
+	{ 0x24, R_METER, 8 },	/* Kick throw (jumps up with them), mashed hits meter: XvSF/MSHvSF; was 1 */
+	{ 0x25, R_DAMAGE, 10 },	/* Air throw, the throw: XvSF/MSHvSF; was 6 */
+	{ 0x25, R_METER, 8 },	/* Air throw, the throw meter: XvSF/MSHvSF; was 4 */
+	{ 0x26, R_DAMAGE, 3 },	/* Air throw, mashed hits: XvSF; was 2 */
+	{ 0x26, R_METER, 8 },	/* Air throw, mashed hits meter: XvSF/MSHvSF; was 1 */
+	{ 0x4b, R_DAMAGE, 10 },	/* Tornado Claw, MvC2/MvC1 last hit (row 4B): MvC1; was 2 */
+	{ 0x3b, R_DAMAGE, 8 },	/* Berserker Barrage, MvC2/MvC1 (row 3B): MvC1; was 6 */
+	{ 0x31, R_DAMAGE, 7 },	/* Weapon X, hit row 31: XvSF/MSHvSF; was 5 */
+	{ 0x3a, R_DAMAGE, 28 },	/* Weapon X, last slash (row 3A): XvSF; was 22 */
+	{ 0x44, R_DAMAGE, 6 },	/* Fatal Claw, MvC2/MvC1 row 44, MSHvSF row 59: MSHvSF; was 4 */
+	{ 0x45, R_DAMAGE, 6 },	/* Fatal Claw, MvC2/MvC1 row 45, MSHvSF row 5A: MSHvSF; was 4 */
+	/* the mediums and fixes from before */
+	{ 0x3d, R_DAMAGE, 8 },	/* Berserker Barrage, heavy; was 5 */
 	{ 0x50, R_DAMAGE, 14 },	/* Tornado Claw's medium, a row that nothing used; was 18 */
 	{ 0x0a, R_TYPE, 0 },	/* crouching MK doesn't knock down; was 4 */
 	{ 0x0a, R_DOWN, 9 },	/* was 0 */
-	{ 0x00, R_RECOV, 10 },	/* was 11 */
-	{ 0x01, R_RECOV, 16 },	/* was 18 */
-	{ 0x03, R_RECOV, 10 },	/* was 11 */
-	{ 0x04, R_RECOV, 16 },	/* was 18 */
-	{ 0x06, R_RECOV, 10 },	/* was 11 */
-	{ 0x07, R_RECOV, 16 },	/* was 18 */
-	{ 0x09, R_RECOV, 10 },	/* was 11 */
-	{ 0x0a, R_RECOV, 16 },	/* was 18 */
-	{ 0x01, R_STOP, 11 },	/* was 8 */
-	{ 0x02, R_STOP, 11 },	/* was 12 */
-	{ 0x04, R_STOP, 11 },	/* was 8 */
-	{ 0x05, R_STOP, 10 },	/* was 12 */
-	{ 0x07, R_STOP, 12 },	/* was 11 */
-	{ 0x12, R_STOP, 11 },	/* was 12 */
-	{ 0x13, R_STOP, 11 },	/* was 12 */
 	{ 0x3b, R_VECTOR, 28 },	/* was 26 */
 	{ 0x3c, R_VECTOR, 28 },	/* was 26 */
 	{ 0x3d, R_VECTOR, 28 },	/* was 26 */
@@ -557,6 +578,31 @@ static const struct { Uint8 no, at, val ; } wolv_val[] = {
 	{ 0x4f, R_VECTOR, 29 },	/* was 30 */
 	{ 0x51, R_VECTOR, 30 },	/* was 29: the two are the other way round there */
 } ;
+
+/* the timings with ULTIMATE on (both Wolverines, whose animations are the same): the shortest start-up (to the first
+   frame with an attack box) and recovery (after the last) of X-Men vs. Street Fighter, Marvel Super Heroes vs. Street
+   Fighter and the first Marvel vs. Capcom. Air normals and command normals keep this game's. 0 leaves it as it is */
+static const struct {
+	Uint8	group, no, startup, recovery ;
+} wolv_time[] = {
+	{ 7, 1, 0, 12 }, { 7, 2, 0, 30 },	/* standing MP, HP */
+	{ 8, 0, 0, 4 }, { 8, 1, 3, 0 }, { 8, 2, 6, 20 },	/* standing LK, MK, HK */
+	{ 9, 0, 0, 7 }, { 9, 2, 13, 0 },	/* crouching LP, HP */
+	{ 10, 0, 4, 4 }, { 10, 1, 0, 12 },	/* crouching LK, MK */
+} ;
+
+static void wolv_retime( PLAYER_WORK *pl_w )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *tbl ;
+	unsigned i ;
+
+	for( i = 0 ; i < sizeof( wolv_time ) / sizeof( wolv_time[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+		tbl = ( Uint32 * )( top + tbl[wolv_time[i].group] ) ;
+		box_retime( pl_w, top + tbl[wolv_time[i].no], wolv_time[i].startup, wolv_time[i].recovery ) ;
+	}
+}
 
 static Sint32 wolv_buff[8][WOLV_CNT] ;
 
@@ -582,6 +628,7 @@ static void wolv_set( PLAYER_WORK *pl_w, int no )
 	}
 	if( !mod_ultimate( PL_WOLVERINE ) ) return ;
 	for( i = 0 ; i < sizeof( wolv_val ) / sizeof( wolv_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[wolv_val[i].no] )[wolv_val[i].at] = wolv_val[i].val ;
+	wolv_retime( pl_w ) ;
 }
 
 /****************************************************************/
@@ -591,22 +638,68 @@ static void wolv_set( PLAYER_WORK *pl_w, int no )
 /*			still here												*/
 /****************************************************************/
 static const struct { Uint8 no, at, val ; } bone_val[] = {
-	{ 0x20, R_DAMAGE, 10 },	/* the punch throw; was 6 */
-	{ 0x22, R_DAMAGE, 10 },	/* the kick throw; was 6 */
-	{ 0x23, R_DAMAGE, 4 },	/* its slam; was 2 */
-	{ 0x24, R_DAMAGE, 3 },	/* its mashing; was 2 */
-	{ 0x25, R_DAMAGE, 10 },	/* the air throw; was 6 */
-	{ 0x26, R_DAMAGE, 3 },	/* its mashing; was 2 */
-	{ 0x31, R_DAMAGE, 7 },	/* Weapon X, the first; was 5 */
-	{ 0x3a, R_DAMAGE, 28 },	/* the last; was 22 */
+	/* Wolverine's older games' best where higher than his own (auto-pick, 2026-12-22) */
+	{ 0x01, R_DAMAGE, 7 },	/* Standing MP: MvC1; was 6 */
+	{ 0x02, R_DAMAGE, 17 },	/* Standing HP: MvC1; Wolverine 16 + 1; was 15 */
+	{ 0x02, R_STOP, 10 },	/* Standing HP: XvSF/MSHvSF; was 12 */
+	{ 0x05, R_STOP, 10 },	/* Standing HK: XvSF/MSHvSF/MvC1; was 12 */
+	{ 0x08, R_DAMAGE, 17 },	/* Crouching HP: MvC1; Wolverine 16 + 1; was 15 */
+	{ 0x09, R_DAMAGE, 6 },	/* Crouching LK: MvC1; Wolverine 5 + 1; was 4 */
+	{ 0x0a, R_DAMAGE, 9 },	/* Crouching MK: MvC1; Wolverine 8 + 1; was 7 */
+	{ 0x0a, R_STOP, 10 },	/* Crouching MK: XvSF/MSHvSF; was 11 */
+	{ 0x0c, R_DAMAGE, 5 },	/* Jumping LP: MvC1; was 3 */
+	{ 0x0d, R_POWER, 4 },	/* Jumping MP: XvSF/MSHvSF; was 8 */
+	{ 0x0e, R_DAMAGE, 17 },	/* Jumping HP: MvC1; Wolverine 15 + 2; was 12 */
+	{ 0x0e, R_STOP, 10 },	/* Jumping HP: XvSF/MSHvSF; was 12 */
+	{ 0x0e, R_POWER, 6 },	/* Jumping HP: XvSF/MSHvSF; was 8 */
+	{ 0x0f, R_DAMAGE, 6 },	/* Jumping LK: MvC1; Wolverine 5 + 1; was 4 */
+	{ 0x10, R_DAMAGE, 7 },	/* Jumping MK: MvC1; was 6 */
+	{ 0x11, R_DAMAGE, 15 },	/* Jumping HK: MvC1; Wolverine 14 + 1; was 12 */
+	{ 0x11, R_STOP, 10 },	/* Jumping HK: XvSF/MSHvSF; was 12 */
+	{ 0x12, R_STOP, 10 },	/* Forward + crouching HP (claw slide): MSHvSF; was 12 */
+	{ 0x13, R_STOP, 10 },	/* Jumping down + HK (dive kick): MSHvSF; was 12 */
+	{ 0x14, R_STOP, 10 },	/* Launcher: XvSF/MSHvSF/MvC1; was 12 */
+	{ 0x19, R_DAMAGE, 4 },	/* Standing LP, second jab (LP, LP): MvC1; was 3 */
+	{ 0x1a, R_DAMAGE, 4 },	/* Crouching LP, second jab: MvC1; was 3 */
+	{ 0x1b, R_DAMAGE, 8 },	/* Standing MK, second hit (press again): MvC1; Wolverine 6 + 2; was 5 */
+	{ 0x1b, R_STOP, 10 },	/* Standing MK, second hit (press again): XvSF/MSHvSF; was 11 */
+	{ 0x1c, R_DAMAGE, 8 },	/* Standing MP, second hit (press again): MvC1; Wolverine 7 + 1; was 4 */
+	{ 0x1c, R_STOP, 10 },	/* Standing MP, second hit (press again): XvSF/MSHvSF; was 11 */
+	{ 0x1d, R_DAMAGE, 7 },	/* Jumping MP, second hit: MvC1; Wolverine 6 + 1; was 4 */
+	{ 0x1d, R_GUARD_TIME, 14 },	/* Jumping MP, second hit: XvSF/MSHvSF; was 11 */
+	{ 0x20, R_DAMAGE, 10 },	/* Punch throw, the throw: XvSF/MSHvSF; was 6 */
+	{ 0x20, R_METER, 8 },	/* Punch throw, the throw meter: XvSF/MSHvSF; was 4 */
+	{ 0x21, R_METER, 8 },	/* Punch throw, mashed hits meter: XvSF/MSHvSF; was 1 */
+	{ 0x22, R_DAMAGE, 10 },	/* Kick throw (jumps up with them), the throw: XvSF; was 6 */
+	{ 0x22, R_METER, 8 },	/* Kick throw (jumps up with them), the throw meter: XvSF/MSHvSF; was 4 */
+	{ 0x23, R_DAMAGE, 4 },	/* Kick throw (jumps up with them), slam down: XvSF; was 2 */
+	{ 0x23, R_METER, 8 },	/* Kick throw (jumps up with them), slam down meter: XvSF/MSHvSF; was 1 */
+	{ 0x24, R_DAMAGE, 3 },	/* Kick throw (jumps up with them), mashed hits: XvSF; was 2 */
+	{ 0x24, R_METER, 8 },	/* Kick throw (jumps up with them), mashed hits meter: XvSF/MSHvSF; was 1 */
+	{ 0x25, R_DAMAGE, 10 },	/* Air throw, the throw: XvSF/MSHvSF; was 6 */
+	{ 0x25, R_METER, 8 },	/* Air throw, the throw meter: XvSF/MSHvSF; was 4 */
+	{ 0x26, R_DAMAGE, 3 },	/* Air throw, mashed hits: XvSF; was 2 */
+	{ 0x26, R_METER, 8 },	/* Air throw, mashed hits meter: XvSF/MSHvSF; was 1 */
+	{ 0x4b, R_DAMAGE, 10 },	/* Tornado Claw, MvC2/MvC1 last hit (row 4B): MvC1; was 2 */
+	{ 0x31, R_DAMAGE, 7 },	/* Weapon X, hit row 31: XvSF/MSHvSF; was 5 */
+	{ 0x3a, R_DAMAGE, 28 },	/* Weapon X, last slash (row 3A): XvSF; was 22 */
+	{ 0x44, R_DAMAGE, 6 },	/* Fatal Claw, MvC2/MvC1 row 44, MSHvSF row 59: MSHvSF; was 4 */
+	{ 0x45, R_DAMAGE, 6 },	/* Fatal Claw, MvC2/MvC1 row 45, MSHvSF row 5A: MSHvSF; was 4 */
+	{ 0x00, R_DAMAGE, 5 },	/* Wolverine's 4 + 1; was 4 */
+	{ 0x03, R_DAMAGE, 5 },	/* Wolverine's 4 + 1; was 4 */
+	{ 0x06, R_DAMAGE, 5 },	/* Wolverine's 4 + 1; was 4 */
+	{ 0x0b, R_DAMAGE, 16 },	/* Wolverine's 15 + 1; was 15 */
+	{ 0x0d, R_DAMAGE, 7 },	/* Wolverine's 6 + 1; was 6 */
+	{ 0x3b, R_DAMAGE, 10 },	/* Wolverine's 8 + 2; was 8 */
+	/* the mediums from before */
 	{ 0x3c, R_DAMAGE, 5 },	/* Berserker Barrage, light; was 3 */
-	{ 0x3d, R_DAMAGE, 10 },	/* heavy; was 8 */
+	{ 0x3d, R_DAMAGE, 11 },	/* heavy; Wolverine 8 + 3; was 8 */
 	{ 0x3e, R_DAMAGE, 5 },	/* was 3 */
 	{ 0x3f, R_DAMAGE, 9 },	/* medium, a row that nothing used; was 8 */
 	{ 0x40, R_DAMAGE, 5 },	/* was 3 */
 	{ 0x4d, R_DAMAGE, 5 },	/* Tornado Claw, light; was 3 */
 	{ 0x4f, R_DAMAGE, 5 },	/* heavy; was 3 */
-	{ 0x50, R_DAMAGE, 14 },	/* medium, a row that nothing used; was 18 */
+	{ 0x50, R_DAMAGE, 14 },	/* medium, a row that nothing used, as Wolverine's; was 18 */
 	{ 0x51, R_DAMAGE, 5 },	/* was 3 */
 	{ 0x4f, R_VECTOR, 29 },	/* was 30 */
 	{ 0x51, R_VECTOR, 30 },	/* was 29: the two are the other way round there */
@@ -618,6 +711,7 @@ static void bone_set( PLAYER_WORK *pl_w )
 
 	if( !mod_ultimate( PL_BONE_WOLVERINE ) ) return ;
 	for( i = 0 ; i < sizeof( bone_val ) / sizeof( bone_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[bone_val[i].no] )[bone_val[i].at] = bone_val[i].val ;
+	wolv_retime( pl_w ) ;
 }
 
 /****************************************************************/
@@ -716,14 +810,41 @@ static const struct { Uint8 no, at, val ; } gamb_val[] = {
 	{ 0x0d, R_DAMAGE, 8 },	/* jumping MP; was 7 */
 	{ 0x12, R_DAMAGE, 14 },	/* rows like the crouching HP; was 13 */
 	{ 0x13, R_DAMAGE, 14 },	/* was 13 */
-	{ 0x21, R_DAMAGE, 8 },	/* the kick throw, its end; was 4 */
+	{ 0x20, R_DAMAGE, 24 },	/* the punch throw, as in X-Men vs. Street Fighter; was 16 */
+	{ 0x21, R_DAMAGE, 10 },	/* the kick throw, its end (XvSF); was 4 */
+	{ 0x22, R_DAMAGE, 24 },	/* the air throw (XvSF); was 16 */
+	{ 0x23, R_DAMAGE, 5 },	/* the kick throw's hits while he holds them (XvSF); was 4 */
+	{ 0x37, R_DAMAGE, 8 },	/* Cajun Slash, MP's second (XvSF); was 6 */
 	{ 0x3a, R_DAMAGE, 8 },	/* Cajun Slash, HP's first; was 4 */
-	{ 0x3b, R_DAMAGE, 6 },	/* its second; was 4 */
-	{ 0x40, R_DAMAGE, 4 },	/* Royal Flush; was 3 */
+	{ 0x3b, R_DAMAGE, 8 },	/* its second (XvSF); was 4 */
+	{ 0x3e, R_DAMAGE, 20 },	/* Cajun Strike (XvSF); was 18 */
+	{ 0x3f, R_DAMAGE, 5 },	/* Royal Flush, every eighth card (XvSF); was 2 */
+	{ 0x40, R_DAMAGE, 5 },	/* the other cards (XvSF); was 3 */
 	{ 0x48, R_DAMAGE, 9 },	/* Cajun Explosion; was 6 */
 	{ 0x03, R_VECTOR, 0 },	/* standing LK and MK knock upward; was 24 */
 	{ 0x03, R_POWER, 3 },	/* was 4 */
 	{ 0x04, R_VECTOR, 0 },	/* was 26 */
+	{ 0x05, R_POWER, 6 },	/* standing HK (XvSF); was 8 */
+	/* the hit stops of X-Men vs. Street Fighter */
+	{ 0x01, R_STOP, 10 }, { 0x04, R_STOP, 10 }, { 0x07, R_STOP, 10 }, { 0x0a, R_STOP, 10 },	/* standing and crouching MP, MK; was 11 */
+	{ 0x02, R_STOP, 10 }, { 0x05, R_STOP, 10 }, { 0x0b, R_STOP, 10 },	/* standing HP, HK, crouching HK; was 12 */
+	{ 0x0e, R_STOP, 10 }, { 0x11, R_STOP, 10 },	/* jumping HP, HK; was 12 */
+	{ 0x30, R_STOP, 0 },	/* the light cards; was 2 */
+	{ 0x35, R_STOP, 10 }, { 0x38, R_STOP, 10 },	/* Cajun Slash, LP and MP's last; was 11 */
+	{ 0x3c, R_STOP, 10 }, { 0x3d, R_STOP, 10 }, { 0x3e, R_STOP, 10 },	/* HP's last, Cajun Escape, Cajun Strike; was 12 */
+} ;
+
+/* the timings with ULTIMATE on: the shortest start-up (to the first frame with an attack box) and recovery (after the
+   last) of X-Men vs. Street Fighter, whose ones are the only shorter ones (the first Marvel vs. Capcom's are this
+   game's). Air normals keep this game's. 0 leaves it as it is */
+static const struct {
+	Uint8	group, no, startup, recovery ;
+} gamb_time[] = {
+	{ 7, 1, 0, 10 },	/* standing MP */
+	{ 8, 0, 0, 6 }, { 8, 1, 5, 0 }, { 8, 2, 8, 7 },	/* standing LK, MK, HK */
+	{ 9, 0, 0, 4 }, { 9, 1, 7, 0 }, { 9, 2, 9, 0 },	/* crouching LP, MP, HP */
+	{ 10, 0, 5, 6 }, { 10, 1, 0, 12 },	/* crouching LK, MK */
+	{ Char_Special, 12, 4, 28 },	/* Cajun Slash, LP */
 } ;
 
 static Sint32 gamb_buff[8][GAMB_CNT] ;
@@ -755,15 +876,24 @@ static void gamb_set( PLAYER_WORK *pl_w, int no )
 	tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
 	tbl = ( Uint32 * )( top + tbl[Char_Special] ) ;
 	( top + tbl[0] )[3 * 20 + 2] = 4 ;
+	/* X-Men vs. Street Fighter's: the light card in the air leaves 2 frames sooner, Royal Flush's first card 1 */
+	( top + tbl[3] )[4 * 20 + 2] = 6 ;	/* was 8 */
+	tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+	tbl = ( Uint32 * )( top + tbl[Char_Super] ) ;
+	( top + tbl[0] )[5 * 20 + 2] = 5 ;	/* was 6 */
+	for( i = 0 ; i < sizeof( gamb_time ) / sizeof( gamb_time[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+		tbl = ( Uint32 * )( top + tbl[gamb_time[i].group] ) ;
+		box_retime( pl_w, top + tbl[gamb_time[i].no], gamb_time[i].startup, gamb_time[i].recovery ) ;
+	}
 }
 
 /****************************************************************/
 /*			Ryu													*/
 /*			The medium Hadouken, Shoryuken and air Hadouken,	*/
-/*			between the light's and the heavy's. The damage		*/
-/*			that was higher in the first Marvel vs. Capcom, the	*/
-/*			starts that were faster, the reach and knockback	*/
-/*			of standing MP, and the pop of jumping MP			*/
+/*			between the light's and the heavy's. The best		*/
+/*			damage, hit stop, block stun and timing of his		*/
+/*			three games before, and the pop of jumping MP		*/
 /****************************************************************/
 static const Sint32 ryu_char[] = {
 	/* Char_Special 18: Hadouken */
@@ -831,6 +961,8 @@ static const struct { Uint16 at ; Uint8 group, no ; } ryu_tbl[] = {
 	{ 142, Char_Special, 21 },
 } ;
 
+/* MvC2's values that a game before it betters (X-Men vs. Street Fighter, Marvel Super Heroes vs. Street Fighter and the
+   first Marvel vs. Capcom) */
 static const struct { Uint8 no, at, val ; } ryu_val[] = {
 	{ 0x00, R_DAMAGE, 6 },	/* standing LP; was 4 */
 	{ 0x01, R_DAMAGE, 10 },	/* MP; was 7 */
@@ -854,30 +986,54 @@ static const struct { Uint8 no, at, val ; } ryu_val[] = {
 	{ 0x11, R_DAMAGE, 15 },	/* HK with the stick up; was 13 */
 	{ 0x12, R_DAMAGE, 7 },	/* the step and punch; was 6 */
 	{ 0x14, R_DAMAGE, 14 },	/* the jumping kick; was 13 */
-	{ 0x51, R_DAMAGE, 5 },	/* Shinkuu Tatsumaki; was 4 */
+	{ 0x20, R_DAMAGE, 24 },	/* the shoulder throw (XvSF); was 16 */
+	{ 0x21, R_DAMAGE, 22 },	/* the rolling throw (XvSF); was 16 */
+	{ 0x22, R_DAMAGE, 24 },	/* the air throw (XvSF); was 16 */
+	{ 0x35, R_DAMAGE, 22 },	/* Shoryuken, medium, close (XvSF); was 20 */
+	{ 0x36, R_DAMAGE, 19 },	/* rising; was 18 */
+	{ 0x37, R_DAMAGE, 24 },	/* heavy, close (XvSF); was 20 */
+	{ 0x38, R_DAMAGE, 20 },	/* rising; was 18 */
+	{ 0x51, R_DAMAGE, 5 },	/* Shinkuu Tatsumaki, as in the first Marvel vs. Capcom: XvSF's 7 and 8 are too much; was 4 */
 	{ 0x52, R_DAMAGE, 5 },	/* was 4 */
 	{ 0x53, R_DAMAGE, 28 },	/* its last hit; was 20 */
-	{ 0x56, R_DAMAGE, 4 },	/* Shinkuu Hadouken's beam; was 3 */
-	{ 0x01, R_STOP, 11 },	/* standing MP; was 10 */
-	{ 0x01, R_VECTOR, 0 },	/* was 30 */
-	{ 0x01, R_POWER, 6 },	/* was 4 */
+	{ 0x55, R_DAMAGE, 5 },	/* Shinkuu Hadouken's beam, below XvSF's 7; was 4 */
+	{ 0x56, R_DAMAGE, 5 },	/* was 3 */
+	/* the hit stops of X-Men vs. Street Fighter */
+	{ 0x1a, R_STOP, 10 }, { 0x07, R_STOP, 10 }, { 0x0a, R_STOP, 10 },	/* standing MK's second hit, crouching MP, MK; was 11 */
+	{ 0x02, R_STOP, 10 }, { 0x05, R_STOP, 10 }, { 0x0b, R_STOP, 10 },	/* standing HP, HK, crouching HK; was 12 */
+	{ 0x0e, R_STOP, 10 }, { 0x11, R_STOP, 10 }, { 0x19, R_STOP, 10 },	/* jumping HP, HK with the stick up, HK; was 12 */
+	{ 0x13, R_STOP, 10 }, { 0x14, R_STOP, 10 },	/* the step punch's second hit, the jumping kick; was 12 */
+	{ 0x30, R_STOP, 4 }, { 0x3f, R_STOP, 4 },	/* Hadouken, on the ground and in the air; was 6 */
+	{ 0x55, R_STOP, 4 }, { 0x56, R_STOP, 4 },	/* Shinkuu Hadouken, which so hits more often; was 6 */
+	/* the block stuns of X-Men vs. Street Fighter */
+	{ 0x15, R_GUARD_TIME, 14 }, { 0x16, R_GUARD_TIME, 14 },	/* jumping MP; was 11 */
+	{ 0x0e, R_GUARD_TIME, 18 },	/* HP; was 14 */
+	{ 0x11, R_GUARD_TIME, 18 },	/* HK with the stick up; was 11 */
+	{ 0x14, R_GUARD_TIME, 14 },	/* the jumping kick; was 11 */
+	{ 0x0c, R_POWER, 5 }, { 0x0f, R_POWER, 5 },	/* jumping LP and LK knock back less; was 6 */
 	{ 0x15, R_POWER, 8 },	/* jumping MP pops the opponent up; was 2 */
 	{ 0x16, R_POWER, 10 },	/* was 2 */
 } ;
 
-/* the length of each frame of an animation, 0 from its end */
-static const struct { Uint8 group, no, ctr[6] ; } ryu_time[] = {
-	{ Char_Stand_P, 0, { 2, 3, 5, 3 } },	/* standing LP; its start was 3 */
-	{ Char_Stand_K, 0, { 2, 2, 7, 3, 2 } },	/* standing LK; was 3 */
-	{ Char_Crouch_P, 0, { 2, 3, 5, 4 } },	/* crouching LP; was 3 */
-	{ Char_Jump_P, 0, { 2, 10, 5 } },	/* jumping LP; was 4 */
-	{ Char_Jump_P, 2, { 2, 6, 8, 6, 4 } },	/* jumping HP: 8 frames out; was 5 */
-	{ Char_Extra, 3, { 1, 2, 10 } },	/* jumping LK; its start was 3 and 4 */
-	{ Char_Extra, 4, { 4, 3, 7, 9 } },	/* jumping MK; was 4 and 5 */
-	{ Char_Jump_K, 1, { 5, 8, 2, 5 } },	/* with the stick up; was 6, 4, 8 and 4 */
+/* the timings with ULTIMATE on: the shortest start-up and recovery of the three games before. Air normals and command
+   normals keep this game's. 0 leaves it as it is */
+static const struct {
+	Uint8	group, no, startup, recovery ;
+} ryu_time[] = {
+	{ 7, 0, 3, 3 }, { 7, 1, 4, 14 }, { 7, 2, 6, 0 },	/* standing LP, MP, HP */
+	{ 8, 0, 3, 6 }, { 8, 1, 6, 8 }, { 8, 2, 0, 7 },	/* standing LK, MK, HK */
+	{ 9, 0, 3, 4 }, { 9, 1, 5, 8 }, { 9, 2, 5, 11 },	/* crouching LP, MP, HP */
+	{ 10, 0, 0, 4 }, { 10, 1, 6, 8 }, { 10, 2, 7, 26 },	/* crouching LK, MK, HK */
+	{ Char_Special, 2, 0, 18 }, { Char_Special, 19, 0, 18 }, { Char_Special, 3, 0, 18 },	/* Shoryuken, light, medium, heavy */
 } ;
-#define RYU_MP_BOX	33	/* the box of standing MP's first frames */
-static const HIT_BOX ryu_mp_box = { -49, 27, -63, 27 } ;	/* was -51, 11, -61, 16 */
+
+/* the recoveries whose frames have no attack box, so box_retime can't tell them: the frames' lengths from "from" on, 0 from the end */
+static const struct { Uint8 group, no, from, ctr[13] ; } ryu_rest[] = {
+	{ Char_Special, 14, 10, { 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1 } },	/* Hadouken in the air, light: 48 in all; was 60 */
+	{ Char_Special, 21, 10, { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1 } },	/* medium: 49; was 63 */
+	{ Char_Special, 15, 10, { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 } },	/* heavy: 50; was 66 */
+	{ Char_Super, 7, 0, { 4, 3, 3, 4, 3, 3, 4, 3, 3, 4, 3, 3, 8 } },	/* after Shinkuu Hadouken in the air: 48; was 68 */
+} ;
 
 static Sint32 ryu_buff[8][RYU_CNT] ;
 
@@ -904,50 +1060,86 @@ static void ryu_set( PLAYER_WORK *pl_w, int no )
 	if( !mod_ultimate( PL_RYU ) ) return ;
 	for( i = 0 ; i < sizeof( ryu_val ) / sizeof( ryu_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[ryu_val[i].no] )[ryu_val[i].at] = ryu_val[i].val ;
 	for( i = 0 ; i < sizeof( ryu_time ) / sizeof( ryu_time[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+		tbl = ( Uint32 * )( top + tbl[ryu_time[i].group] ) ;
+		box_retime( pl_w, top + tbl[ryu_time[i].no], ryu_time[i].startup, ryu_time[i].recovery ) ;
+	}
+	for( i = 0 ; i < sizeof( ryu_rest ) / sizeof( ryu_rest[0] ) ; i ++ ){
 		Uint8 *frame ;
 
 		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
-		tbl = ( Uint32 * )( top + tbl[ryu_time[i].group] ) ;
-		frame = top + tbl[ryu_time[i].no] ;
-		for( n = 0 ; n < 6 && ryu_time[i].ctr[n] ; n ++ ) frame[n * 20 + 2] = ryu_time[i].ctr[n] ;
+		tbl = ( Uint32 * )( top + tbl[ryu_rest[i].group] ) ;
+		frame = top + tbl[ryu_rest[i].no] + ryu_rest[i].from * 20 ;
+		for( n = 0 ; n < 13 && ryu_rest[i].ctr[n] ; n ++ ) frame[n * 20 + 2] = ryu_rest[i].ctr[n] ;
 	}
-	pl_w->hit_box_tbl[RYU_MP_BOX] = ryu_mp_box ;
 }
 
 /****************************************************************/
 /*			Zangief												*/
-/*			The damage that was higher in the first Marvel vs.	*/
-/*			Capcom, standing LP's faster recovery, and the		*/
-/*			medium specials' attack rows, between this game's	*/
-/*			light and heavy, in the empty rows 0x1a to 0x1f		*/
-/*			(s_pl01.c uses them)								*/
+/*			ULTIMATE: the best of XvSF, MSHvSF and MvC1 per		*/
+/*			move (damage, hit stop, block stun, knockback,		*/
+/*			start-up and recovery), standing LP's faster		*/
+/*			recovery, and the medium specials' attack rows		*/
+/*			in the empty rows 0x1a to 0x1f (s_pl01.c uses them)	*/
 /****************************************************************/
 static const struct { Uint8 no, at, val ; } zan_val[] = {
-	{ 0x00, R_DAMAGE, 7 },	/* standing LP; was 6 */
-	{ 0x01, R_DAMAGE, 13 },	/* MP; was 10 */
-	{ 0x02, R_DAMAGE, 19 },	/* HP; was 18 */
+	{ 0x00, R_DAMAGE, 7 },	/* standing LP: MvC1; was 6 */
+	{ 0x01, R_DAMAGE, 13 }, { 0x01, R_STOP, 10 },	/* MP: MvC1, hit stop XvSF/MSHvSF; was 10, 11 */
+	{ 0x02, R_DAMAGE, 19 }, { 0x02, R_STOP, 10 },	/* HP; was 18, 12 */
 	{ 0x03, R_DAMAGE, 7 },	/* LK; was 6 */
-	{ 0x04, R_DAMAGE, 13 },	/* MK; was 10 */
+	{ 0x04, R_DAMAGE, 13 }, { 0x04, R_STOP, 10 },	/* MK; was 10, 11 */
 	{ 0x05, R_DAMAGE, 10 },	/* HK; was 9 */
-	{ 0x19, R_DAMAGE, 12 },	/* its second hit; was 9 */
+	{ 0x19, R_DAMAGE, 12 }, { 0x19, R_STOP, 10 },	/* its second hit; was 9, 11 */
 	{ 0x06, R_DAMAGE, 7 },	/* crouching LP; was 6 */
-	{ 0x0a, R_DAMAGE, 12 },	/* MK; was 10 */
+	{ 0x08, R_STOP, 10 },	/* HP; was 12 */
+	{ 0x0a, R_DAMAGE, 12 }, { 0x0a, R_STOP, 10 },	/* MK; was 10, 11 */
+	{ 0x0b, R_STOP, 10 },	/* HK; was 12 */
 	{ 0x0d, R_DAMAGE, 11 },	/* jumping MP; was 10 */
+	{ 0x0e, R_STOP, 10 }, { 0x0e, R_GUARD_TIME, 18 }, { 0x0e, R_POWER, 8 },	/* HP: XvSF; was 12, 14, 12 */
 	{ 0x10, R_DAMAGE, 11 },	/* MK; was 10 */
-	{ 0x13, R_DAMAGE, 11 },	/* MP with the stick up; was 10 */
+	{ 0x11, R_STOP, 10 }, { 0x11, R_GUARD_TIME, 18 }, { 0x11, R_POWER, 8 },	/* HK: XvSF; was 12, 14, 10 */
+	{ 0x12, R_STOP, 10 }, { 0x12, R_POWER, 8 },	/* HP with the stick forward; was 12, 12 */
+	{ 0x13, R_DAMAGE, 11 }, { 0x13, R_GUARD_TIME, 18 },	/* MP with the stick up; was 10, 14 */
+	{ 0x14, R_STOP, 10 }, { 0x14, R_POWER, 8 },	/* HP with the stick down; was 12, 9 */
 	{ 0x15, R_DAMAGE, 13 },	/* the dive; was 10 */
-	{ 0x17, R_DAMAGE, 14 },	/* the step; was 10 */
-	{ 0x4c, R_DAMAGE, 22 },	/* Final Atomic Buster's last slam, the least mashed; was 20 */
+	{ 0x17, R_DAMAGE, 14 }, { 0x17, R_STOP, 10 },	/* the stomp; was 10, 11 */
+	{ 0x20, R_DAMAGE, 28 },	/* punch throw: XvSF; was 16 */
+	{ 0x21, R_DAMAGE, 28 },	/* air throw: XvSF; was 16 */
+	{ 0x25, R_DAMAGE, 38 }, { 0x26, R_DAMAGE, 40 },	/* Spinning Pile Driver, light and heavy: XvSF; was 30, 34 */
+	{ 0x3d, R_DAMAGE, 26 }, { 0x3e, R_DAMAGE, 30 },	/* in the air: XvSF; was 24, 28 */
+	{ 0x3c, R_DAMAGE, 26 },	/* Aerial Russian Slam, heavy: XvSF; was 22 */
+	{ 0x3f, R_DAMAGE, 14 }, { 0x40, R_DAMAGE, 14 },	/* Flying Powerbomb's grab hit: XvSF; was 8 */
+	{ 0x41, R_DAMAGE, 18 }, { 0x42, R_DAMAGE, 22 },	/* its slam: XvSF; was 16, 20 */
+	{ 0x43, R_DAMAGE, 28 }, { 0x44, R_DAMAGE, 28 },	/* its slam after the run: XvSF; was 20, 24 */
+	{ 0x34, R_DAMAGE, 16 }, { 0x34, R_STOP, 10 },	/* Double Lariat in the air: XvSF; was 12, 11 */
+	{ 0x35, R_DAMAGE, 14 },	/* Quick Double Lariat in the air: XvSF; was 10 */
+	{ 0x30, R_STOP, 10 }, { 0x30, R_POWER, 4 }, { 0x31, R_STOP, 10 }, { 0x31, R_POWER, 4 },	/* Banishing Flat: XvSF; was 12, 8 */
+	{ 0x2b, R_DAMAGE, 9 }, { 0x2b, R_STOP, 4 },	/* Vodka Fire: MvC1/MSHvSF damage, MSHvSF hit stop; was 3, 6 */
+	{ 0x45, R_DAMAGE, 10 }, { 0x46, R_DAMAGE, 10 },	/* Final Atomic Buster, all MSHvSF: the two slams; was 8 */
+	{ 0x48, R_DAMAGE, 10 }, { 0x49, R_DAMAGE, 11 }, { 0x4a, R_DAMAGE, 12 }, { 0x4b, R_DAMAGE, 13 },	/* the spin hit by mashing; was 9 to 12 */
+	{ 0x4c, R_DAMAGE, 26 }, { 0x4d, R_DAMAGE, 28 }, { 0x4e, R_DAMAGE, 30 }, { 0x4f, R_DAMAGE, 32 },	/* the last slam; was 20, 24, 26, 30 */
 } ;
 
-/* the mediums' rows: a copy of the light's, with the damage between the light's and the heavy's */
+/* the mediums' rows: a copy of the light's, with the older games' medium damage (XvSF) */
 static const struct { Uint8 no, from, dmg ; } zan_med_row[] = {
-	{ 0x1a, 0x25, 32 },	/* Spinning Pile Driver: 30 and 34 */
-	{ 0x1b, 0x3d, 26 },	/* in the air: 24 and 28 */
-	{ 0x1c, 0x3b, 22 },	/* Aerial Russian Slam: 22 and 22 */
-	{ 0x1d, 0x3f, 8 },	/* Flying Powerbomb's grab hit: 8 and 8 */
-	{ 0x1e, 0x41, 18 },	/* its slam: 16 and 20 */
-	{ 0x1f, 0x43, 22 },	/* its slam after the run: 20 and 24 */
+	{ 0x1a, 0x25, 39 },	/* Spinning Pile Driver */
+	{ 0x1b, 0x3d, 28 },	/* in the air */
+	{ 0x1c, 0x3b, 24 },	/* Aerial Russian Slam */
+	{ 0x1d, 0x3f, 14 },	/* Flying Powerbomb's grab hit */
+	{ 0x1e, 0x41, 20 },	/* its slam */
+	{ 0x1f, 0x43, 28 },	/* its slam after the run */
+} ;
+
+/* the timings with ULTIMATE on: the shortest start-up and recovery of the three games before (XvSF/MSHvSF; MvC1's are
+   this game's). Air normals and command normals keep this game's. 0 leaves it as it is */
+static const struct {
+	Uint8	group, no, startup, recovery ;
+} zan_time[] = {
+	{ 7, 2, 14, 0 },	/* standing HP; was 17 */
+	{ 8, 0, 4, 0 }, { 8, 2, 0, 31 },	/* standing LK; was 5. HK recovery; was 32 */
+	{ 9, 1, 9, 0 }, { 9, 2, 13, 0 },	/* crouching MP, HP; was 10, 15 */
+	{ 10, 0, 6, 0 },	/* crouching LK; was 7 */
+	{ Char_Special, 0, 4, 0 }, { Char_Special, 2, 4, 0 },	/* Double Lariat, Quick Double Lariat: XvSF; was 5 */
 } ;
 
 /*==============================================================*/
@@ -969,6 +1161,11 @@ static void zan_set( PLAYER_WORK *pl_w )
 	tbl = ( Uint32 * )( top + tbl[Char_Stand_P] ) ;
 	frame = top + tbl[0] ;
 	frame[4 * 20 + 2] = 4 ;
+	for( i = 0 ; i < sizeof( zan_time ) / sizeof( zan_time[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+		tbl = ( Uint32 * )( top + tbl[zan_time[i].group] ) ;
+		box_retime( pl_w, top + tbl[zan_time[i].no], zan_time[i].startup, zan_time[i].recovery ) ;
+	}
 }
 
 /****************************************************************/

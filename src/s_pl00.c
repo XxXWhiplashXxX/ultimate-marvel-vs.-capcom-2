@@ -1189,7 +1189,7 @@ static void shouryu_init( PLAYER_WORK *pl_w, PL00_LOCAL_W *lw )
 	pl_sp_ef_set( pl_w ) ;
 	pl_w->sjump_flag = 0 ;
 	pl_w->pl_stance = STANCE_STAND ;
-	pl_gauge_add( pl_w, 10 ) ;
+	pl_gauge_add( pl_w, mod_ultimate( PL_RYU ) ? 16 : 10 ) ;	/* mediums mod: as in X-Men vs. Street Fighter */
 	if( ryu_med( pl_w ) ){	/* mediums mod */
 		spd_x = DOT_X( 8.0f ) ;
 		pl_w->spd.y = DOT_Y( 12.0f ) ;
@@ -1294,7 +1294,7 @@ static void tatsu_init( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
-	pl_gauge_add( pl_w, 10 ) ;
+	pl_gauge_add( pl_w, mod_ultimate( PL_RYU ) ? 16 : 10 ) ;	/* mediums mod: as in X-Men vs. Street Fighter */
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->atck_no = ryu_med( pl_w ) ? 59 : pl_w->atck_level + 57 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;

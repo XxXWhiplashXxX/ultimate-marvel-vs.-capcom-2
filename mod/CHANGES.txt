@@ -21,6 +21,8 @@ CHUN-LI
   Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
   recovery and hit stop, the longest block stun and, except for knockdowns,
   the least knockback. Her animations, hitboxes and hit stun stay MvC2's.
+  (Fixed: her faster start-ups now take effect; before, only the recoveries
+  did.)
 - Lightning Legs can also start with down, down-forward, forward + kick; tap the
   kick to keep it going. Tapping to start it still works.
 - Lightning Legs juggles as in that game, and the first hits of Hazan
@@ -39,11 +41,14 @@ WOLVERINE (the one with metal claws)
 - Crouching MK hits harder and no longer knocks down, as in that game.
 - Forward or back + MP next to the opponent throws, on the ground and in the
   air.
-- Attacks that did more damage in that game do it again. The ones that MvC2
-  made stronger stay as they are.
+- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
+  Super Heroes vs. Street Fighter: the most damage and meter, the shortest
+  start-up, recovery and hit stop, the longest block stun and, except for
+  knockdowns, the least knockback. His animations, hitboxes and hit stun stay
+  MvC2's, and so do the timings of his air normals and command normals.
 - His Berserker Barrage and Tornado Claw assists are the medium versions. Drill
   Claw has no strengths, so that assist is the same.
-- His launcher, chains, air knockback, kick throw and snapback stay MvC2's.
+- His launcher, chains and snapback stay MvC2's.
 
 BONE CLAW (Wolverine with bone claws)
 - His medium specials are back, as in X-Men vs. Street Fighter: Tornado Claw
@@ -58,6 +63,10 @@ BONE CLAW (Wolverine with bone claws)
   air.
 - Throws, Weapon X, Berserker Barrage and Tornado Claw do more damage, as in
   that game.
+- He gets Wolverine's improvements from MvC1, X-Men vs. Street Fighter and
+  Marvel Super Heroes vs. Street Fighter (the same start-ups, recoveries, hit
+  stops, block stun and meter), and keeps his extra damage over Wolverine on
+  top of Wolverine's new numbers.
 - His assists are Berserker Barrage and Tornado Claw, both medium, and Sliding
   Claw.
 - His normals, Drill Claw, launcher, chains and knockback stay MvC2's.
@@ -69,8 +78,13 @@ GAMBIT
 - His medium specials are back: Kinetic Card (ground and air), Trick Card and
   Cajun Strike, between the light and the heavy.
 - Forward or back + MP or MK next to the opponent throws. In the air, MK does.
-- Attacks that did more damage in that game do it again. The ones that MvC2
-  made stronger stay as they are.
+- Each attack takes the best of MvC1 and X-Men vs. Street Fighter: the most
+  damage, the shortest start-up, recovery and hit stop, and, except for
+  knockdowns, the least knockback. His animations, hitboxes and hit stun stay
+  MvC2's, and so do the timings of his air normals.
+- His throws, Cajun Strike and Royal Flush hit harder, as in X-Men vs. Street
+  Fighter.
+- Cajun Strike and Cajun Escape build meter when used, as in MvC1.
 - Standing LK and MK knock upward, as in that game.
 - His assists are Kinetic Card, Cajun Slash and Trick Card, all medium. Trick
   Card takes the place of the crouching HP.
@@ -83,12 +97,18 @@ RYU
   the air, and Shoryuken, between the light and the heavy.
 - Forward or back + MP or MK next to the opponent throws. In the air, MP or HP
   does, not HK.
-- Attacks that did more damage in that game do it again. The ones that MvC2
-  made stronger stay as they are.
-- Standing LP, standing LK, crouching LP and his air LP, LK and MK start
-  faster. Air HP stays out longer.
-- Standing MP reaches further and knocks back as in that game, and air MP pops
-  the opponent up.
+- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
+  Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
+  recovery and hit stop, the longest block stun and, except for knockdowns,
+  the least knockback. His animations, hitboxes and hit stun stay MvC2's, and
+  so do the timings of his air normals, step punch and hop kick. (His air
+  normals and standing MP no longer have version 1.4's own changes.)
+- His throws and his medium and heavy Shoryuken hit harder, as in X-Men vs.
+  Street Fighter. Shoryuken and his air Hadoukens recover faster, and
+  Shoryuken and Tatsumaki on the ground build more meter when used.
+- Shinkuu Hadouken hits harder and more often, and recovers faster in the air.
+  Shinkuu Tatsumaki does the damage it did in MvC1.
+- Air MP pops the opponent up, as in the older games.
 - His assists are Shoryuken, Hadouken and Tatsumaki, all medium.
 - His launcher, chains, snapback and other air knockback stay MvC2's.
 - Ken and Akuma mode are left out.
@@ -102,10 +122,14 @@ ZANGIEF
 - His medium specials are back: Spinning Pile Driver (ground and air),
   Banishing Flat, Flying Powerbomb and Aerial Russian Slam, between the light
   and the heavy.
-- Attacks that did more damage in that game do it again: his standing normals,
-  crouching LP and MK, air MP and MK, the stomp, the dive and the last slam of
-  Final Atomic Buster. The ones that MvC2 made stronger stay as they are.
-- Standing LP recovers faster.
+- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
+  Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
+  recovery and hit stop, the longest block stun and, except for knockdowns,
+  the least knockback. His throws, Spinning Pile Driver, Flying Powerbomb and
+  Aerial Russian Slam hit as hard as in X-Men vs. Street Fighter, and Final
+  Atomic Buster as in Marvel Super Heroes vs. Street Fighter. His animations,
+  hitboxes and hit stun stay MvC2's, and so do the timings of his air normals
+  and command normals.
 - His Flying Powerbomb and Aerial Russian Slam assists are the medium versions.
   Double Lariat has no strengths, so that assist is the same.
 - His launcher, chains, air knockback and snapback stay MvC2's.
@@ -261,8 +285,9 @@ NEXT VERSION
 - UNFLY FIX: no more "unfly mode".
 - The coin button (Back on a controller) taunts in the Dreamcast version.
 - EASY CROSSOVER: forward + assist while blocking is a crossover counter.
-- Zangief: MvC1's MP grab, stomp and dive, his medium specials, his MvC1
-  damage and medium assists.
+- Zangief: MvC1's MP grab, stomp and dive, his medium specials and medium
+  assists. Each attack takes the best numbers of his three older games
+  (damage, start-up, recovery, hit stop, block stun, knockback).
 - With MP AND MK off, the changed characters keep MvC2's 4-button commands.
 - Both Wolverines: the dive kick is down + MK, a medium, and from a super jump it
   goes on to HP or HK on a hit.

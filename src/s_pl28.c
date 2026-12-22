@@ -1571,7 +1571,7 @@ static void strike_init( PLAYER_WORK *pl_w )
 {
 	pl_w->atck_no = pl28_at_strike ;
 	HIT_RESET( pl_w ) ;
-	strike_jump_set( pl_w, 0 ) ;
+	strike_jump_set( pl_w, mod_ultimate( PL_GAMBIT ) ? 10 : 0 ) ;	/* mediums mod: meter, as in the first Marvel vs. Capcom */
 }
 
 /*--------------------------------------------------------------*/
@@ -1864,7 +1864,7 @@ static void escape_init( PLAYER_WORK *pl_w )
 {
 	pl_w->atck_no = pl28_at_escape ;
 	HIT_RESET( pl_w ) ;
-	strike_jump_set( pl_w, 0 ) ;
+	strike_jump_set( pl_w, mod_ultimate( PL_GAMBIT ) ? 10 : 0 ) ;	/* mediums mod: meter, as in the first Marvel vs. Capcom */
 }
 
 /*--------------------------------------------------------------*/
