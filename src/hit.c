@@ -182,6 +182,8 @@ static void hit_set( PLAYER_WORK *at_w, PLAYER_WORK *dm_w, Uint16 no )
 /*			The hit's data, for the attacker and for the		*/
 /*			one it hit											*/
 /*==============================================================*/
+extern void mod_cmd_shot_hit( PLAYER_WORK *at_w ) ;	/* mediums mod: pl_act.c */
+
 static void hit_data_set( PLAYER_WORK *at_w, PLAYER_WORK *dm_w )
 {
 	HIT_DATA *hd ;
@@ -201,6 +203,7 @@ static void hit_data_set( PLAYER_WORK *at_w, PLAYER_WORK *dm_w )
 			ow->hit_flag = at_w->hit_flag ;
 			ow->em_w = dm_w ;
 		}
+		else mod_cmd_shot_hit( at_w ) ;	/* mediums mod */
 	}
 	if( !( dm_w->dm_flag & HIT_PL ) ){
 		hd = at_w->hit_data_tbl ;

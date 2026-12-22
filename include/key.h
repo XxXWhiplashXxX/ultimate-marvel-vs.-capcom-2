@@ -42,6 +42,7 @@
 #define MOD_SW_RAPID	0	/* mod_switch's: light, light gives another light (with KEY_NO_LL) */
 #define MOD_SW_KK_JUMP	1	/* two kicks super jump */
 #define MOD_SW_NO_MED	2	/* the medium buttons are switched off: the ultimate versions keep MvC2's 4-button commands */
+#define MOD_SW_TAUNT	3	/* the coin button is held: the home game's taunt */
 #define KEY_EXTRA	0x000f	/* all the bits the mod adds */
 /* the light's bit from its medium or from its REAL bit */
 #define KEY_MED_ADD( w )	( ( w ) | ( ( w ) & KEY_MP ) << 6 | ( ( w ) & KEY_MK ) << 4 | ( ( w ) & KEY_LP_REAL ) << 8 | ( ( w ) & KEY_LK_REAL ) << 6 )

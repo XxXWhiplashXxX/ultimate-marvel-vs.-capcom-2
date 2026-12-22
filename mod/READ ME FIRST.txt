@@ -14,7 +14,7 @@ DEFAULT CONTROLLER LAYOUT (change it in F1 > CONTROLS)
 X  = light punch    Y  = medium punch    RT = heavy punch
 A  = light kick     B  = medium kick     LT = heavy kick
 RB = assist 1       LB = assist 2
-Back = coin (arcade)
+Back = coin (arcade), taunt (Dreamcast)
 
 PLAYING.md is the original project's guide, so the controls it lists are different from this mod's.
 

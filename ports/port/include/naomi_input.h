@@ -17,6 +17,7 @@ enum {
     JVS_RAPID = 0x10000,    /* light, light gives another light */
     JVS_KK_JUMP = 0x20000,  /* two kicks super jump */
     JVS_NO_MED = 0x40000,   /* the medium buttons are switched off */
+    JVS_TAUNT = 0x80000,    /* the player's coin button is held: a taunt on the Dreamcast, which takes no coins */
     JVS_MP = 0x0008, JVS_MK = 0x0004,       /* mediums mod: medium punch and kick (the same bits as KEY_MP, KEY_MK) */
 };
 

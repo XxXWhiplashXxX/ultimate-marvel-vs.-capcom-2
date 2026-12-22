@@ -56,6 +56,8 @@ static Uint8 com_hold_retry( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint1
 static int med_pair_ck( Uint16 word, Uint16 sw );	/* mediums mod */
 extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
 extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_cmd_cancel_ok( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_act.c, F1's COMMAND CANCEL */
+extern Uint8 mod_cmd_stance( PLAYER_WORK *pl_w ) ;
 #define MOD_AIR_CANCEL	0x18	/* mediums mod: F1's AIR CANCEL, on the first Abyss's bit (no one picks him) */
 static Uint8 com_sw_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 com_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
@@ -720,7 +722,7 @@ Uint8 pl_chouhatsu_ck( PLAYER_WORK *pl_w, Uint8 no )
 		if( !pl_w->cpu_sp_flag || pl_w->cpu_sp_flag && pl_w->cpu_sp_no != no ) return 0 ;
 	} else {
 #ifdef TARGET_DC	/* start alone is the pause: the taunt is start and light kick */
-		if( !( pl_w->pl_new_lvbt & KEY_LK ) ) return 0 ;
+		if( !( pl_w->pl_new_lvbt & KEY_LK ) && !mod_switch( pl_w->pl_no, MOD_SW_TAUNT ) ) return 0 ;	/* mediums mod: or the coin button alone */
 #endif
 		if( !( pl_w->pl_now_lvbt & KEY_START ) ) return 0 ;
 	}
@@ -1170,6 +1172,7 @@ static Uint8 com_sw_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw 
 static Uint8 com_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw )
 {
 	Uint16 attr = com[1] ;
+	Uint8 stance ;
 
 	if( !( attr & COM_FREE ) ){
 		if( ( attr & COM_ATCK_NG ) && ( pl_w->cg_atck_flag & CG_ATCK_ALL ) ) return 0 ;
@@ -1181,8 +1184,12 @@ static Uint8 com_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw )
 			if( !sp_ok_ck( pl_w ) ) return 0 ;
 		}
 	}
-	if( ( attr & COM_AIR ) && pl_w->pl_stance != STANCE_AIR ) return 0 ;
-	if( ( attr & COM_GROUND ) && pl_w->pl_stance == STANCE_AIR ) return 0 ;
+	/* mediums mod: a hop is in the air for a command normal's cancel, whatever its stance says */
+	stance = pl_w->pl_stance ;
+	if( mod_cmd_cancel_ok( pl_w ) ) stance = mod_cmd_stance( pl_w ) ;
+	if( ( attr & COM_AIR ) && stance != STANCE_AIR ) return 0 ;
+	if( ( attr & COM_GROUND ) && stance == STANCE_AIR ) return 0 ;
+	pl_w->pl_stance = stance ;
 	cw->step = 0 ;
 	cw->sw = sw ;
 	return 1 ;
@@ -1206,12 +1213,12 @@ Uint8 sp_ok_ck( PLAYER_WORK *pl_w )
 	if( pl_w->sp_ng_timer ) return 0 ;
 	if( pl_w->atck_ng_timer ) return 0 ;
 	if( ( pl_w->act_st == N_GUARD || pl_w->act_st == N_AIR_GUARD ) && pl_w->guard_timer ) return 0 ;
-	if( pl_w->cg_atck_flag & CG_ATCK_NG ) return 0 ;
+	if( pl_w->cg_atck_flag & CG_ATCK_NG && !mod_cmd_cancel_ok( pl_w ) ) return 0 ;	/* mediums mod: COMMAND CANCEL */
 	if( pl_w->routine_1 != PL_NORM ) return 0 ;
 	if( pl_w->act_st == N_SPECIAL ) return 0 ;
 	if( pl_w->act_st == N_CHANGE ) return 0 ;
 	if( pl_w->target_w->fly_screen_flag ) return 0 ;
-	if( pl_w->pl_stance == STANCE_AIR ){
+	if( ( mod_cmd_cancel_ok( pl_w ) ? mod_cmd_stance( pl_w ) : pl_w->pl_stance ) == STANCE_AIR ){	/* mediums mod */
 		if( !( pl_w->pos.y > pl_w->ground_y ) ) return 0 ;
 		if( !( pl_w->pos.y < scr_work.stage_top + -DOT_Y( 32.0f ) ) ) return 0 ;
 	}
@@ -1246,7 +1253,7 @@ Uint8 sp_ok_hyper_ck( PLAYER_WORK *pl_w )
 	if( pl_w->sp_ng_timer ) return 0 ;
 	if( pl_w->atck_ng_timer ) return 0 ;
 	if( ( pl_w->act_st == N_GUARD || pl_w->act_st == N_AIR_GUARD ) && pl_w->guard_timer ) return 0 ;
-	if( pl_w->cg_atck_flag & CG_ATCK_NG ) return 0 ;
+	if( pl_w->cg_atck_flag & CG_ATCK_NG && !mod_cmd_cancel_ok( pl_w ) ) return 0 ;	/* mediums mod: COMMAND CANCEL */
 	if( pl_w->routine_1 != PL_NORM ) return 0 ;
 	if( pl_w->act_st == N_SUPER ) return 0 ;
 	if( pl_w->act_st == N_CHANGE ) return 0 ;
@@ -1256,7 +1263,7 @@ Uint8 sp_ok_hyper_ck( PLAYER_WORK *pl_w )
 		} else if( !pl_w->cancel_timer ) return 0 ;
 	}
 	if( pl_w->target_w->fly_screen_flag ) return 0 ;
-	if( pl_w->pl_stance == STANCE_AIR ){
+	if( ( mod_cmd_cancel_ok( pl_w ) ? mod_cmd_stance( pl_w ) : pl_w->pl_stance ) == STANCE_AIR ){	/* mediums mod */
 		if( !( pl_w->pos.y > pl_w->ground_y ) ) return 0 ;
 		if( !( pl_w->pos.y < scr_work.stage_top + -DOT_Y( 32.0f ) ) ) return 0 ;
 	}

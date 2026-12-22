@@ -152,6 +152,8 @@ static Sint32 port_left_tbl[8][8] = {
 /* the pad's six buttons, and what each can be set to do */
 static Uint16 key_bit_tbl[6] = { KEY_LP, KEY_HP, KEY_LK, KEY_HK, KEY_A1, KEY_A2 } ;
 
+extern int mod_switch( int side, int which ) ;	/* mediums mod: the port's (nl_am.c) */
+
 static Uint16 key_func_tbl[12] = {
 	KEY_LP, KEY_HP, KEY_LK, KEY_HK, KEY_A1, KEY_A2,
 	KEY_PUNCH, KEY_KICK, KEY_LIGHT, KEY_HEAVY, KEY_ASSIST, KEY_START | KEY_LK
@@ -1366,6 +1368,7 @@ void pl_sw_config_sub( int side )
 	pl_work[side].pad_sw.old = pl_work[side].pad_sw.now ;
 	sw |= sw_work[side].now & ( KEY_START | KEY_LEVER | KEY_MEDIUM ) ;	/* mediums mod: the mediums go straight through */
 	if( port_peri[side]->on & PDD_DGT_NO_LL ) sw |= KEY_NO_LL ;	/* mediums mod: the side's own switch */
+	if( mod_switch( side, MOD_SW_TAUNT ) ) sw |= KEY_START ;	/* mediums mod: the coin button taunts; the pause reads sw_work, so it stays shut */
 	pl_work[side].pad_sw.now = KEY_MED_WORD( sw ) ;
 	pl_work[side].pad_sw.on = ~pl_work[side].pad_sw.old & pl_work[side].pad_sw.now ;
 	pl_work[side].pad_sw.on = KEY_MED_ADD( pl_work[side].pad_sw.on ) ;	/* mediums mod: a light pressed while its medium is held, or the other way round, is a press too */
@@ -1392,6 +1395,7 @@ void pl_sw_config_sub2( int side )
 	pl_work[side].pad_sw.old = pl_work[side].pad_sw.now ;
 	sw |= sw_work[side].now & ( KEY_START | KEY_LEVER | KEY_MEDIUM ) ;	/* mediums mod: the mediums go straight through */
 	if( port_peri[side]->on & PDD_DGT_NO_LL ) sw |= KEY_NO_LL ;	/* mediums mod: the side's own switch */
+	if( mod_switch( side, MOD_SW_TAUNT ) ) sw |= KEY_START ;	/* mediums mod: the coin button taunts; the pause reads sw_work, so it stays shut */
 	pl_work[side].pad_sw.now = KEY_MED_WORD( sw ) ;
 	pl_work[side].pad_sw.on = ~pl_work[side].pad_sw.old & pl_work[side].pad_sw.now ;
 	pl_work[side].pad_sw.on = KEY_MED_ADD( pl_work[side].pad_sw.on ) ;	/* mediums mod: a light pressed while its medium is held, or the other way round, is a press too */

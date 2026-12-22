@@ -17,8 +17,10 @@ CHUN-LI
 - Head stomp is down + MK in the air, as in that game, not down + HK.
 - Forward or back + MP next to the opponent throws, on the ground and in the
   air.
-- All damage is that game's. Most of it goes up; throws (16 to 14) and the head
-  stomp (10 to 8) go down.
+- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
+  Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
+  recovery and hit stop, the longest block stun and, except for knockdowns,
+  the least knockback. Her animations, hitboxes and hit stun stay MvC2's.
 - Lightning Legs can also start with down, down-forward, forward + kick; tap the
   kick to keep it going. Tapping to start it still works.
 - Lightning Legs juggles as in that game, and the first hits of Hazan
@@ -32,8 +34,8 @@ WOLVERINE (the one with metal claws)
 - HP chains into HK again, on the ground and in the air.
 - Drill Claw is any punch and any kick of different strengths together: LK+MP,
   MK+HP, HK+LP, LP+MK, MP+HK or HP+LK.
-- His dive kick, down + HK high in the air, falls as fast as in that game. It
-  still has to be blocked standing.
+- His dive kick is a medium, down + MK high in the air, not down + HK. It falls
+  as fast as in that game and still has to be blocked standing.
 - Crouching MK hits harder and no longer knocks down, as in that game.
 - Forward or back + MP next to the opponent throws, on the ground and in the
   air.
@@ -180,6 +182,54 @@ normals in MvC2, whiffed ones too, and still does. AIR CANCEL in F1 > ULTIMATE
 turns it off; online, the host's is used.
 
 
+ORIGINAL COMMANDS
+Command normals that MvC2 moved to HP, HK or LK for want of medium buttons are
+back on the commands of their older games:
+- Akuma: overhead punch forward + MP, overhead kick forward + MK.
+- Ken: overhead kick forward + MK.
+- Sakura: Flower Kick forward + MK.
+- Charlie: sobat back or forward + MK, step kick back or forward + HK.
+- Guile: sobat back or forward + MK, knee bazooka back or forward + LK, as in
+  Super Street Fighter II Turbo.
+- Zangief: double knee down + MK in the air.
+- War Machine, Iron Man, Shuma-Gorath: dive down + MK in the air.
+- Psylocke: cartwheel kick forward + MK.
+The old command does the plain normal. With MP AND MK off, all of these are on
+MvC2's commands again.
+
+
+HALF-STEP CHAINS
+A command normal (a normal with a direction, such as Ryu's forward + MP) counts
+as a half step in a chain:
+- a normal goes on to the command normal on its own button (MP, then forward +
+  MP),
+- the command normal goes on to whatever a normal of its strength could (then
+  HP or HK), on a hit or a block.
+Each character keeps their own kind of chain. Who can't go from LP to LK or
+from HP to HK still can't, and who chains only from lights gets a medium or
+its command normal, not both. A command normal never goes back to one of the
+same strength or less, so chains don't loop.
+With MP AND MK on, a heavy never goes into a command normal that counts as a
+medium (HK doesn't go into Ryu's forward + MK).
+Command normals that were mediums in the older games and are on HP or HK in
+MvC2 count as mediums, also for characters whose own switch is off.
+A command normal that starts on the ground and hops, such as Ryu's forward +
+MK, still counts as grounded: whatever it goes on to starts from the floor.
+Ruby Heart's launcher (down-forward + HK) is none of her normals, so it counts
+as a command normal on HK.
+HALF-STEP CHAINS in F1 > ULTIMATE turns it off; online, the host's is used.
+Players only, not the computer.
+
+
+COMMAND CANCEL
+Command normals cancel into special moves and hyper combos at any time: on a
+hit, on a block and when they miss. One that starts on the ground and hops
+drops to the floor and does the grounded move; one done in a jump goes into
+the special moves and hyper combos the character can do in the air.
+COMMAND CANCEL in F1 > ULTIMATE turns it off, by itself; online, the host's is
+used. Players only, not the computer.
+
+
 TWEAKS
 - MP AND MK: medium punch and medium kick have their own buttons.
   With MP AND MK off, the characters above keep MvC2's 4-button commands
@@ -189,26 +239,38 @@ TWEAKS
 - 2 KICKS JUMP: any two kicks together super jump.
 - ASSIST NAMES: character select writes each assist's actual move on its
   plate.
+- COIN / TAUNT: in the Dreamcast version, the coin button (Back on a
+  controller) taunts. Start + light kick still does too.
 
 
 VERSIONS
 
 NEXT VERSION
 - AIR CANCEL: air normals cancel into air dashes and air jumps on hit or block.
+- Akuma, Ken, Sakura, Charlie, Guile, Zangief, War Machine, Iron Man,
+  Shuma-Gorath and Psylocke have command normals back on their original
+  buttons.
+- HALF-STEP CHAINS: command normals fit between the normals of a chain (MP,
+  forward + MP, HP).
+- COMMAND CANCEL: command normals cancel into special moves and hyper combos,
+  even when they miss.
 - ASSIST NAMES look like the game: each move is written on its plate, in the
   plate's own silver, angle and black letters, instead of a box over it.
 - RECOVERY: OFF, EASY (hold HP or HK to tech, the stick picks the roll) or
   FIGHTERZ (Dragon Ball FighterZ's air and ground recovery).
 - UNFLY FIX: no more "unfly mode".
+- The coin button (Back on a controller) taunts in the Dreamcast version.
 - EASY CROSSOVER: forward + assist while blocking is a crossover counter.
 - Zangief: MvC1's MP grab, stomp and dive, his medium specials, his MvC1
   damage and medium assists.
 - With MP AND MK off, the changed characters keep MvC2's 4-button commands.
-- Both Wolverines: from a super jump, the dive kick goes on to HP or HK on a hit,
-  as a medium does.
+- Both Wolverines: the dive kick is down + MK, a medium, and from a super jump it
+  goes on to HP or HK on a hit.
 - Gambit: the light Kinetic Card comes out sooner, so it combos after standing HK.
 - Chun-Li: Shichisei Ranka's seven stars are white again, and the
   screen goes black from the grab to the last hit, as in MvC1.
+- Chun-Li: each attack takes the best numbers of her three older games
+  (damage, start-up, recovery, hit stop, block stun, knockback).
 
 1.4
 - The mod is now called Ultimate Marvel vs. Capcom 2.

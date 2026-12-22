@@ -262,8 +262,10 @@ static const struct {
 	{ 0x54, { 6, 1, 0x10, 0x10, 0, 6, 0x14, 0, 0x1a, 5, 0x80, 3, 4, 0x0b, 2, 0x0a, 0x2d, 0x2e, 4, 1, 0, 0, 0, 0x1e, 0, 6, 0, 0 } },	/* in the air */
 } ;
 
-/* where Marvel vs. Capcom's attack rows differ: the row, the byte of its HIT_DATA and that game's value. The launcher, the
-   snapback and the tag kick stay this game's */
+/* her attack rows with ULTIMATE on: the row, the byte of its HIT_DATA and the value. Each is the best of Marvel vs. Capcom,
+   X-Men vs. Street Fighter and Marvel Super Heroes vs. Street Fighter: the most damage, the shortest hit stop, the longest
+   guard stun and, but for knock-downs, the least knock-back. The hit stun, the launcher, the snapback and the tag kick
+   stay this game's */
 #define R_DAMAGE	0
 #define R_TYPE	1
 #define R_STUN	4
@@ -277,56 +279,138 @@ static const struct {
 static const struct {
 	Uint8	no, at, val ;
 } chun_val[] = {
-	{ 0x00, R_DAMAGE, 4 },	/* standing normals; was 3 */
-	{ 0x01, R_DAMAGE, 7 },	/* was 6 */
-	{ 0x02, R_DAMAGE, 13 },	/* was 12 */
-	{ 0x03, R_DAMAGE, 4 },	/* was 3 */
-	{ 0x04, R_DAMAGE, 8 },	/* was 6 */
-	{ 0x05, R_DAMAGE, 13 },	/* was 12 */
-	{ 0x06, R_DAMAGE, 4 },	/* crouching; was 3 */
-	{ 0x07, R_DAMAGE, 7 },	/* was 6 */
-	{ 0x09, R_DAMAGE, 4 },	/* was 3 */
-	{ 0x0a, R_DAMAGE, 9 },	/* was 6 */
-	{ 0x0b, R_DAMAGE, 13 },	/* was 12 */
+	{ 0x00, R_DAMAGE, 4 },	/* Standing LP: MvC1; MvC2 3 */
+	{ 0x01, R_DAMAGE, 7 },	/* Standing MP: MSHvSF/MvC1; MvC2 6 */
+	{ 0x01, R_STOP, 10 },	/* Standing MP: XvSF/MSHvSF; MvC2 11 */
+	{ 0x02, R_DAMAGE, 13 },	/* Standing HP: MvC1; MvC2 12 */
+	{ 0x02, R_STOP, 10 },	/* Standing HP: XvSF/MSHvSF; MvC2 12 */
+	{ 0x03, R_DAMAGE, 4 },	/* Standing LK: MvC1; MvC2 3 */
+	{ 0x03, R_POWER, 3 },	/* was 4 */
+	{ 0x03, R_VECTOR, 0 },	/* standing LK and MK knock upward; was 24 */
+	{ 0x04, R_DAMAGE, 8 },	/* Standing MK: MvC1; MvC2 6 */
+	{ 0x04, R_STOP, 10 },	/* Standing MK: XvSF/MSHvSF; MvC2 11 */
+	{ 0x04, R_VECTOR, 0 },	/* was 26 */
+	{ 0x05, R_DAMAGE, 13 },	/* Standing HK: MSHvSF/MvC1; MvC2 12 */
+	{ 0x05, R_STOP, 10 },	/* was 12 */
+	{ 0x06, R_DAMAGE, 4 },	/* Crouching LP: MvC1; MvC2 3 */
+	{ 0x07, R_DAMAGE, 7 },	/* Crouching MP: MSHvSF/MvC1; MvC2 6 */
+	{ 0x07, R_STOP, 10 },	/* Crouching MP: XvSF/MSHvSF; MvC2 11 */
+	{ 0x08, R_STOP, 10 },	/* Crouching HP: XvSF/MSHvSF; MvC2 12 */
+	{ 0x09, R_DAMAGE, 4 },	/* Crouching LK: MvC1; MvC2 3 */
+	{ 0x0a, R_DAMAGE, 9 },	/* Crouching MK: MvC1; MvC2 6 */
+	{ 0x0a, R_DOWN, 9 },	/* was 0 */
+	{ 0x0a, R_STOP, 10 },	/* Crouching MK: XvSF/MSHvSF; MvC2 11 */
+	{ 0x0a, R_TYPE, 0 },	/* crouching MK doesn't knock down; was 4 */
+	{ 0x0b, R_DAMAGE, 13 },	/* Crouching HK (sweep): MvC1; MvC2 12 */
 	{ 0x0b, R_JUG, 100 },	/* was 90 */
-	{ 0x0d, R_DAMAGE, 7 },	/* was 6 */
-	{ 0x0e, R_DAMAGE, 13 },	/* was 12 */
-	{ 0x0f, R_DAMAGE, 4 },	/* was 3 */
-	{ 0x10, R_DAMAGE, 8 },	/* was 6 */
-	{ 0x12, R_DAMAGE, 14 },	/* the axe kick; was 12 */
-	{ 0x13, R_DAMAGE, 8 },	/* head stomp; was 10 */
-	{ 0x19, R_DAMAGE, 7 },	/* the jumping HK's two halves; was 6 */
-	{ 0x1a, R_DAMAGE, 13 },	/* was 8 */
-	{ 0x20, R_DAMAGE, 14 },	/* throws; was 16 */
+	{ 0x0b, R_STOP, 10 },	/* Crouching HK (sweep): XvSF/MSHvSF; MvC2 12 */
+	{ 0x0d, R_DAMAGE, 7 },	/* Jumping MP: MvC1; MvC2 6 */
+	{ 0x0e, R_DAMAGE, 13 },	/* Jumping HP: MvC1; MvC2 12 */
+	{ 0x0e, R_POWER, 8 },	/* Jumping HP: XvSF/MSHvSF; MvC2 12 */
+	{ 0x0e, R_STOP, 10 },	/* Jumping HP: XvSF/MSHvSF; MvC2 12 */
+	{ 0x0f, R_DAMAGE, 4 },	/* Jumping LK: MvC1; MvC2 3 */
+	{ 0x10, R_DAMAGE, 8 },	/* Jumping MK: MvC1; MvC2 6 */
+	{ 0x12, R_DAMAGE, 14 },	/* Down-back + HK, axe kick (Kaku Kyaku Raku): MvC1; MvC2 12 */
+	{ 0x12, R_STOP, 10 },	/* Down-back + HK, axe kick (Kaku Kyaku Raku): XvSF/MSHvSF; MvC2 12 */
+	{ 0x13, R_STOP, 10 },	/* Jumping down + HK, head stomp: XvSF/MSHvSF; MvC2 12 */
+	{ 0x14, R_DAMAGE, 13 },	/* Forward + HK (Kaku Yoku Da). Air in MvC2, ground and mid in MvC1/MSHvSF: verify: MSHvSF/MvC1; MvC2 12 */
+	{ 0x14, R_GUARD_TIME, 18 },	/* Forward + HK (Kaku Yoku Da). Air in MvC2, ground and mid in MvC1/MSHvSF: verify: MSHvSF/MvC1; MvC2 14 */
+	{ 0x19, R_DAMAGE, 7 },	/* Jumping HK, first hit: MvC1; MvC2 6 */
+	{ 0x19, R_GUARD_TIME, 18 },	/* Jumping HK, first hit: XvSF/MSHvSF; MvC2 14 */
+	{ 0x19, R_STOP, 10 },	/* Jumping HK, first hit: XvSF/MSHvSF; MvC2 12 */
+	{ 0x1a, R_DAMAGE, 13 },	/* Jumping HK, second hit (MvC2 uses this one): MSHvSF/MvC1; MvC2 8 */
+	{ 0x20, R_DAMAGE, 22 },	/* Ground throw: XvSF; MvC2 16 */
 	{ 0x20, R_STUN, 4 },	/* was 0 */
-	{ 0x21, R_DAMAGE, 14 },	/* was 16 */
+	{ 0x21, R_DAMAGE, 22 },	/* Air throw: XvSF; MvC2 16 */
 	{ 0x21, R_STUN, 4 },	/* was 0 */
-	{ 0x30, R_DAMAGE, 15 },	/* Kikouken; was 12 */
-	{ 0x33, R_DAMAGE, 8 },	/* Tenshoukyaku; was 6 */
-	{ 0x34, R_DAMAGE, 8 },	/* was 7 */
-	{ 0x37, R_DAMAGE, 8 },	/* was 5 */
-	{ 0x38, R_DAMAGE, 8 },	/* was 5 */
-	{ 0x39, R_DAMAGE, 20 },	/* Sen'en Shuu; was 16 */
-	{ 0x3b, R_DAMAGE, 20 },	/* was 16 */
-	{ 0x40, R_DAMAGE, 5 },	/* Kikoushou; was 4 */
-	{ 0x41, R_DAMAGE, 28 },	/* was 20 */
+	{ 0x30, R_DAMAGE, 15 },	/* Kikouken, light: MvC1; MvC2 12 */
+	{ 0x30, R_STOP, 4 },	/* Kikouken, light: XvSF/MSHvSF; MvC2 6 */
+	{ 0x33, R_DAMAGE, 8 },	/* Tenshoukyaku light, kicks: XvSF/MvC1; MvC2 6 */
+	{ 0x34, R_DAMAGE, 8 },	/* Tenshoukyaku light, last kick: XvSF/MSHvSF/MvC1; MvC2 7 */
+	{ 0x34, R_STOP, 8 },	/* Tenshoukyaku light, last kick: XvSF/MSHvSF; MvC2 12 */
+	{ 0x36, R_STOP, 8 },	/* Tenshoukyaku medium, last kick: XvSF/MSHvSF; MvC2 12 */
+	{ 0x37, R_DAMAGE, 8 },	/* Tenshoukyaku heavy, kicks: XvSF/MvC1; MvC2 5 */
+	{ 0x38, R_DAMAGE, 8 },	/* Tenshoukyaku heavy, last kick: XvSF/MSHvSF/MvC1; MvC2 5 */
+	{ 0x38, R_STOP, 8 },	/* Tenshoukyaku heavy, last kick: XvSF/MSHvSF; MvC2 12 */
+	{ 0x39, R_DAMAGE, 20 },	/* Sen'en Shuu light: MvC1; MvC2 16 */
+	{ 0x3b, R_DAMAGE, 20 },	/* Sen'en Shuu heavy: MvC1; MvC2 16 */
+	{ 0x3b, R_VECTOR, 28 },	/* was 26 */
+	{ 0x3c, R_VECTOR, 28 },	/* was 26 */
+	{ 0x3d, R_VECTOR, 28 },	/* was 26 */
+	{ 0x3e, R_VECTOR, 28 },	/* was 26 */
+	{ 0x40, R_DAMAGE, 8 },	/* Kikoushou, hits: XvSF; MvC2 4 */
+	{ 0x41, R_DAMAGE, 28 },	/* Kikoushou, last hit: MvC1; MvC2 20 */
+	{ 0x43, R_DAMAGE, 7 },	/* Senretsukyaku, kicks: XvSF; MvC2 4 */
+	{ 0x43, R_POWER, 0 },	/* Senretsukyaku, kicks: XvSF/MSHvSF; MvC2 4 */
+	{ 0x44, R_DAMAGE, 7 },	/* Senretsukyaku, low kicks: XvSF; MvC2 4 */
+	{ 0x44, R_POWER, 0 },	/* Senretsukyaku, low kicks: XvSF/MSHvSF; MvC2 7 */
+	{ 0x45, R_DAMAGE, 7 },	/* Senretsukyaku, kicks (mashing): XvSF; MvC2 4 */
 	{ 0x46, R_GUARD_TIME, 16 },	/* Senretsu Kyaku's last kick; was 0 */
-	{ 0x4b, R_TYPE, 1 },	/* Hazan Tenshoukyaku; was 65 */
+	{ 0x46, R_STOP, 12 },	/* Senretsukyaku, last kick: XvSF/MSHvSF; MvC2 16 */
+	{ 0x4b, R_DAMAGE, 10 },	/* Hazan Tenshoukyaku, kicks: XvSF; MvC2 6 */
 	{ 0x4b, R_POWER, 0 },	/* was 5 */
-	{ 0x4c, R_DAMAGE, 14 },	/* was 10 */
+	{ 0x4b, R_TYPE, 1 },	/* Hazan Tenshoukyaku; was 65 */
+	{ 0x4c, R_DAMAGE, 14 },	/* Hazan Tenshoukyaku, last kick: MvC1; MvC2 10 */
+	{ 0x4c, R_STOP, 10 },	/* Hazan Tenshoukyaku, last kick: XvSF/MSHvSF; MvC2 12 */
 	{ 0x4c, R_TYPE, 2 },	/* was 66 */
 	{ 0x4d, R_JUG, 90 },	/* Hyakuretsukyaku; was 10 */
 	{ 0x4e, R_JUG, 90 },	/* was 10 */
 	{ 0x4f, R_JUG, 90 },	/* was 10 */
+	{ 0x4f, R_VECTOR, 29 },	/* was 30 */
+	{ 0x51, R_VECTOR, 30 },	/* was 29: the two are the other way round there */
 	{ 0x53, R_JUG, 90 },	/* was 10 */
 	{ 0x54, R_JUG, 90 },	/* was 10 */
 	{ 0x55, R_JUG, 90 },	/* was 10 */
-	{ 0x59, R_DAMAGE, 14 },	/* the palm shot; was 12 */
+	{ 0x59, R_DAMAGE, 14 },	/* Forward + HP palm, part 3 (MvC2: the palm shot): MvC1; MvC2 12 */
 	{ 0x59, R_JUG, 90 },	/* was 50 */
+	{ 0x5a, R_DAMAGE, 12 },	/* Forward + HP palm, part 4: MSHvSF; MvC2 8 */
 	{ 0x5a, R_JUG, 90 },	/* was 60 */
-	{ 0x63, R_TYPE, 1 },	/* Hazan Tenshoukyaku's first kicks; was 65 */
 	{ 0x63, R_POWER, 0 },	/* was 10 */
+	{ 0x63, R_TYPE, 1 },	/* Hazan Tenshoukyaku's first kicks; was 65 */
 } ;
+
+
+/* her animations' timings with ULTIMATE on: the shortest start-up (to the first frame that can hit) and recovery (after
+   the last) of those games, her pictures and boxes staying this game's. 0 leaves it as it is */
+static const struct {
+	Uint8	group, no, startup, recovery ;
+} chun_time[] = {
+	{ 7, 0, 0, 6 }, { 7, 1, 4, 10 }, { 7, 2, 0, 14 },	/* standing punches */
+	{ 8, 0, 0, 6 }, { 8, 1, 0, 6 }, { 8, 2, 7, 8 },	/* standing kicks */
+	{ 9, 0, 0, 4 }, { 9, 1, 0, 6 }, { 9, 2, 0, 8 },	/* crouching punches */
+	{ 10, 0, 4, 6 }, { 10, 1, 0, 8 }, { 10, 2, 8, 0 },	/* crouching kicks */
+	{ 11, 1, 0, 6 }, { 11, 2, 0, 12 },	/* jumping punches */
+	{ 12, 0, 0, 4 }, { 12, 1, 0, 6 }, { 12, 2, 0, 4 },	/* jumping kicks */
+	{ Char_Special, 1, 3, 0 }, { Char_Special, 2, 3, 0 }, { Char_Special, 3, 3, 0 },	/* Tenshoukyaku */
+	{ Char_Special, 5, 0, 21 },	/* Sen'en Shuu, medium */
+	{ Char_Super, 5, 20, 0 },	/* Senretsukyaku */
+} ;
+
+/*==============================================================*/
+/*			Take frames off an animation's start-up or recovery	*/
+/*			until they are as long as asked; again does nothing	*/
+/*==============================================================*/
+static void chun_retime( Uint8 *top, Uint8 *fr, int startup, int recovery )
+{
+	int n, k, t, first, last, cut ;
+
+	for( n = 0 ; n < 200 && !( fr[n * 20 + 3] & END_OF_DATA ) ; n ++ ) ;
+	n ++ ;	/* the frames, to the last */
+	first = last = -1 ;
+	for( k = 0 ; k < n ; k ++ ) if( fr[k * 20 + 10] & ATK ){ if( first < 0 ) first = k ; last = k ; }
+	if( first < 0 ) return ;
+	if( startup ){
+		for( t = 0, k = 0 ; k < first ; k ++ ) t += fr[k * 20 + 2] ;
+		cut = t + 1 - startup ;
+		for( k = first - 1 ; k >= 0 && cut > 0 ; k -- ) while( cut > 0 && fr[k * 20 + 2] > 1 ){ fr[k * 20 + 2] -- ; cut -- ; }
+	}
+	if( recovery ){
+		for( t = 0, k = last + 1 ; k < n ; k ++ ) t += fr[k * 20 + 2] ;
+		cut = t - recovery ;
+		for( k = n - 1 ; k > last && cut > 0 ; k -- ) while( cut > 0 && fr[k * 20 + 2] > 1 ){ fr[k * 20 + 2] -- ; cut -- ; }
+	}
+	( void )top ;
+}
 
 extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c): F1's ULTIMATE */
 extern void *memcpy( void *dst, const void *src, Uint32 n ) ;
@@ -357,6 +441,11 @@ static void chun_set( PLAYER_WORK *pl_w, int no )
 	for( i = 0 ; i < sizeof( chun_row ) / sizeof( chun_row[0] ) ; i ++ ) memcpy( &pl_w->hit_data_tbl[chun_row[i].no], chun_row[i].row, 28 ) ;
 	if( !mod_ultimate( PL_CHUN_LI ) ) return ;
 	for( i = 0 ; i < sizeof( chun_val ) / sizeof( chun_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[chun_val[i].no] )[chun_val[i].at] = chun_val[i].val ;
+	for( i = 0 ; i < sizeof( chun_time ) / sizeof( chun_time[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+		tbl = ( Uint32 * )( top + tbl[chun_time[i].group] ) ;
+		chun_retime( top, top + tbl[chun_time[i].no], chun_time[i].startup, chun_time[i].recovery ) ;
+	}
 }
 
 /****************************************************************/

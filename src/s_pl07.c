@@ -150,6 +150,12 @@ static int wolv_own( PLAYER_WORK *pl_w )
 /* in the dive, so that HP or HK from it on a hit (chain_tbl) isn't another dive */
 static Uint8 wolv_in_dive[6] ;
 
+/* his dive on the medium kick; with the medium buttons off, MvC2's command */
+static int wolv_btn( PLAYER_WORK *pl_w )
+{
+	return wolv_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
 /* LP, LP, as in that game: this one has the second jab, but nothing did it. On a hit it comes as rapid fire (pl_act.c),
    and standing also once the first is far enough along (stand_punch_move) */
 #define AT_JAB_2	25
@@ -684,11 +690,20 @@ static void jump_punch( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void jump_kick( PLAYER_WORK *pl_w )
 {
-	int no, atck, voice ;
+	int no, atck, voice, dive ;
 	int from_dive = wolv_in_dive[pl_w->work_no] ;	/* mediums mod */
 
 	wolv_in_dive[pl_w->work_no] = 0 ;
 
+	/* mediums mod: the dive is on down + MK, a medium; here it was HK's. From here on it goes as that one */
+	dive = pl_w->nml_no == 2 ;
+	if( wolv_btn( pl_w ) ){
+		dive = pl_w->nml_no == 1 && ( pl_w->pl_sw_new & KEY_MK ) ;
+		if( dive && ( pl_w->atck_lever & KEY_DOWN ) && pl_w->pos.y - pl_w->ground_y > 240.0f ){
+			pl_w->nml_no = 2 ;
+			pl_w->atck_level = 1 ;
+		}
+	}
 	switch( pl_w->nml_no ){
 	case 0:
 		atck = 15 ;
@@ -705,7 +720,7 @@ static void jump_kick( PLAYER_WORK *pl_w )
 		pl_w->nml_level = no ;
 		break ;
 	case 2:
-		if( ( pl_w->atck_lever & KEY_DOWN ) && !from_dive ){	/* mediums mod: not again from the dive */
+		if( dive && ( pl_w->atck_lever & KEY_DOWN ) && !from_dive ){	/* mediums mod: dive, but not again from the dive */
 			if( pl_w->pos.y - pl_w->ground_y > 240.0f ){
 				atck = 19 ;
 				no = 5 ;

@@ -366,6 +366,7 @@ void input_read(HOST_INPUT* in) {
                         in->player[pl] |= input_actions[a].bit;
                     } else {
                         coin = 1;
+                        in->player[pl] |= JVS_TAUNT;    /* mediums mod */
                     }
                 }
             }
@@ -375,6 +376,7 @@ void input_read(HOST_INPUT* in) {
     for (pl = 0; pl < 2; pl++) {
         if (input_menu_combo(pl)) {
             coin_held = 1;          /* not from the controls screen's buttons */
+            in->player[pl] &= ~(uint32_t)JVS_TAUNT;
         }
     }
     in->coin = coin && !coin_held;

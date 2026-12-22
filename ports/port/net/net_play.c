@@ -85,7 +85,8 @@
 #define SILENT_MOST 10000       /* and one that shows no frame for this long */
 /* the service button too: Flycast sends it, and replays only match with it. Only test mode acts on it */
 #define PLAYER_BITS (JVS_START | JVS_UP | JVS_DOWN | JVS_LEFT | JVS_RIGHT | JVS_B1 | JVS_B2 | JVS_B3 | JVS_B4 | \
-                     JVS_B5 | JVS_B6 | JVS_SERVICE | JVS_MP | JVS_MK | JVS_NO_LL | JVS_RAPID | JVS_KK_JUMP | JVS_NO_MED)   /* mediums mod */
+                     JVS_B5 | JVS_B6 | JVS_SERVICE | JVS_MP | JVS_MK | JVS_NO_LL | JVS_RAPID | JVS_KK_JUMP | JVS_NO_MED | \
+                     JVS_TAUNT)   /* mediums mod */
 
 enum { OFF, HOST, JOIN, STRESS };
 enum { M_HELLO = 1, M_WELCOME, M_REFUSE, M_READY = 6, M_GO, M_DATA, M_FIND, M_HERE, M_PUNCH };
@@ -148,7 +149,8 @@ static unsigned coin_for = (unsigned)-1;    /* the frame whose input the session
 static int coin_left;       /* a coin read on a turn the session took no input from, for the next that it does */
 /* and buttons pressed then (not held from before), so a tap in a held frame or a wait comes a frame late, not never.
    Not the lever: a lost frame of it seldom matters, but added to the next it could cancel that one's */
-#define PRESS_BITS (JVS_START | JVS_B1 | JVS_B2 | JVS_B3 | JVS_B4 | JVS_B5 | JVS_B6 | JVS_MP | JVS_MK)
+#define PRESS_BITS (JVS_START | JVS_B1 | JVS_B2 | JVS_B3 | JVS_B4 | JVS_B5 | JVS_B6 | JVS_MP | JVS_MK | \
+                    JVS_TAUNT)
 static uint32_t press_left, press_given;    /* the presses kept; the buttons in the last input given */
 static int test_turn;       /* the last turn was a test run's: its press list has each frame's input, none kept */
 static FILE* log_file;

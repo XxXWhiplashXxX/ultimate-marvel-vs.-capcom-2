@@ -39,7 +39,7 @@ static void draw_text(int col, int line, const char* s, uint32_t color) {
 
 static const char* const labels[ACTIONS] = {
     "UP", "DOWN", "LEFT", "RIGHT", "LIGHT PUNCH", "HEAVY PUNCH", "ASSIST 1",
-    "LIGHT KICK", "HEAVY KICK", "ASSIST 2", "MEDIUM PUNCH", "MEDIUM KICK", "START", "COIN",
+    "LIGHT KICK", "HEAVY KICK", "ASSIST 2", "MEDIUM PUNCH", "MEDIUM KICK", "START", "COIN / TAUNT",
 };
 
 /* CONTROLS has the keys and ROW_DEFAULTS, DISPLAY the picture's rows and the pacing's, ULTIMATE the mod's, SETTINGS the rest; NETPLAY is
@@ -500,7 +500,9 @@ static const char* row_name(int a) {
 /* ---- the drawing: each group in a box of its colour, its name in the box's top line; the gap line before a group
    holds the box above's bottom line. The mouse finds the rows by the same lines ---- */
 
-enum { BOX_LEFT = LEFT - 10, VALUE = 14 };
+enum { BOX_LEFT = LEFT - 10 };
+/* the column of the values: further right on ULTIMATE, whose names are longer (mediums mod) */
+#define VALUE (page == PAGE_ULTIMATE ? 18 : 14)
 
 static const char* const page_names[PAGES] = {
     "CONTROLS", "SETTINGS", "ULTIMATE", "DISPLAY",
