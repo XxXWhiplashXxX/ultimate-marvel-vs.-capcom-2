@@ -1390,6 +1390,8 @@ static const struct { Uint8 no, at, val ; } mori_val[] = {
 	{ 0x47, R_DAMAGE, 4 },	/* its shots' tails and bursts; was 2 */
 	/* Eternal Slumber: the end of the scene, as strong as in that game (three levels). A hyper combo's hit, not a throw's */
 	{ pl03_at_slumber, R_DAMAGE, 40 }, { pl03_at_slumber, R_KIND, 0x20 },
+	/* he lies there as long as in that game, and can't recover from it early (reaction 21), so she is up first */
+	{ pl03_at_slumber, R_DOWN, 60 }, { pl03_at_slumber, R_TYPE, 21 },
 	/* its heart: a shot that can't be guarded */
 	{ pl03_at_slumber_heart, R_DAMAGE, 2 }, { pl03_at_slumber_heart, R_KIND, 0x28 }, { pl03_at_slumber_heart, R_METER, 0 },
 } ;

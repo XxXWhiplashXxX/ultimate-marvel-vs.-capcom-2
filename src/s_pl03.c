@@ -3431,6 +3431,7 @@ static void slumber_end( PLAYER_WORK *pl_w )
 			em_w->pl_stance = STANCE_AIR ;
 			em_w->atck_no = pl_w->atck_no = pl03_at_slumber ;
 			em_w->pl_dir = pl_w->pl_dir ;
+			em_w->renda_cnt = 100 ;	/* no mashing out of the knockdown before she can move */
 			scr_excep_set( pl_w, 0, 0 ) ;
 			slumber_over( pl_w ) ;
 		}

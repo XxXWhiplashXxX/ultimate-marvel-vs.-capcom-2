@@ -140,7 +140,8 @@ MORRIGAN
   and if it hits, the curtain closes on the two of them. Lilith and the bed of
   bats are there too, and so are the hearts that beat over the curtain. With
   the medium buttons off it is LP, LP, forward, LK, HP. It costs three levels,
-  hit or not.
+  hit or not. When it hits, the opponent stays down until she can move, and
+  can't roll, tech or mash out of it.
   Its piano and voice aren't in MvC2: put your own mvsc.zip (the first Marvel
   vs. Capcom) in the roms folder and the game plays them from it. Without it
   that part is quiet, and everything else is the same.
