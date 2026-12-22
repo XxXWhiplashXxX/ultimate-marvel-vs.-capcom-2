@@ -47,6 +47,10 @@ int32_t snd_stream_request(uint32_t request);   /* a stream's request to the dri
 /* what is mixed after the AICA (the Dreamcast's ADX music): made by snd_prepare, on the game's thread */
 typedef void (*SND_MIXER)(int16_t* buf, int n);
 void snd_set_mixer(SND_MIXER fn);
+/* mediums mod: a sound of the first Marvel vs. Capcom's, from the player's own mvsc.zip (mvc1_snd.c) */
+void mvc1_snd_mix(int16_t* buf, int n);
+void mvc1_snd_free(void);
+int snd_heard_new(uint32_t request);        /* 0: this frame, run again, has made the request already */
 #ifdef __3DS__
 /* its part of a frame between the game's, on the sound thread; 0 when it can't be made, and then the frame isn't */
 typedef int (*SND_EXTRA_MIXER)(int16_t* buf, int n);

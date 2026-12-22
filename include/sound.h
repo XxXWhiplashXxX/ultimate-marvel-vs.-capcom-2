@@ -31,6 +31,7 @@ extern void staff_sound_load( void );
 /* the players' voices and sound effects */
 extern void cg_se_req( PLAYER_WORK *pl_w );
 extern void pl_se_req( PLAYER_WORK *pl_w, Uint8 no );
+extern void mvc1_snd_req( int no );	/* mediums mod: the port's (mvc1_snd.c), a sound of the first Marvel vs. Capcom's; nothing without its ROMs */
 extern void pl_voice_req( PLAYER_WORK *pl_w, Uint8 no );
 extern void pl04_voice_req( PLAYER_WORK *ew, PLAYER_WORK *pl_w, Uint8 no );
 extern void catch_se_req( PLAYER_WORK *pl_w );

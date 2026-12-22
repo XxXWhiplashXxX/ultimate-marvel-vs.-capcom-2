@@ -90,6 +90,7 @@ extern const HOST_PROGRAM dc_program;
 
 /* the cartridge's ROM as one address space (naomi_rom.c) */
 int naomi_rom_open(const char* path);
+const char* naomi_rom_dir(void);           /* the folder it was opened from */
 extern uint32_t naomi_rom_cache_bytes;      /* the most the ROM cache holds (the 3DS front end sets it) */
 const char* naomi_rom_check(const char* path);  /* a file missing or the wrong size, or NULL */
 int naomi_rom_read(uint32_t offset, void* dst, uint32_t size);   /* 0 past the end */
@@ -151,7 +152,7 @@ extern int host_saves_off;     /* netplay: no save read or written; both sides s
 extern int host_unlock;             /* unlock = all */
 extern uint64_t host_ultimate;      /* mediums mod: the characters that play their ultimate version, a bit each */
 /* each one's switch on F1's ULTIMATE, and its key in mvc2.cfg (start.c). What each changes is in mod/CHANGES.txt */
-enum { ULT_CHARS = 13 };  /* the first ULT_RULES are rules (TEAM SIZE, RECOVERY, EASY CROSSOVER, UNFLY FIX, AIR CANCEL, HALF-STEP
+enum { ULT_CHARS = 14 };  /* the first ULT_RULES are rules (TEAM SIZE, RECOVERY, EASY CROSSOVER, UNFLY FIX, AIR CANCEL, HALF-STEP
                               CHAINS, COMMAND CANCEL), the rest characters */
 enum { ULT_RULES = 7 };
 enum { ULT_RECOVERY = 1 };  /* RECOVERY's row: OFF, EASY or FIGHTERZ, not on and off */

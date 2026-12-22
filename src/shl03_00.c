@@ -12,6 +12,9 @@
 
 static void shl03_00_main( PLAYER_WORK *ew );
 
+/* mediums mod: the medium one (sub_type 1) is the tables' third, from the first Marvel vs. Capcom */
+#define SOUL_LV( ew )	( ( ew )->sub_type ? 2 : ( ew )->atck_level )
+
 /****************************************************************/
 /*			It returns nothing: its callers test r0, which		*/
 /*			is left 0 only when no work was free				*/
@@ -52,7 +55,7 @@ static void shl03_00_main( PLAYER_WORK *ew )
 /*==============================================================*/
 static void shl03_00_soul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	static Sint32 shl03_00_spd[] = { 0x50000, 0x60000 } ;	/* by strength, in 16.16 */
+	static Sint32 shl03_00_spd[] = { 0x50000, 0x60000, 0x58000 } ;	/* by strength, in 16.16 */
 
 	BODY_SIZE_SET( ew, 0x20202424 ) ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
@@ -66,7 +69,7 @@ static void shl03_00_soul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		HIT_RESET( ew ) ;
 	}
 	ew->pos.x = DOT_X( 32.0f ) ;
-	ew->spd.x = shl03_00_spd[ew->atck_level] * 1.6666666f / 65536.0f ;
+	ew->spd.x = shl03_00_spd[SOUL_LV( ew )] * 1.6666666f / 65536.0f ;
 	if( ew->disp_dir ) ew->pos.x = ew->pos.x + pl_w->pos.x ;
 	else {
 		ew->pos.x = -ew->pos.x + pl_w->pos.x ;
@@ -85,7 +88,7 @@ static void shl03_00_soul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void shl03_00_jsoul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	static Sint32 shl03_00_jspd[][2] = { { 0x30000, 0x30000 }, { 0x38000, 0x38000 } } ;	/* x and y, by strength */
+	static Sint32 shl03_00_jspd[][2] = { { 0x30000, 0x30000 }, { 0x38000, 0x38000 }, { 0x34000, 0x34000 } } ;	/* x and y, by strength */
 
 	BODY_SIZE_SET( ew, 0x20202424 ) ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
@@ -93,8 +96,8 @@ static void shl03_00_jsoul_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->atck_no = pl03_at_jsoul ;
 	HIT_RESET( ew ) ;
 	ew->pos.x = DOT_X( 32.0f ) ;
-	ew->spd.x = shl03_00_jspd[ew->atck_level][0] * 1.6666666f / 65536.0f ;
-	ew->spd.y = -( shl03_00_jspd[ew->atck_level][1] * 2.142857f / 65536.0f ) ;
+	ew->spd.x = shl03_00_jspd[SOUL_LV( ew )][0] * 1.6666666f / 65536.0f ;
+	ew->spd.y = -( shl03_00_jspd[SOUL_LV( ew )][1] * 2.142857f / 65536.0f ) ;
 	if( ew->disp_dir ) ew->pos.x = ew->pos.x + pl_w->pos.x ;
 	else {
 		ew->pos.x = -ew->pos.x + pl_w->pos.x ;

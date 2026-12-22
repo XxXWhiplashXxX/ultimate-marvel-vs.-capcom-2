@@ -12,6 +12,7 @@
 #include "player.h"
 #include "pl_data.h"
 #include "pl1b_def.h"
+#include "pl03_def.h"
 #include "hit_equ.h"
 #include "char_tbl.h"
 
@@ -268,6 +269,7 @@ static const struct {
    stay this game's */
 #define R_DAMAGE	0
 #define R_TYPE	1
+#define R_KIND	2	/* A_*: how it must be guarded, and the attack's class */
 #define R_STUN	4
 #define R_STOP	5
 #define R_RECOV	6
@@ -1169,6 +1171,280 @@ static void zan_set( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
+/*			Morrigan											*/
+/*			She was only in the first Marvel vs. Capcom before	*/
+/*			this. ULTIMATE: its damage where it is higher, the	*/
+/*			medium Shadow Blade, and Eternal Slumber, whose		*/
+/*			pictures this game kept and whose code it lost		*/
+/*			(s_pl03.c, shl03_04.c)								*/
+/****************************************************************/
+static const Sint32 mori_char[] = {
+	/* MORI_BLADE_M: the medium Shadow Blade */
+	CG_FRAME( 0, 0, 1, 0, 486, 0x90, 0x00, ATK, 0, 0, 0, 0, 0, 0x00, 0x30 ),
+	CG_FRAME( 0, 0, 2, 0, 487, 0x90, 0x00, ATK | 0x10, 0, 0x15, 0, 0, 0, 0x00, 0x30 ),
+	CG_FRAME( 0, 0, 2, 0, 488, 0x90, 0x00, ATK, 0, 0, 0, 0, 0, 0x00, 0x33 ),
+	CG_FRAME( 0, 1, 4, 0, 489, 0x90, 0x2a, ATK | 0x19, 1, 0, 0, 0, 0, 0x00, 0x34 ),
+	CG_FRAME( 0, 1, 12, 0, 489, 0x90, 0x2a, ATK, 2, 0, 0, 0, 0, 0x00, 0x34 ),
+	CG_FRAME( 0, 1, 4, 0, 489, 0x90, 0x2a, ATK, 0, 0, 0, 0, 0, 0x00, 0x47 ),
+	CG_FRAME( 0, 0, 4, END_OF_DATA, 489, 0x90, 0x2a, ATK, 0, 0, 0, 0, 0, 0x00, 0x47 ),
+	NEXT( 0 ),
+	/* MORI_JBLADE_M: in the air */
+	CG_FRAME( 0, 0, 4, 0, 553, 0x90, 0x20, ATK, 0, 0, 0, 0, 0, 0x00, 0x30 ),
+	CG_FRAME( 0, 0, 2, 0, 554, 0x90, 0x20, ATK | 0x10, 0, 0x15, 0, 0, 0, 0x00, 0x30 ),
+	CG_FRAME( 0, 0, 2, 0, 555, 0x90, 0x20, ATK, 0, 0, 0, 0, 0, 0x00, 0x33 ),
+	CG_FRAME( 0, 1, 4, 0, 556, 0x90, 0x2a, ATK | 0x19, 0, 0, 0, 0, 0, 0x00, 0x34 ),
+	CG_FRAME( 0, 1, 12, 0, 556, 0x90, 0x2a, ATK, 0, 0, 0, 0, 0, 0x00, 0x34 ),
+	CG_FRAME( 0, 1, 4, 0, 556, 0x90, 0x2a, ATK, 0, 0, 0, 0, 0, 0x00, 0x47 ),
+	CG_FRAME( 0, 0, 4, END_OF_DATA, 556, 0x90, 0x2a, ATK, 0, 0, 0, 0, 0, 0x00, 0x47 ),
+	NEXT( 36 ),
+	/* MORI_SLUM_POSE: before the flash */
+	CG_FRAME( 0, 0, 2, 0, 71, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 16, 0, 639, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 8, END_OF_DATA, 640, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x5d ),
+	NEXT( 72 ),
+	/* MORI_SLUM_RISE: she rises while the first number is set, and waits on the last frame. The 1 near the end: Lilith and the bats show */
+	CG_FRAME( 1, 0, 1, 0, 640, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x5d ),
+	CG_FRAME( 1, 0, 2, 0, 639, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x5d ),
+	CG_FRAME( 1, 0, 8, 0, 641, 0x80, 0x20, 0, 1, 0, 0, 0, 0, 0x00, 0x5d ),
+	CG_FRAME( 1, 0, 8, 0, 642, 0x80, 0x20, 0, 1, 0, 0, 0, 0, 0x00, 0x5d ),
+	CG_FRAME( 0, 0, 8, 0, 643, 0x80, 0x20, 0, 1, 0, 0, 0, 0, 0x00, 0x5d ),
+	CG_FRAME( 0, 0, 8, 0, 644, 0x80, 0x20, 0, 1, 0, 0, 0, 0, 0x00, 0x5d ),
+	CG_FRAME( 0, 1, 8, END_OF_DATA, 644, 0x80, 0x20, 0, 1, 0, 0, 0, 0, 0x00, 0x5d ),
+	NEXT( 118 ),
+	/* MORI_HEART: the heart, beating */
+	CG_FRAME( 0, 0, 1, 0, 921, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x4e ),
+	CG_FRAME( 0, 0, 6, 0, 922, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x4e ),
+	CG_FRAME( 0, 0, 8, 0, 923, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x4e ),
+	CG_FRAME( 0, 0, 11, 0, 924, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x4e ),
+	CG_FRAME( 0, 0, 8, 0, 923, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x4e ),
+	CG_FRAME( 0, 0, 6, 0, 922, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x4e ),
+	CG_FRAME( 0, 0, 1, END_OF_DATA, 921, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x4e ),
+	NEXT( 124 ),
+	/* MORI_HEART_HIT: it bursts */
+	CG_FRAME( 0, 0, 4, 0, 925, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 926, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 927, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 928, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 929, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, END_OF_DATA, 930, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 160 ),
+	/* MORI_CURTAIN_CLOSE: the curtain */
+	CG_FRAME( 0, 0, 4, 0, 903, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 904, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 905, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 906, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 907, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 908, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, END_OF_DATA, 909, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 191 ),
+	/* MORI_CURTAIN_SHUT: shut */
+	CG_FRAME( 0, 0, 32, END_OF_DATA, 909, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 227 ),
+	/* MORI_CURTAIN_OPEN: it opens */
+	CG_FRAME( 0, 0, 32, 0, 909, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 910, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 911, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 912, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 913, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 914, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 915, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, END_OF_DATA, 916, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 233 ),
+	/* MORI_SLUM_SCENE + 0: the scene */
+	CG_FRAME( 0, 0, 6, END_OF_DATA, 651, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x22, 0x00 ),
+	NEXT( 274 ),
+	/* MORI_SLUM_SCENE + 1: the same */
+	CG_FRAME( 0, 0, 6, END_OF_DATA, 652, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x23, 0x00 ),
+	NEXT( 280 ),
+	/* MORI_SLUM_SCENE + 2: the same */
+	CG_FRAME( 0, 0, 6, END_OF_DATA, 655, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x26, 0x00 ),
+	NEXT( 286 ),
+	/* MORI_SLUM_SCENE + 3: the same */
+	CG_FRAME( 0, 0, 6, END_OF_DATA, 661, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x2c, 0x00 ),
+	NEXT( 292 ),
+	/* MORI_SLUM_SCENE + 4: the same */
+	CG_FRAME( 0, 0, 6, END_OF_DATA, 663, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x2e, 0x00 ),
+	NEXT( 298 ),
+	/* MORI_SLUM_SCENE + 5: she goes to him */
+	CG_FRAME( 1, 0, 6, END_OF_DATA, 666, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x31, 0x00 ),
+	NEXT( 304 ),
+	/* MORI_SLUM_SCENE + 6: the same */
+	CG_FRAME( 0, 0, 6, END_OF_DATA, 668, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x33, 0x00 ),
+	NEXT( 310 ),
+	/* MORI_SLUM_SCENE + 7: the same */
+	CG_FRAME( 0, 0, 6, END_OF_DATA, 664, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x2f, 0x00 ),
+	NEXT( 316 ),
+	/* MORI_SLUM_LAND: she lands */
+	CG_FRAME( 0, 0, 2, 0, 134, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 6, 0, 135, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 5, 0, 136, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 612, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 613, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 614, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 615, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 616, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 617, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 618, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 619, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 620, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 10, END_OF_DATA, 621, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	NEXT( 322 ),
+	/* MORI_SLUM_END: after the scene */
+	CG_FRAME( 0, 0, 2, 0, 134, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 6, 0, 135, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 5, 0, 136, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 612, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 613, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 614, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 615, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 616, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 617, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 618, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 619, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 4, 0, 620, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	CG_FRAME( 0, 0, 32, END_OF_DATA, 621, 0x80, 0x00, 0, 0, 0, 0, 0, 0, 0x00, 0x01 ),
+	NEXT( 388 ),
+	/* MORI_LILITH: beside her */
+	CG_FRAME( 0, 0, 6, 0, 645, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 646, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 650, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 28, 0, 647, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 8, 0, 650, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 6, END_OF_DATA, 646, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 454 ),
+	/* MORI_BED_BACK: the bats behind them */
+	CG_FRAME( 0, 0, 4, 0, 931, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 932, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 933, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, END_OF_DATA, 934, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 485 ),
+	/* MORI_BED_FRONT: and before them */
+	CG_FRAME( 0, 0, 4, 0, 935, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 936, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, 0, 937, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 4, END_OF_DATA, 938, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 506 ),
+	/* MORI_BEAT + 0: a small heart, beating */
+	CG_FRAME( 0, 0, 3, 0, 918, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 5, 0, 919, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 16, 0, 920, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 5, 0, 919, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 3, END_OF_DATA, 918, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 527 ),
+	/* MORI_BEAT + 1: a small heart, beating */
+	CG_FRAME( 0, 0, 5, 0, 919, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 16, 0, 920, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 5, 0, 919, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 3, 0, 918, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 3, END_OF_DATA, 918, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 553 ),
+	/* MORI_BEAT + 2: a small heart, beating */
+	CG_FRAME( 0, 0, 16, 0, 920, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 5, 0, 919, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 3, 0, 918, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 3, 0, 918, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 5, END_OF_DATA, 919, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 579 ),
+	/* MORI_BEAT + 3: a small heart, beating */
+	CG_FRAME( 0, 0, 5, 0, 919, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 3, 0, 918, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 3, 0, 918, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 5, 0, 919, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	CG_FRAME( 0, 0, 16, END_OF_DATA, 920, 0x80, 0xff, 0, 0, 0, 0, 0, 0, 0x00, 0x00 ),
+	NEXT( 605 ),
+} ;
+#define MORI_CNT	( sizeof( mori_char ) / sizeof( mori_char[0] ) )
+
+/* where each starts, by its number in the group */
+static const Uint16 mori_tbl[] = {
+	0, 36, 72, 88, 124, 160, 191, 227, 233, 274, 280, 286, 292, 298, 304, 310, 316, 322, 388,
+	454, 485, 506, 527, 553, 579, 605
+} ;
+
+static const struct { Uint8 no, at, val ; } mori_val[] = {
+	{ 0x00, R_DAMAGE, 4 },	/* standing LP; was 3 */
+	{ 0x01, R_DAMAGE, 8 },	/* MP; was 6 */
+	{ 0x02, R_DAMAGE, 15 },	/* HP; was 12 */
+	{ 0x03, R_DAMAGE, 5 },	/* LK; was 3 */
+	{ 0x04, R_DAMAGE, 9 },	/* MK; was 6 */
+	{ 0x05, R_DAMAGE, 16 },	/* HK; was 12 */
+	{ 0x07, R_DAMAGE, 7 },	/* crouching MP; was 6 */
+	{ 0x09, R_DAMAGE, 4 },	/* LK; was 3 */
+	{ 0x0a, R_DAMAGE, 7 },	/* MK; was 6 */
+	{ 0x0b, R_DAMAGE, 13 },	/* HK; was 12 */
+	{ 0x0c, R_DAMAGE, 4 },	/* jumping LP; was 3 */
+	{ 0x0d, R_DAMAGE, 8 },	/* MP; was 6 */
+	{ 0x0e, R_DAMAGE, 13 },	/* HP; was 12 */
+	{ 0x0f, R_DAMAGE, 4 },	/* LK; was 3 */
+	{ 0x10, R_DAMAGE, 8 },	/* MK; was 6 */
+	{ 0x11, R_DAMAGE, 15 },	/* HK; was 12 */
+	{ 0x11, R_POWER, 8 },	/* and it knocks back less; was 11 */
+	{ 0x12, R_DAMAGE, 15 },	/* HK with the stick down; was 12 */
+	{ 0x1a, R_DAMAGE, 5 },	/* a light hit that no move of hers is seen to use; was 3 */
+	{ 0x1b, R_DAMAGE, 4 },	/* crouching LP's second hit; was 3 */
+	{ 0x1c, R_DAMAGE, 15 },	/* crouching HP with the stick back; was 12 */
+	{ 0x3f, R_DAMAGE, 15 },	/* Darkness Illusion in the air; was 11 */
+	{ 0x44, R_DAMAGE, 12 },	/* its last hit; was 11 */
+	{ 0x45, R_DAMAGE, 5 },	/* Finishing Shower; was 4 */
+	{ 0x46, R_DAMAGE, 5 },	/* its shots' heads; was 4 */
+	{ 0x47, R_DAMAGE, 4 },	/* its shots' tails and bursts; was 2 */
+	/* Eternal Slumber: the end of the scene, as strong as in that game (three levels). A hyper combo's hit, not a throw's */
+	{ pl03_at_slumber, R_DAMAGE, 40 }, { pl03_at_slumber, R_KIND, 0x20 },
+	/* its heart: a shot that can't be guarded */
+	{ pl03_at_slumber_heart, R_DAMAGE, 2 }, { pl03_at_slumber_heart, R_KIND, 0x28 }, { pl03_at_slumber_heart, R_METER, 0 },
+} ;
+
+/* rows this game leaves empty: a copy of another, with that game's damage */
+static const struct { Uint8 no, from, dmg ; } mori_row[] = {
+	{ pl03_at_slumber, 0x20, 40 },
+	{ pl03_at_slumber_heart, 0x37, 2 },
+	{ pl03_at_blade_m, 0x31, 12 },	/* the medium Shadow Blade */
+	{ pl03_at_blade_m + 1, 0x32, 5 },
+	{ pl03_at_blade_m + 2, 0x33, 5 },
+	{ pl03_at_jblade_m, 0x35, 11 },	/* in the air */
+} ;
+
+static Sint32 mori_buff[8][MORI_CNT] ;
+static Uint32 mori_group[8][MORI_MOD_CNT] ;
+
+/* Eternal Slumber's poses are for these places of the grip table. Only some of the characters have theirs (the ones of
+   the game it comes from), so the others take Ryu's */
+#define SLUM_GRIP		0x22
+#define SLUM_GRIP_CNT	21
+
+/*==============================================================*/
+static void mori_set( PLAYER_WORK *pl_w, int no )
+{
+	Sint32 *buff = mori_buff[no & 7] ;
+	Uint32 *group = mori_group[no & 7] ;
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint8 *grip, *from = ( Uint8 * )&pl_w->catch_pos_tbl[PL_RYU][SLUM_GRIP] ;
+	unsigned i, n ;
+
+	for( i = 0 ; i < MORI_CNT ; i += 5 ){
+		for( n = 0 ; n < 5 && i + n < MORI_CNT ; n ++ ) buff[i + n] = mori_char[i + n] ;
+		if( ( ( const Uint8 * )&mori_char[i] )[3] & 0x80 ){	/* its last frame: the word after it */
+			buff[i + 5] = ( Sint32 )( ( Uint8 * )&buff[mori_char[i + 5]] - top ) ;
+			i ++ ;
+		}
+	}
+	/* a group of her own: the data's 28th has nothing in it */
+	for( i = 0 ; i < MORI_MOD_CNT ; i ++ ) group[i] = ( Uint32 )( ( Uint8 * )&buff[mori_tbl[i]] - top ) ;
+	( ( Uint32 * )( top + pl_w->char_ofs ) )[Char_Mori_Mod] = ( Uint32 )( ( Uint8 * )group - top ) ;
+	for( i = 0 ; i < 0x3b ; i ++ ){
+		grip = ( Uint8 * )&pl_w->catch_pos_tbl[i][SLUM_GRIP] ;
+		for( n = 0 ; n < SLUM_GRIP_CNT * sizeof( CATCH_POS ) && !grip[n] ; n ++ ) ;
+		if( n == SLUM_GRIP_CNT * sizeof( CATCH_POS ) ) memcpy( grip, from, n ) ;
+	}
+	if( !mod_ultimate( PL_MORRIGAN ) ) return ;
+	for( i = 0 ; i < sizeof( mori_row ) / sizeof( mori_row[0] ) ; i ++ ){
+		memcpy( &pl_w->hit_data_tbl[mori_row[i].no], &pl_w->hit_data_tbl[mori_row[i].from], 28 ) ;
+		( ( Uint8 * )&pl_w->hit_data_tbl[mori_row[i].no] )[R_DAMAGE] = mori_row[i].dmg ;
+	}
+	for( i = 0 ; i < sizeof( mori_val ) / sizeof( mori_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[mori_val[i].no] )[mori_val[i].at] = mori_val[i].val ;
+}
+
+/****************************************************************/
 /*			A player's data was loaded							*/
 /****************************************************************/
 void mod_moves_set( PLAYER_WORK *pl_w, int no )
@@ -1179,4 +1455,5 @@ void mod_moves_set( PLAYER_WORK *pl_w, int no )
 	if( pl_w->load_type == PL_GAMBIT ) gamb_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_RYU ) ryu_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_ZANGIEF ) zan_set( pl_w ) ;
+	if( pl_w->load_type == PL_MORRIGAN ) mori_set( pl_w, no ) ;
 }

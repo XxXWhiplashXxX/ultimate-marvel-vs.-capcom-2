@@ -17,7 +17,11 @@
 #include "pl_act.h"
 #include "pl_char.h"
 #include "pl_color.h"
+#include "key.h"
 #include "pl03_def.h"
+
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
 
 void pl03_main( PLAYER_WORK *pl_w );
 void pl03_com_ck( PLAYER_WORK *pl_w );
@@ -66,6 +70,11 @@ static Sint8 sj_hp_tbl[4] = { -1, -1, -1,  2 } ;
 static Sint8 sj_lk_tbl[4] = {  1,  2,  1,  2 } ;
 static Sint8 sj_mk_tbl[4] = { -1,  2, -1,  2 } ;
 static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
+
+/* mediums mod: Eternal Slumber, as the first Marvel vs. Capcom has it: LP, MK, back, MP, HK (a medium counts as its light;
+   slumber_ck looks at the button itself). With the medium buttons off, the same game's other command for it */
+static Uint16 com_slumber[] = { 4, COM_GROUND | COM_HYPER, pl03_sp_slumber, 0, KEY_LP, KEY_LK, KEY_BACK, KEY_LP, KEY_HK } ;
+static Uint16 com_slumber2[] = { 4, COM_GROUND | COM_HYPER, pl03_sp_slumber, 0, KEY_LP, KEY_LP, KEY_FORWARD, KEY_LK, KEY_HP } ;
 
 /* commands: time or steps, kind, the special move, then the stick and buttons */
 static Uint16 com_soul[] = { 3, COM_GROUND, pl03_sp_soul, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Soul Fist */
@@ -116,6 +125,7 @@ static Uint8 illusion_ck( PLAYER_WORK *pl_w );
 static Uint8 chouhatsu_ck( PLAYER_WORK *pl_w );
 static int snapback_ck( PLAYER_WORK *pl_w );
 static Uint8 shell_ck( PLAYER_WORK *pl_w );
+static Uint8 slumber_ck( PLAYER_WORK *pl_w );
 static int shower_delay_ck( PLAYER_WORK *pl_w );
 static int silhouette_delay_ck( PLAYER_WORK *pl_w );
 static int illusion_delay_ck( PLAYER_WORK *pl_w );
@@ -138,6 +148,7 @@ void pl03_com_ck( PLAYER_WORK *pl_w )
 	if( pl_assist_ck( pl_w ) ) return ;
 	if( pl_change_ck( pl_w ) ) return ;
 	if( pl_vcounter_ck( pl_w ) ) return ;
+	if( slumber_ck( pl_w ) ) return ;	/* mediums mod */
 	if( silhouette_ck( pl_w ) ) return ;
 	if( illusion_ck( pl_w ) ) return ;
 	if( shower_ck( pl_w ) ) return ;
@@ -155,6 +166,70 @@ void pl03_com_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/* mediums mod: whether each player's special is the medium one, as the first Marvel vs. Capcom has them */
+static Uint8 mori_med_flag[6] ;
+
+/* a player's own moves from that game */
+static int mori_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_MORRIGAN ) ;
+}
+
+/* her own buttons from that game; with the medium buttons off, MvC2's commands */
+static int mori_btn( PLAYER_WORK *pl_w )
+{
+	return mori_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+static void mori_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	mori_med_flag[pl_w->work_no] = 0 ;
+	if( !mori_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	mori_med_flag[pl_w->work_no] = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* is this special the medium one? */
+static int mori_med( PLAYER_WORK *pl_w )
+{
+	return !pl_w->atck_level && mori_med_flag[pl_w->work_no] ;
+}
+
+/*==============================================================*/
+/*			mediums mod: Eternal Slumber, three levels			*/
+/*==============================================================*/
+static Uint8 slumber_ck( PLAYER_WORK *pl_w )
+{
+	COM_WORK *cw = &pl_w->com_w10 ;
+	Uint8 step, cnt ;
+
+	if( !mori_own( pl_w ) ) return 0 ;
+	if( !mori_btn( pl_w ) ){
+		if( !com_seq_ck( pl_w, com_slumber2, cw ) ) return 0 ;
+	} else {
+		step = cw->step ;
+		cnt = cw->cnt ;
+		if( com_seq_ck( pl_w, com_slumber, cw ) ) ;
+		else {
+			/* the second and fourth buttons are the mediums, not the lights */
+			if( step == 1 && cw->cnt == cnt + 1 ){
+				if( cnt == 1 && !( pl_w->pl_sw_now & KEY_MK ) ) cw->step = 0 ;
+				if( cnt == 3 && !( pl_w->pl_sw_now & KEY_MP ) ) cw->step = 0 ;
+			}
+			return 0 ;
+		}
+	}
+	if( *pl_w->gauge_level < 3 ) return 0 ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl03_sp_slumber ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
 static Uint8 soul_ck( PLAYER_WORK *pl_w )
 {
 	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
@@ -162,6 +237,7 @@ static Uint8 soul_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_soul, &pl_w->com_w0 ) ) return 0 ;
 	if( lw->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	mori_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl03_sp_soul ;
@@ -180,6 +256,7 @@ static Uint8 jsoul_ck( PLAYER_WORK *pl_w )
 	if( pl_w->jump_com_cnt && !pl_w->sjump_flag ) return 0 ;
 	pl_w->jump_com_cnt = 1 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	mori_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 1 ;
 	pl_w->routine_3 = 0 ;
@@ -193,6 +270,7 @@ static Uint8 blade_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_blade, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	mori_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl03_sp_blade ;
@@ -208,6 +286,7 @@ static Uint8 jblade_ck( PLAYER_WORK *pl_w )
 	if( pl_w->jump_com_cnt && !pl_w->sjump_flag ) return 0 ;
 	pl_w->jump_com_cnt = 1 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	mori_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 1 ;
 	pl_w->routine_3 = 0 ;
@@ -297,6 +376,7 @@ static int snapback_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 shell_ck( PLAYER_WORK *pl_w )
 {
+	if( mori_btn( pl_w ) ) return 0 ;	/* mediums mod: on MK with the stick down instead (jump_kick) */
 	if( !com_nml_ck( pl_w, com_shell, &pl_w->com_w8 ) ) return 0 ;
 	if( pl_w->jump_com_cnt && !pl_w->sjump_flag ) return 0 ;
 	pl_w->jump_com_cnt = 1 ;
@@ -562,6 +642,23 @@ static void jump_kick( PLAYER_WORK *pl_w )
 		pl_w->nml_level = 0 ;
 		break ;
 	case 1:
+		if( mori_btn( pl_w ) && ( pl_w->atck_lever & KEY_DOWN ) ){	/* mediums mod: Shell Kick */
+			PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+			lw->kick_cnt = 0 ;
+			pl_w->routine_2 = 3 ;
+			pl_w->routine_3 = 0 ;
+			pl_w->char_no.b.no = 4 ;
+			pl_w->atck_no = pl03_at_shell ;
+			pl_w->acc.x = 0.0f ;
+			pl_w->spd.y /= 2.0f ;
+			pl_w->acc.y = -0.4017857f ;
+			pl_se_req( pl_w, SE_SWING_H ) ;
+			if( !pl_w->sjump_flag ) pl_w->chain_tbl = j_mk_tbl ;
+			else pl_w->chain_tbl = sj_mk_tbl ;
+			pl_w->nml_level = 1 ;
+			break ;
+		}
 		pl_w->char_no.b.no = 1 ;
 		pl_w->atck_no = ATCK_JUMP_MK ;
 		pl_se_req( pl_w, SE_SWING_M ) ;
@@ -844,6 +941,23 @@ static void jump_hk_dive( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void jump_kick_move( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: Shell Kick on MK: each hit that lands lets her kick again, twice at most (shell_move) */
+	if( pl_w->nml_no == 1 && pl_w->routine_2 == 3 ){
+		PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+		pl_char_move( pl_w ) ;
+		if( pl_land_ck( pl_w ) ){
+			pl_land_set( pl_w ) ;
+			return ;
+		}
+		if( lw->kick_cnt < 2 && pl_w->hit_flag && pl_w->cg_type ){
+			pl_w->cg_type = 0 ;
+			lw->kick_cnt ++ ;
+			pl_w->atck_no = lw->kick_cnt + pl03_at_shell ;
+			HIT_RESET( pl_w ) ;
+		}
+		return ;
+	}
 	if( pl_w->nml_no == 2 ){
 		switch( pl_w->routine_2 ){
 		case 1:
@@ -1391,6 +1505,7 @@ static void win_move( PLAYER_WORK *pl_w )
 static void sp_soul( PLAYER_WORK *pl_w );
 static void sp_blade( PLAYER_WORK *pl_w );
 static void sp_vector( PLAYER_WORK *pl_w );
+static void sp_slumber( PLAYER_WORK *pl_w );
 static void sp_illusion( PLAYER_WORK *pl_w );
 static void sp_shower( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
@@ -1406,7 +1521,7 @@ void pl03_sp_atck( PLAYER_WORK *pl_w )
 		sp_soul,				/* 01 Soul Fist */
 		sp_blade,				/* 02 Shadow Blade */
 		sp_vector,					/* 03 Vector Drain */
-		sp_soul,				/* 04 */
+		sp_slumber,				/* 04 mediums mod: Eternal Slumber (hyper) */
 		sp_soul,				/* 05 */
 		sp_illusion,					/* 06 Darkness Illusion (hyper) */
 		sp_shower,					/* 07 Finishing Shower (hyper) */
@@ -1494,7 +1609,7 @@ static void soul_move( PLAYER_WORK *pl_w )
 
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
-		if( shl03_00_set( pl_w, 0, 0 ) ){
+		if( shl03_00_set( pl_w, 0, mori_med( pl_w ) ) ){
 			lw->shot_flag = 1 ;
 			pl_voice_req( pl_w, 30 ) ;
 		}
@@ -1543,7 +1658,7 @@ static void jsoul_move( PLAYER_WORK *pl_w )
 
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
-		shl03_00_set( pl_w, 1, 0 ) ;
+		shl03_00_set( pl_w, 1, mori_med( pl_w ) ) ;
 		pl_voice_req( pl_w, 30 ) ;
 	}
 	pl_w->pos.x += pl_w->spd.x ;
@@ -1614,13 +1729,19 @@ static void blade( PLAYER_WORK *pl_w )
 static Float blade_spd[][4] = {
 	{  7.5f, -DOT_X( 0.25f ), DOT_Y( 5.0f ), -0.73660713f },
 	{ DOT_X( 11.0f ), -0.5729166f, DOT_Y( 13.0f ), -0.8705357f },
+	{ DOT_X( 5.0f ), -DOT_X( 0.1875f ), DOT_Y( 8.0f ), -DOT_Y( 0.375f ) },	/* mediums mod: the medium, from the first Marvel vs. Capcom */
 } ;
 
 /*==============================================================*/
 static void blade_init( PLAYER_WORK *pl_w )
 {
+	int lv = mori_med( pl_w ) ? 2 : pl_w->atck_level ;	/* mediums mod */
+
 	pl_w->routine_3 ++ ;
-	if( pl_w->team_type == 3 ){
+	if( lv == 2 ){
+		pl_w->atck_no = pl03_at_blade_m ;
+		HIT_RESET( pl_w ) ;
+	} else if( pl_w->team_type == 3 ){
 		pl_w->atck_no = pl03_at_blade_h ;
 		HIT_RESET( pl_w ) ;
 	} else {
@@ -1630,10 +1751,14 @@ static void blade_init( PLAYER_WORK *pl_w )
 	pl_gauge_add( pl_w, 5 ) ;
 	sp_stand_set( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
-	pl_w->spd.x = pl_w->pl_dir ? blade_spd[pl_w->atck_level][0] : -blade_spd[pl_w->atck_level][0] ;
-	pl_w->acc.x = pl_w->pl_dir ? blade_spd[pl_w->atck_level][1] : -blade_spd[pl_w->atck_level][1] ;
-	pl_w->spd.y = blade_spd[pl_w->atck_level][2] ;
-	pl_w->acc.y = blade_spd[pl_w->atck_level][3] ;
+	pl_w->spd.x = pl_w->pl_dir ? blade_spd[lv][0] : -blade_spd[lv][0] ;
+	pl_w->acc.x = pl_w->pl_dir ? blade_spd[lv][1] : -blade_spd[lv][1] ;
+	pl_w->spd.y = blade_spd[lv][2] ;
+	pl_w->acc.y = blade_spd[lv][3] ;
+	if( lv == 2 ){	/* mediums mod */
+		pl_char_set( pl_w, Char_Mori_Mod, MORI_BLADE_M ) ;
+		return ;
+	}
 	pl_w->char_no.b.no = pl_w->atck_level + 5 ;
 	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
 }
@@ -1660,7 +1785,10 @@ static void blade_move( PLAYER_WORK *pl_w )
 	}
 	if( pl_w->cg_flag1 ){
 		/* both arms are the same in the arcade */
-		if( pl_w->team_type == 3 ){
+		if( mori_med( pl_w ) ){	/* mediums mod */
+			pl_w->atck_no = pl_w->cg_flag1 + pl03_at_blade_m ;
+			HIT_RESET( pl_w ) ;
+		} else if( pl_w->team_type == 3 ){
 			pl_w->atck_no = pl_w->cg_flag1 + 49 ;
 			HIT_RESET( pl_w ) ;
 		} else {
@@ -1712,13 +1840,16 @@ static void jblade( PLAYER_WORK *pl_w )
 static Float jblade_spd[][4] = {
 	{  7.5f, -DOT_X( 0.25f ), DOT_Y( 5.0f ), -0.73660713f },
 	{ 10.0f, -DOT_X( 0.125f ), DOT_Y( 10.0f ), -DOT_Y( 0.375f ) },
+	{ DOT_X( 5.0f ), -DOT_X( 0.1875f ), DOT_Y( 7.0f ), -DOT_Y( 0.375f ) },	/* mediums mod: the medium */
 } ;
 
 /*==============================================================*/
 static void jblade_init( PLAYER_WORK *pl_w )
 {
+	int lv = mori_med( pl_w ) ? 2 : pl_w->atck_level ;	/* mediums mod */
+
 	pl_w->routine_3 ++ ;
-	pl_w->atck_no = pl_w->atck_level + 52 ;
+	pl_w->atck_no = lv == 2 ? pl03_at_jblade_m : pl_w->atck_level + 52 ;
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1727,11 +1858,12 @@ static void jblade_init( PLAYER_WORK *pl_w )
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	pl_w->spd.x = pl_w->pl_dir ? jblade_spd[pl_w->atck_level][0] : -jblade_spd[pl_w->atck_level][0] ;
-	pl_w->acc.x = pl_w->pl_dir ? jblade_spd[pl_w->atck_level][1] : -jblade_spd[pl_w->atck_level][1] ;
-	pl_w->spd.y = jblade_spd[pl_w->atck_level][2] ;
-	pl_w->acc.y = jblade_spd[pl_w->atck_level][3] ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 7 ) ;
+	pl_w->spd.x = pl_w->pl_dir ? jblade_spd[lv][0] : -jblade_spd[lv][0] ;
+	pl_w->acc.x = pl_w->pl_dir ? jblade_spd[lv][1] : -jblade_spd[lv][1] ;
+	pl_w->spd.y = jblade_spd[lv][2] ;
+	pl_w->acc.y = jblade_spd[lv][3] ;
+	if( lv == 2 ) pl_char_set( pl_w, Char_Mori_Mod, MORI_JBLADE_M ) ;	/* mediums mod */
+	else pl_char_set( pl_w, Char_Special, pl_w->atck_level + 7 ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -3055,6 +3187,258 @@ static void sp_shell( PLAYER_WORK *pl_w )
 	shell_jmp[pl_w->routine_2]( pl_w ) ;
 }
 
+static void slumber_init( PLAYER_WORK *pl_w );
+static void slumber_wait( PLAYER_WORK *pl_w );
+static void slumber_rise( PLAYER_WORK *pl_w );
+static void slumber_fall( PLAYER_WORK *pl_w );
+static void slumber_land( PLAYER_WORK *pl_w );
+static void slumber_catch( PLAYER_WORK *pl_w );
+static void slumber_scene( PLAYER_WORK *pl_w );
+static void slumber_end( PLAYER_WORK *pl_w );
+
+/*==============================================================*/
+/*			mediums mod: Eternal Slumber, from the first Marvel	*/
+/*			vs. Capcom. She blows a heart that can't be			*/
+/*			guarded; if it catches the opponent a curtain		*/
+/*			closes on the two of them							*/
+/*==============================================================*/
+static void sp_slumber( PLAYER_WORK *pl_w )
+{
+	static void ( *slumber_jmp[])( PLAYER_WORK *pl_w ) = {
+		slumber_init, slumber_wait, slumber_rise, slumber_fall, slumber_land,
+		slumber_catch, slumber_scene, slumber_end,
+	} ;
+
+	slumber_jmp[pl_w->routine_2]( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			The hyper combo goes on: no new one from its player	*/
+/*==============================================================*/
+static void slumber_keep( PLAYER_WORK *pl_w )
+{
+	pl_w->delay_timer = 2 ;
+	pl_w->hyper_bg_tm = 5 ;
+}
+
+/*--------------------------------------------------------------*/
+static void slumber_over( PLAYER_WORK *pl_w )
+{
+	pl_w->delay_flag = 0 ;
+	pl_w->delay_timer = 0 ;
+	pl_w->hyper_bg = 0 ;
+	pl_w->hyper_bg_tm = 0 ;
+}
+
+/*==============================================================*/
+static void slumber_init( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	if( pl_w->team_type == 6 ){
+		pl_w->stop_move_flag = 0xff ;
+		pl_w->stop_move_timer = 16 ;
+	}
+	pl_w->routine_2 ++ ;
+	lw->slumber = SLUM_NONE ;
+	pl_color_set( pl_w, PC_DEFAULT ) ;
+	sp_stand_set( pl_w ) ;
+	pl_sp_ef_set( pl_w ) ;
+	pl_char_set( pl_w, Char_Mori_Mod, MORI_SLUM_POSE ) ;
+	slumber_wait( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void slumber_wait( PLAYER_WORK *pl_w )
+{
+	VEC3 ofs ;
+
+	slumber_keep( pl_w ) ;
+	pl_w->stop_move_timer = ( pl_w->team_type == 6 ) ? 2 : 0 ;
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_w->stop_move_flag = 0 ;
+		pl_w->stop_move_timer = 0 ;
+		pl_w->routine_2 ++ ;
+		pl_w->timer0 = 8 ;
+		ofs.x = -DOT_X( 4.0f ) ;
+		ofs.y = DOT_Y( 64.0f ) ;
+		pl_hyper_start( pl_w, &ofs, 3 ) ;
+		pl_w->pl_stance = STANCE_AIR ;
+		pl_w->spd.y = DOT_Y( 2.0f ) ;
+		pl_w->acc.y = -DOT_Y( 0.125f ) ;
+		pl_char_set( pl_w, Char_Mori_Mod, MORI_SLUM_RISE ) ;
+		shl03_04_bed_set( pl_w ) ;
+	}
+}
+
+/*==============================================================*/
+/*			She floats up a little and blows the heart, and		*/
+/*			waits for it										*/
+/*==============================================================*/
+static void slumber_rise( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	slumber_keep( pl_w ) ;
+	pl_char_move( pl_w ) ;
+	if( pl_w->cg_prm ){
+		pl_w->pos.y += pl_w->spd.y ;
+		pl_w->spd.y += pl_w->acc.y ;
+	}
+	if( pl_w->timer0 && !-- pl_w->timer0 ){
+		lw->slumber = SLUM_HEART ;
+		if( !shl03_04_heart_set( pl_w ) ) lw->slumber = SLUM_MISS ;
+	}
+	if( lw->slumber == SLUM_CATCH ){
+		pl_w->routine_2 = 5 ;
+		slumber_catch( pl_w ) ;
+	} else if( lw->slumber == SLUM_MISS && pl_w->cg_type ){
+		slumber_over( pl_w ) ;
+		pl_w->routine_2 ++ ;
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.y = -DOT_Y( 0.375f ) ;
+		pl_char_set( pl_w, Char_Jump, 10 ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+static void slumber_fall( PLAYER_WORK *pl_w )
+{
+	pl_char_move( pl_w ) ;
+	pl_w->pos.y += pl_w->spd.y ;
+	pl_w->spd.y += pl_w->acc.y ;
+	if( pl_w->pos.y <= pl_w->ground_y ){
+		pl_w->routine_2 ++ ;
+		sp_stand_set( pl_w ) ;
+		pl_land_ef_set( pl_w ) ;
+		pl_char_set( pl_w, Char_Mori_Mod, MORI_SLUM_LAND ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+static void slumber_land( PLAYER_WORK *pl_w )
+{
+	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			He is held: every frame until she lets go			*/
+/*==============================================================*/
+static void slumber_grip( PLAYER_WORK *pl_w )
+{
+	slumber_keep( pl_w ) ;
+	pl_w->catch_flag = 1 ;
+	pl_w->catch_ng_timer = 2 ;
+	pl_w->push_ng_timer = 2 ;
+}
+
+/*==============================================================*/
+/*			Every colour of a player one flat colour			*/
+/*==============================================================*/
+static void slumber_flat( PLAYER_WORK *pl_w, int skip, Uint16 val )
+{
+	COL_WORK *col = &col_work[pl_w->col_no] ;
+	int i, j ;
+
+	for( i = 0 ; i < 8 ; i ++, col ++ ){
+		if( i == skip ) continue ;	/* the curtain's line (shl03_04) */
+		for( j = 1 ; j < 16 ; j ++ ) col->col[j] = val ;
+		col->trans_flag = 1 ;
+	}
+}
+
+/*==============================================================*/
+/*			The heart caught him: until the curtain is shut		*/
+/*==============================================================*/
+static void slumber_catch( PLAYER_WORK *pl_w )
+{
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+
+	slumber_grip( pl_w ) ;
+	pl_char_move( pl_w ) ;
+	if( lw->slumber != SLUM_SHUT ) return ;
+	pl_w->routine_2 ++ ;
+	pl_w->timer0 = 1 ;
+	lw->slumber_no = 0xff ;
+	lw->slumber_x = scr_work.eye[0].x ;
+	pl_w->spd.x = pl_w->spd.y = 0.0f ;
+	pl_w->acc.x = pl_w->acc.y = 0.0f ;
+	pl_w->pl_stance = STANCE_STAND ;
+	mvc1_snd_req( 0x197 ) ;	/* the piano */
+	shl03_04_beat_set( pl_w ) ;
+	slumber_scene( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			Eight poses, each lit from behind for a moment		*/
+/*==============================================================*/
+#define SLUM_POSE_TM	18	/* a pose's frames */
+#define SLUM_LIT_TM		5	/* the last of them, in which it is seen */
+
+static void slumber_scene( PLAYER_WORK *pl_w )
+{
+	/* where each is from the screen's middle, ahead of her or behind; the sixth is the opponent's place, and she goes to him */
+	static const Sint8 pos_tbl[8] = { 0, -32, 0, 0, -32, -24, -16, 0 } ;
+	PL03_LOCAL_W *lw = ( PL03_LOCAL_W * )pl_w->tlocal ;
+	PLAYER_WORK *em_w = pl_w->catch_w ;
+	PLAYER_WORK *ow ;
+	Float x ;
+
+	slumber_grip( pl_w ) ;
+	if( !-- pl_w->timer0 ){
+		if( ++ lw->slumber_no == 8 ){
+			pl_w->routine_2 ++ ;
+			pl_w->timer0 = 16 ;
+			lw->slumber = SLUM_OPEN ;
+			pl_w->pos.x = lw->slumber_x ;
+			pl_w->pos.y = pl_w->ground_y ;
+			pl_color_set( pl_w, PC_DEFAULT ) ;
+			pl_color_set( em_w, 1 ) ;
+			pl_char_set( pl_w, Char_Mori_Mod, MORI_SLUM_END ) ;
+			return ;
+		}
+		pl_w->timer0 = SLUM_POSE_TM ;
+		lw->slumber = SLUM_DARK ;
+		pl_char_set( pl_w, Char_Mori_Mod, MORI_SLUM_SCENE + lw->slumber_no ) ;
+	}
+	ow = pl_w->cg_prm ? em_w : pl_w ;
+	x = DOT_X( pos_tbl[lw->slumber_no] ) ;
+	ow->pos.x = lw->slumber_x + ( pl_w->pl_dir ? x : -x ) ;
+	ow->pos.y = pl_w->ground_y ;
+	if( ow == pl_w ) pl_w->disp_dir = pl_w->pl_dir ;
+	slumber_flat( pl_w, 2, 0xff9b ) ;
+	slumber_flat( em_w, -1, 0xffac ) ;
+	if( pl_w->timer0 == SLUM_LIT_TM ){
+		lw->slumber = SLUM_LIT ;
+		if( !lw->slumber_no ) mvc1_snd_req( 0x32d ) ;	/* and a voice, once */
+	}
+}
+
+/*==============================================================*/
+/*			She lets him go and the curtain opens				*/
+/*==============================================================*/
+static void slumber_end( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em_w ;
+	int end = pl_char_move( pl_w ) ;
+
+	if( pl_w->timer0 ){
+		slumber_grip( pl_w ) ;
+		if( !-- pl_w->timer0 ){
+			em_w = pl_w->catch_w ;
+			em_w->dm_hit_w = pl_w ;
+			em_w->catch_type = 1 ;
+			em_w->pl_stance = STANCE_AIR ;
+			em_w->atck_no = pl_w->atck_no = pl03_at_slumber ;
+			em_w->pl_dir = pl_w->pl_dir ;
+			scr_excep_set( pl_w, 0, 0 ) ;
+			slumber_over( pl_w ) ;
+		}
+		return ;
+	}
+	if( end < 0 ) pl_stand_ret( pl_w ) ;
+}
+
 static void t_kick_init( PLAYER_WORK *pl_w );
 static void t_kick_move( PLAYER_WORK *pl_w );
 static void t_kick_land( PLAYER_WORK *pl_w );
@@ -3118,7 +3502,8 @@ PLAYER_WORK *pl03_catch_ck( PLAYER_WORK *pl_w )
 
 	if( !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
 	if( pl_w->pl_stance == STANCE_CROUCH ) return 0 ;
-	if( !pl_w->atck_level ) return 0 ;
+	/* mediums mod: the mediums throw too, as in the first Marvel vs. Capcom */
+	if( !pl_w->atck_level && !( pl_w->nml_no == 1 && mori_own( pl_w ) ) ) return 0 ;
 	if( pl_w->atck_pk ){
 		if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
 		if( ( em = pl_catch_ck( pl_w ) ) ){
@@ -3153,7 +3538,7 @@ static void catch_dummy( PLAYER_WORK *pl_w );
 void pl03_catch_set( PLAYER_WORK *pl_w )
 {
 	static void ( *catch_set_jmp[])( PLAYER_WORK *pl_w ) = {
-		nml_p_set, vector_set, jump_p_set, nml_k_set, catch_dummy, catch_dummy,
+		nml_p_set, vector_set, jump_p_set, nml_k_set, catch_dummy, catch_dummy, catch_dummy,
 	} ;
 
 	catch_set_jmp[pl_w->catch_no & CATCH_NO_MASK]( pl_w ) ;
@@ -3244,7 +3629,7 @@ static void illusion_catch( PLAYER_WORK *pl_w );
 void pl03_catch( PLAYER_WORK *pl_w )
 {
 	static void ( *catch_jmp[])( PLAYER_WORK *pl_w ) = {
-		nml_p_catch, vector_catch, jump_p_catch, nml_k_catch, illusion_catch, illusion_catch,
+		nml_p_catch, vector_catch, jump_p_catch, nml_k_catch, illusion_catch, illusion_catch, illusion_catch,
 	} ;
 
 	pl_w->catch_flag = 1 ;
@@ -3584,6 +3969,17 @@ static void illusion_catch_hold( PLAYER_WORK *pl_w )
 	else catch_em_pos_set0( pl_w->catch_w, pl_w ) ;
 }
 
+/*==============================================================*/
+/*			mediums mod: Eternal Slumber. He stays where the	*/
+/*			heart caught him until the curtain is shut			*/
+/*==============================================================*/
+static void slumber_catch_hold( PLAYER_WORK *pl_w )
+{
+	if( !LO_BYTE( pl_w->catch_w->cg_rival ) ) return ;
+	illusion_catch_hold( pl_w ) ;
+	pl_w->rot_ofs_y = 0 ;	/* the pose that is upside down hangs from its place, as in that game */
+}
+
 /****************************************************************/
 /*			The opponent's side of a throw						*/
 /****************************************************************/
@@ -3591,6 +3987,7 @@ void pl03_hold( PLAYER_WORK *pl_w )
 {
 	static void ( *hold_jmp[])( PLAYER_WORK *pl_w ) = {
 		nml_p_hold, nml_p_hold, jump_p_hold, nml_k_hold, hold_dummy, illusion_catch_hold,
+		slumber_catch_hold,	/* mediums mod */
 	} ;
 
 	hold_jmp[pl_w->catch_no & CATCH_NO_MASK]( pl_w ) ;
@@ -3650,12 +4047,24 @@ void pl03_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	mori_med_flag[pl_w->work_no] = 0 ;
+	if( mod_ultimate( PL_MORRIGAN ) ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		mori_med_flag[pl_w->work_no] = 1 ;
+		if( pl_w->pl_personal == 2 ) pl_w->pl_sp_type = pl03_sp_vector ;	/* her command grab, not a second Soul Fist */
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
 /****************************************************************/
 void pl03_sp_zero( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: the same move as the assist */
+	if( mod_ultimate( PL_MORRIGAN ) ){
+		pl03_sp_assist( pl_w ) ;
+		return ;
+	}
+	mori_med_flag[pl_w->work_no] = 0 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	switch( pl_w->pl_personal ){

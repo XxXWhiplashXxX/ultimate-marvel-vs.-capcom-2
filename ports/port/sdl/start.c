@@ -595,6 +595,7 @@ const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
     { 0x28, "ultimate_gambit", "GAMBIT" },
     { 0x00, "ultimate_ryu", "RYU" },
     { 0x01, "ultimate_zangief", "ZANGIEF" },
+    { 0x03, "ultimate_morrigan", "MORRIGAN" },
 };
 
 int ultimate_on(int which) {

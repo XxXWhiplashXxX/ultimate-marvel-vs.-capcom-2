@@ -246,6 +246,10 @@ static int heard_new(uint32_t request) {
     return 1;
 }
 
+int snd_heard_new(uint32_t request) {
+    return heard_new(request);
+}
+
 /* the game never looks at the result, so it can be put in after the frame being made */
 static void seq_request(uint32_t request) {
     if (!snd_defer(seq_work, (int)request, 0)) {
@@ -926,6 +930,7 @@ void snd_prepare(void) {
         if (mixer != NULL) {
             mixer(mix_buf, (int)n);
         }
+        mvc1_snd_mix(mix_buf, (int)n);
         s3l_stage();
     }
     prepared = 1;
@@ -936,6 +941,7 @@ void snd_prepare(void) {
 void snd_free(void) {
     snd_sync();
     aica_free();
+    mvc1_snd_free();
 }
 
 void snd_close(void) {

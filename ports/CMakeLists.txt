@@ -244,7 +244,13 @@ set(NAOMI_SOURCES
     ${PORT}/snd/aica_dsp_jit.c
     ${PORT}/snd/snd_drv.c
     ${PORT}/snd/snd_nl.c
-    ${PORT}/snd/s3l.c)
+    ${PORT}/snd/s3l.c
+    ${PORT}/snd/mvc1_snd.c)
+if(NOT PSP AND NOT NINTENDO_3DS AND NOT MVC2_MISTER)
+    # the first Marvel vs. Capcom's sound board, for Eternal Slumber's sounds from the player's own mvsc.zip
+    list(APPEND NAOMI_SOURCES ${PORT}/ext/qsound/qsound_ctr.c ${PORT}/ext/qsound/z80.c)
+    set_source_files_properties(${PORT}/snd/mvc1_snd.c PROPERTIES COMPILE_DEFINITIONS MVC1_SND)
+endif()
 if(PSP)
     # the sound's data, which the Media Engine writes, on cache lines of its own (psp_audio.c)
     list(FIND NAOMI_SOURCES ${PORT}/snd/arm7.c at)

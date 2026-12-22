@@ -494,9 +494,17 @@ int naomi_rom_unpack_failed(void) {
 }
 #endif
 
+static char rom_dir[1024];
+
+/* where the set was opened from */
+const char* naomi_rom_dir(void) {
+    return rom_dir;
+}
+
 int naomi_rom_open(const char* dir) {
     char path[1100];
     size_t i;
+    snprintf(rom_dir, sizeof rom_dir, "%s", dir);
     for (i = 0; i < ROM_BLOCKS; i++) {
         slot_of[i] = -1;
     }

@@ -97,6 +97,9 @@ extern int shl03_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no );
 extern int shl03_01_set( PLAYER_WORK *pl_w );
 extern PLAYER_WORK *shl03_02_set( PLAYER_WORK *pl_w );
 extern PLAYER_WORK *shl03_03_set( PLAYER_WORK *pl_w, Uint8 type );
+extern int shl03_04_heart_set( PLAYER_WORK *pl_w );	/* mediums mod */
+extern void shl03_04_bed_set( PLAYER_WORK *pl_w );	/* mediums mod */
+extern void shl03_04_beat_set( PLAYER_WORK *pl_w );	/* mediums mod */
 
 extern const Uint16 pl04_coffin_x_tbl[];
 extern const Uint16 pl04_coffins_x_tbl[];

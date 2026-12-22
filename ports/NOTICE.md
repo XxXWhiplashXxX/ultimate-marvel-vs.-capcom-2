@@ -34,5 +34,9 @@ in their files there; the Windows release carries both in `licenses`. `port/ext/
 [Monocypher](https://monocypher.org) 4.0.2 (CC0 or BSD-2-Clause, Loup Vaillant and others), netplay's encryption;
 its license is in `LICENCE.md` there and in the Windows release's `licenses`.
 
+`port/ext/qsound` is superctr's QSound core (BSD-3-Clause; from [libvgm](https://github.com/ValleyBell/libvgm)) and
+superzazu's [Z80](https://github.com/superzazu/z80) (MIT), which play the sounds that the mod takes from the first
+Marvel vs. Capcom, out of the player's own `mvsc.zip`. Neither carries any game data.
+
 Marvel vs. Capcom 2 and Capcom are trademarks of Capcom; Marvel characters are trademarks of Marvel. This
 project is not affiliated with or endorsed by Capcom, Marvel or Sega.

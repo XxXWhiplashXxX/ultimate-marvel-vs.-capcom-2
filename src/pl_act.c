@@ -259,7 +259,7 @@ static const CMD_NML cmd_nml_tbl[] = {
 	{ PL_GUILE, 1, 1, ST, F | B, 0, 0x13, 1, CN_MED }, { PL_GUILE, 1, 2, ST, B, 0, 0x13, 1, CN_NO_MED },
 	{ PL_GUILE, 1, 2, ST, F, 0, 0x15, 2, CN_ALWAYS },
 	{ PL_MORRIGAN, 0, 2, CR, B, 0, 0x1c, 2, CN_ALWAYS }, { PL_MORRIGAN, 1, 2, ST, F, 0, 0x13, 2, CN_ALWAYS },
-	{ PL_MORRIGAN, 1, 2, AI, D, 0, 0x12, 2, CN_ALWAYS },
+	{ PL_MORRIGAN, 1, 2, AI, D, 0, 0x12, 2, CN_ALWAYS }, { PL_MORRIGAN, 1, 1, AI, D, 0, 0x17, 1, CN_BTN },
 	{ PL_ANAKARIS, 1, 0, ST, B, 0, 0x12, 0, CN_ALWAYS },
 	{ PL_ANAKARIS, 1, 0, AI, D, 0, CN_ANY, 0, CN_ALWAYS }, { PL_ANAKARIS, 1, 1, AI, D, 0, CN_ANY, 1, CN_ALWAYS },
 	{ PL_ANAKARIS, 1, 2, AI, D, 0, CN_ANY, 2, CN_ALWAYS }, { PL_ANAKARIS, 1, 0, AI, F, 0, 0x19, 0, CN_ALWAYS },
@@ -1523,12 +1523,20 @@ void pl_change_in_set( PLAYER_WORK *pl_w )
 /****************************************************************/
 /*			The same, one step in								*/
 /****************************************************************/
+/* mediums mod: Morrigan's third assist and counter is her command grab, so she lands in front, as for her Shadow Blade */
+static int mori_grab_ck( PLAYER_WORK *pl_w )
+{
+	return pl_w->pl_type == PL_MORRIGAN && pl_w->pl_personal == 2 && mod_ultimate( PL_MORRIGAN ) ;
+}
+
+/****************************************************************/
 void pl_change_in_set2( PLAYER_WORK *pl_w )
 {
 	Float ofs ;
 
 	if( !( pl_w->wall_flag & 1 << pl_w->disp_dir ) ){
 		ofs = DOT_X( 16.0f ) ;
+		if( mori_grab_ck( pl_w ) ) ofs = -DOT_X( 48.0f ) ;	/* mediums mod */
 		if( !pl_w->disp_dir ) pl_w->pos.x += ofs ;
 		else pl_w->pos.x -= ofs ;
 	}
@@ -1551,6 +1559,7 @@ void pl_assist_in_set( PLAYER_WORK *pl_w )
 
 	if( !( pl_w->wall_flag & 1 << pl_w->disp_dir ) ){
 		ofs = DOT_X( change_in_ofs_tbl[pl_w->pl_type][pl_w->pl_personal] ) ;
+		if( mori_grab_ck( pl_w ) ) ofs = -DOT_X( 48.0f ) ;	/* mediums mod */
 		if( pl_w->disp_dir ) ofs = -ofs ;
 		pl_w->pos.x += ofs ;
 	}

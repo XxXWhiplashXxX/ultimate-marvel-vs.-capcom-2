@@ -318,7 +318,7 @@ static int heavy_tech_ck( PLAYER_WORK *pl_w )
 int mod_air_recover_ok( PLAYER_WORK *pl_w )
 {
 	if( !mod_ultimate( MOD_RECOVER_FZ ) ) return 1 ;
-	if( !pl_w->cpu_flag && ( !( pl_w->pl_sw_new & KEY_LEVER ) || !( pl_w->pl_sw_new & KEY_NML ) ) ) return 0 ;
+	if( !pl_w->cpu_flag && !( pl_w->pl_sw_new & KEY_NML ) ) return 0 ;	/* an attack held; no direction keeps the momentum */
 	mod_fz_set( pl_w, FZ_AIR, 20 ) ;	/* the caller rights him now */
 	return 1 ;
 }
@@ -385,7 +385,8 @@ int mod_fz_air( PLAYER_WORK *pl_w )
 	Sint32 t = Sys->game_timer0 - mod_fz_t0[n] ;
 
 	if( mod_fz_kind[n] != FZ_UP && mod_fz_kind[n] != FZ_AIR ) return 0 ;
-	if( mod_fz_kind[n] == FZ_AIR && t == 0 ){	/* FighterZ's: the stick sends it that way */
+	if( mod_fz_kind[n] == FZ_AIR && t == 0 && ( pl_w->cpu_flag || ( pl_w->pl_sw_new & KEY_LEVER ) ) ){
+		/* FighterZ's: the stick sends it that way; with no direction it keeps flying the way it was knocked */
 		Uint16 sw = pl_w->pl_sw_new ;
 		Float fwd = pl_w->pl_dir ? 1.0f : -1.0f ;
 		pl_w->acc.x = 0.0f ;

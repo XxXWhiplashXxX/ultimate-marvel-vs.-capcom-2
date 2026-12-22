@@ -1020,6 +1020,7 @@ decide :
 #define NAME_ADJ_Y	0.0f
 #endif
 static const char *const gambit_assist_name[2] = { "Trick Card", "" } ;	/* his ultimate version's third */
+static const char *const mori_assist_name[2] = { "Vector Drain", "" } ;	/* and hers */
 static const char *const assist_name_tbl[0x3b][3][2] = {
 	{ { "Shoryuken", "" }, { "Hadouken", "" }, { "Tatsumaki", "Senpuukyaku" } },	/* 00 */
 	{ { "Double", "Lariat" }, { "Flying", "Powerbomb" }, { "Aerial", "Russian Slam" } },	/* 01 */
@@ -1092,6 +1093,7 @@ static const char *const *assist_name_get( PLAYER_WORK *tw, int i )
 {
 	if( tw->load_type == PL_BONE_WOLVERINE && i < 2 && mod_ultimate( PL_BONE_WOLVERINE ) ) return assist_name_tbl[PL_WOLVERINE][i] ;	/* his ultimate version's are the other's */
 	if( tw->load_type == PL_GAMBIT && i == 2 && mod_ultimate( PL_GAMBIT ) ) return gambit_assist_name ;
+	if( tw->load_type == PL_MORRIGAN && i == 2 && mod_ultimate( PL_MORRIGAN ) ) return mori_assist_name ;
 	return assist_name_tbl[( Uint8 )tw->load_type][i] ;
 }
 

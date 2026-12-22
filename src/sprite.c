@@ -10,6 +10,7 @@
 #include "pl_sub.h"
 #include "pl_char.h"
 #include "load.h"
+#include "pl03_def.h"
 
 /* one cell of a sprite: where it goes, its palette and flips, and its number */
 typedef struct SPR_PART {
@@ -216,6 +217,25 @@ void col_set( void *col, int no, int cnt )
 	}
 }
 
+/*==============================================================*/
+/*			Mediums mod: Morrigan's curtain (shl03_04.c) covers	*/
+/*			the screen with 392 tiles, more than the 384 a		*/
+/*			frame has, but only a few cells over and over. The	*/
+/*			part before part no with the same cell and palette,	*/
+/*			whose tiles it can use; -1 for none					*/
+/*==============================================================*/
+static int part_share( PLAYER_WORK *w, Uint16 *top, int no )
+{
+	int i ;
+
+	if( w->ef_no != SPR_SHARE_EF ) return -1 ;
+	for( i = 0 ; i < no ; i ++ ){
+		if( PART( top + i * 4 )->no == PART( top + no * 4 )->no
+		 && !( ( PART( top + i * 4 )->attr ^ PART( top + no * 4 )->attr ) & PART_COL ) ) return i ;
+	}
+	return -1 ;
+}
+
 /****************************************************************/
 /*			Unpack a work's sprite and load its cells as		*/
 /*			this frame's textures, cut into tiles; returns		*/
@@ -241,6 +261,11 @@ int sprite_tex_set( PLAYER_WORK *w )
 	p = p + 1 ;
 	i = 0 ;
 	while( cnt > i ){
+		if( part_share( w, p - i * 4, i ) >= 0 ){	/* mediums mod */
+			p += 4 ;
+			i ++ ;
+			continue ;
+		}
 		if( w->col_flag == 0 ) col = ( PART( p )->attr & 0x3ff ) >> 4 ;
 		else col = ( w->col_no * 16 + PART( p )->attr & 0x3ff ) >> 4 ;
 		cell = w->cell_adrs + ( ( Sint32 * )w->cell_adrs )[PART( p )->no] ;
@@ -581,10 +606,13 @@ static int sprite_put( PLAYER_WORK *w )
 	Sint16 ox, oy, px, py, dx, dy, a, b ;
 	int cnt, n, i, j, total ;
 	Sint32 ang ;
+	Sint16 part_tile[128] ;	/* mediums mod: where the parts' tiles start */
+	SPR_TILE *tile_next ;
 
 	p = ( Uint16 * )( w->spr_adrs + ( ( Sint32 * )w->spr_adrs )[w->spr_no & SPR_NO_MASK] ) ;
 	cnt = *p ++ ;
 	tile = &tile_buff[w->tile_top] ;
+	tile_next = tile ;
 	if( !w->disp_ang ){
 		x0 = nlFloor( w->disp_x ) ;
 		y0 = nlFloor( w->disp_y ) ;
@@ -608,6 +636,15 @@ static int sprite_put( PLAYER_WORK *w )
 	i = 0, total = 0 ;
 	while( cnt > i ){
 		cell = w->cell_adrs + ( ( Sint32 * )w->cell_adrs )[PART( p )->no] ;
+		if( w->ef_no == SPR_SHARE_EF && i < 128 ){	/* mediums mod: part_share */
+			if( ( j = part_share( w, p - i * 4, i ) ) >= 0 ) part_tile[i] = part_tile[j] ;
+			else {
+				part_tile[i] = tile_next - tile_buff ;
+				tile_next += tile_next->cnt + 1 ;
+			}
+			tile = &tile_buff[part_tile[i]] ;
+			spr.sprno = part_tile[i] + tile_disp_top ;
+		}
 		n = tile->cnt + 1 ;
 		uv = tile->size / 32.0f ;
 		if( n + w->tile_top > 0x180 ) return -1 ;
