@@ -2210,6 +2210,7 @@ static void killerbee_jump( PLAYER_WORK *pl_w, PL24_LOCAL_W *lw )
 	ofs.y = DOT_Y( 32.0f ) ;
 	ofs.z = 0.0f ;
 	pl_hyper_start( pl_w, &ofs, 1 ) ;
+	pl_w->delay_flag = 0 ;	/* mediums mod: a throw, no switch out of it */
 	pl_voice_req( pl_w, 11 ) ;
 	pl_char_set( pl_w, Char_Super, 2 ) ;
 }

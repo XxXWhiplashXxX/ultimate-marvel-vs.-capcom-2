@@ -19,6 +19,9 @@
 #include "pl_color.h"
 #include "pl05_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
+
 void pl05_main( PLAYER_WORK *pl_w );
 void pl05_com_ck( PLAYER_WORK *pl_w );
 void pl05_atck_set( PLAYER_WORK *pl_w );
@@ -125,6 +128,36 @@ static int legion_delay_ck( PLAYER_WORK *pl_w );
 static int ouroboros_delay_ck( PLAYER_WORK *pl_w );
 
 /****************************************************************/
+/*			mediums mod: the medium moves of the first			*/
+/*			Marvel vs. Capcom									*/
+/****************************************************************/
+/* a player's own moves from that game */
+static int stri_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_STRIDER ) ;
+}
+
+/* whether this special is the medium one: kept in his own work, so a rollback takes it back too */
+static void stri_med_set( PLAYER_WORK *pl_w )
+{
+	PL05_LOCAL_W *lw = ( PL05_LOCAL_W * )pl_w->tlocal ;
+	Uint16 sw ;
+
+	lw->med_flag = 0 ;
+	if( !stri_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) lw->med_flag = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else lw->med_flag = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* 0 light, 1 medium, 2 heavy */
+static int stri_level( PLAYER_WORK *pl_w )
+{
+	if( pl_w->atck_level ) return 2 ;
+	return ( ( PL05_LOCAL_W * )pl_w->tlocal )->med_flag ;
+}
+
+/****************************************************************/
 void pl05_tbl_set( PLAYER_WORK *pl_w )
 {
 	int i ;
@@ -215,6 +248,7 @@ static Uint8 gram_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_gram, &pl_w->com_w3 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	stri_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_gram ;
@@ -227,6 +261,7 @@ static Uint8 lgram_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_lgram, &pl_w->com_w4 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w4 ) ;
+	stri_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_lgram ;
@@ -245,6 +280,7 @@ static Uint8 jgram_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	stri_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_jgram ;
@@ -257,6 +293,7 @@ static Uint8 warp_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_warp, &pl_w->com_w6 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w6 ) ;
+	stri_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_warp ;
@@ -269,6 +306,7 @@ static Uint8 kabe_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_kabe, &pl_w->com_w7 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w7 ) ;
+	stri_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_kabe ;
@@ -281,6 +319,7 @@ static Uint8 murakumo_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_murakumo, &pl_w->com_w8 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w8 ) ;
+	stri_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_murakumo ;
@@ -311,6 +350,7 @@ static Uint8 jexcalibur_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w10 ) ;
+	stri_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_jexcalibur ;
@@ -323,6 +363,7 @@ static Uint8 vajra_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_vajra, &pl_w->com_w11 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w11 ) ;
+	stri_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_vajra ;
@@ -338,6 +379,7 @@ static Uint8 formation_c_ck( PLAYER_WORK *pl_w )
 	if( !com_tame_ck( pl_w, com_formation_c, &pl_w->com_w12 ) ) return 0 ;
 	if( lw->bird_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w12 ) ;
+	stri_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl05_sp_formation_c ;
@@ -1542,13 +1584,13 @@ static void murakumo_init( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 		pl_w->atck_no = pl05_at_murakumo_2 ;
 		HIT_RESET( pl_w ) ;
 	} else {
-		pl_w->atck_no = pl_w->atck_level ? 0x32 : 0x30 ;
+		pl_w->atck_no = 0x30 + stri_level( pl_w ) ;	/* mediums mod: 0x31 is the medium one */
 		HIT_RESET( pl_w ) ;
 	}
 	lw->zanzo_timer = 0 ;
 	pl_w->spd.x = pl_w->pl_dir ? DOT_X( 10.0f ) : -DOT_X( 10.0f ) ;
 	pl_w->acc.x = pl_w->pl_dir ? -0.3125f : 0.3125f ;
-	pl_w->timer0 = pl_w->atck_level ? 12 : 1 ;
+	pl_w->timer0 = stri_level( pl_w ) == 1 ? 6 : pl_w->atck_level ? 12 : 1 ;	/* mediums mod: the dash in between */
 	pl_sp_ef_set( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, 0 ) ;
 }
@@ -1626,7 +1668,7 @@ static void warp_out( PLAYER_WORK *pl_w )
 		pl_air_set( pl_w ) ;
 		pl_w->pos.y = pl_w->pos.y + ( pl_w->atck_pk ? DOT_Y( 32.0f ) : DOT_Y( 128.0f ) ) ;
 		pl_w->pos.x = scr_work.eye[0].x - 320.0f ;
-		pl_w->pos.x = pl_w->pos.x + ( pl_w->atck_level ? DOT_X( 448.0f ) : 0.0f ) ;
+		pl_w->pos.x = pl_w->pos.x + ( stri_level( pl_w ) == 1 ? DOT_X( 256.0f ) : pl_w->atck_level ? DOT_X( 448.0f ) : 0.0f ) ;	/* mediums mod */
 		pl_char_set( pl_w, Char_Special, 3 ) ;
 	}
 }
@@ -1766,7 +1808,7 @@ static void sp_gram( PLAYER_WORK *pl_w )
 static void gram_init( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl_w->atck_level ? 0x38 : 0x36 ;
+	pl_w->atck_no = 0x36 + stri_level( pl_w ) ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 8 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1785,7 +1827,7 @@ static void gram_start( PLAYER_WORK *pl_w )
 	pl_char_move( pl_w ) ;
 	if( !--pl_w->timer0 ){
 		pl_w->routine_2 ++ ;
-		pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 6 ) ;
+		pl_char_set( pl_w, Char_Special, stri_level( pl_w ) + 6 ) ;
 	}
 }
 
@@ -1813,7 +1855,7 @@ static void sp_lgram( PLAYER_WORK *pl_w )
 static void lgram_init( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl_w->atck_level ? 0x3b : 0x39 ;
+	pl_w->atck_no = 0x39 + stri_level( pl_w ) ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 8 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1832,7 +1874,7 @@ static void lgram_start( PLAYER_WORK *pl_w )
 	pl_char_move( pl_w ) ;
 	if( !--pl_w->timer0 ){
 		pl_w->routine_2 ++ ;
-		pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 10 ) ;
+		pl_char_set( pl_w, Char_Special, stri_level( pl_w ) + 10 ) ;
 	}
 }
 
@@ -1862,7 +1904,7 @@ static void sp_jgram( PLAYER_WORK *pl_w )
 static void jgram_init( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl_w->atck_level ? 0x3b : 0x39 ;
+	pl_w->atck_no = 0x39 + stri_level( pl_w ) ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 8 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1890,7 +1932,7 @@ static void jgram_start( PLAYER_WORK *pl_w )
 	}
 	if( !--pl_w->timer0 ){
 		pl_w->routine_2 ++ ;
-		pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 14 ) ;
+		pl_char_set( pl_w, Char_Special, stri_level( pl_w ) + 14 ) ;
 	}
 }
 
@@ -1948,7 +1990,7 @@ static void kabe_init( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 	x = pl_w->pl_dir ? scr_work.eye[0].x + -333.33334f : scr_work.eye[0].x + 333.33334f ;
 	pl_w->spd.x = ( x - pl_w->pos.x ) / 32.0f ;
 	pl_w->acc.x = 0.0f ;
-	pl_w->spd.y = pl_w->atck_level ? DOT_Y( 10.0f ) : DOT_Y( 6.0f ) ;
+	pl_w->spd.y = stri_level( pl_w ) == 1 ? DOT_Y( 8.0f ) : pl_w->atck_level ? DOT_Y( 10.0f ) : DOT_Y( 6.0f ) ;	/* mediums mod */
 	pl_w->acc.y = -DOT_Y( 0.25f ) ;
 	pl_char_set( pl_w, Char_Jump, 8 ) ;
 }
@@ -2064,6 +2106,7 @@ static void stick_wait_move( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 		if( pl_w->pl_sw_new & KEY_DOWN ) sp_stick_chg( pl_w, lw, 6 ) ;
 		else {
 			pl_w->atck_level = ( pl_w->pl_sw_new & KEY_HK ) ? 1 : 0 ;
+			lw->med_flag = stri_own( pl_w ) && !pl_w->atck_level && ( pl_w->pl_sw_new & KEY_MK ) && !( pl_w->pl_sw_new & KEY_LK_REAL ) ;	/* mediums mod */
 			sp_stick_chg( pl_w, lw, 4 ) ;
 		}
 		return ;
@@ -2130,6 +2173,7 @@ static void stick_up_move( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 		if( pl_w->pl_sw_new & KEY_DOWN ) sp_stick_chg( pl_w, lw, 6 ) ;
 		else {
 			pl_w->atck_level = ( pl_w->pl_sw_new & KEY_HK ) ? 1 : 0 ;
+			lw->med_flag = stri_own( pl_w ) && !pl_w->atck_level && ( pl_w->pl_sw_new & KEY_MK ) && !( pl_w->pl_sw_new & KEY_LK_REAL ) ;	/* mediums mod */
 			sp_stick_chg( pl_w, lw, 4 ) ;
 		}
 		return ;
@@ -2202,6 +2246,7 @@ static void stick_down_move( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 		if( pl_w->pl_sw_new & KEY_DOWN ) sp_stick_chg( pl_w, lw, 6 ) ;
 		else {
 			pl_w->atck_level = ( pl_w->pl_sw_new & KEY_HK ) ? 1 : 0 ;
+			lw->med_flag = stri_own( pl_w ) && !pl_w->atck_level && ( pl_w->pl_sw_new & KEY_MK ) && !( pl_w->pl_sw_new & KEY_LK_REAL ) ;	/* mediums mod */
 			sp_stick_chg( pl_w, lw, 4 ) ;
 		}
 		return ;
@@ -2296,14 +2341,15 @@ static void stick_kick_init( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 	} ;
 
 	pl_w->routine_3 ++ ;
-	pl_w->atck_no = pl_w->atck_level ? 0x42 : 0x40 ;
+	pl_w->atck_no = 0x40 + stri_level( pl_w ) ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	lw->pl05_wall_flag = 1 ;
 	pl_w->spd.x = pl_w->pl_dir ? kick_spd[pl_w->atck_level].spd_x : -kick_spd[pl_w->atck_level].spd_x ;
+	if( stri_level( pl_w ) == 1 ) pl_w->spd.x = pl_w->pl_dir ? DOT_X( 10.0f ) : -DOT_X( 10.0f ) ;	/* mediums mod */
 	pl_w->acc.x = pl_w->pl_dir ? -kick_spd[pl_w->atck_level].acc_x : kick_spd[pl_w->atck_level].acc_x ;
 	pl_w->spd.y = -DOT_Y( 9.0f ) ;
 	pl_w->acc.y = -DOT_Y( 0.125f ) ;
-	pl_char_set( pl_w, Char_Extra, ( pl_w->atck_level << 1 ) + 10 ) ;
+	pl_char_set( pl_w, Char_Extra, stri_level( pl_w ) + 10 ) ;
 	stick_kick_start( pl_w, lw ) ;
 }
 
@@ -2787,9 +2833,9 @@ static void jexcalibur_init( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 	pl_w->pl_stance = STANCE_AIR ;
 	lw->rush_cnt = 5 ;
 	no = pl_w->atck_pk ? 0x4f : 0x4c ;
-	pl_w->atck_no = no + ( pl_w->atck_level << 1 ) ;
+	pl_w->atck_no = no + stri_level( pl_w ) ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 18 ) ;
+	pl_char_set( pl_w, Char_Special, stri_level( pl_w ) + 18 ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -2811,9 +2857,13 @@ static void jexcalibur_start( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 		no = pl_w->atck_pk << 1 ;
 		pl_w->spd.x = pl_w->pl_dir ? rush_spd[no + pl_w->atck_level].spd_x : -rush_spd[no + pl_w->atck_level].spd_x ;
 		pl_w->spd.y = rush_spd[no + pl_w->atck_level].spd_y ;
+		if( stri_level( pl_w ) == 1 ){	/* mediums mod */
+			pl_w->spd.x = pl_w->pl_dir ? DOT_X( 12.0f ) : -DOT_X( 12.0f ) ;
+			pl_w->spd.y = pl_w->atck_pk ? -DOT_Y( 7.0f ) : DOT_Y( 7.0f ) ;
+		}
 		pl_voice_req( pl_w, 6 ) ;
 		pl_w->char_no.b.no = pl_w->atck_pk ? 21 : 24 ;
-		pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + pl_w->char_no.b.no ) ;
+		pl_char_set( pl_w, Char_Special, stri_level( pl_w ) + pl_w->char_no.b.no ) ;
 	}
 }
 
@@ -2892,7 +2942,7 @@ static void jexcalibur_hit( PLAYER_WORK *pl_w, PL05_LOCAL_W *lw )
 		lw->rush_cnt -- ;
 		pl_w->push_ng_timer = 16 ;
 		no = pl_w->atck_pk ? 0x4f : 0x4c ;
-		pl_w->atck_no = no + ( pl_w->atck_level << 1 ) ;
+		pl_w->atck_no = no + stri_level( pl_w ) ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 }
@@ -3212,7 +3262,7 @@ static void vajra_out( PLAYER_WORK *pl_w )
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_2 ++ ;
 		if( pl_w->team_type == 8 || pl_w->team_type == 3 ) pl_w->pos.x = pl_w->target_w->pos.x ;
-		else pl_w->pos.x = scr_work.eye[0].x + ( pl_w->atck_level ? 640.0f : DOT_X( 128.0f ) ) + -320.0f ;
+		else pl_w->pos.x = scr_work.eye[0].x + ( stri_level( pl_w ) == 1 ? DOT_X( 256.0f ) : pl_w->atck_level ? 640.0f : DOT_X( 128.0f ) ) + -320.0f ;
 		pl_w->pos.y = pl_w->ground_y ;
 		shl05_05_set( pl_w, 1 ) ;
 		pl_w->pos.x += pl_w->pl_dir ? -DOT_X( 80.0f ) : DOT_X( 80.0f ) ;
@@ -3563,14 +3613,14 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && stri_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 3 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && stri_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -3592,7 +3642,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && stri_own( pl_w ) ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -4173,6 +4223,11 @@ void	pl05_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	( ( PL05_LOCAL_W * )pl_w->tlocal )->med_flag = 0 ;
+	if( mod_ultimate( PL_STRIDER ) && pl_w->pl_sp_type != pl05_sp_formation_a ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		( ( PL05_LOCAL_W * )pl_w->tlocal )->med_flag = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -4193,6 +4248,11 @@ void	pl05_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl05_sp_formation_a ;
 		pl_w->atck_level = 1 ;
 		break ;
+	}
+	( ( PL05_LOCAL_W * )pl_w->tlocal )->med_flag = 0 ;
+	if( mod_ultimate( PL_STRIDER ) && pl_w->pl_sp_type != pl05_sp_formation_a ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		( ( PL05_LOCAL_W * )pl_w->tlocal )->med_flag = 1 ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }

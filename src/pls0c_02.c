@@ -87,7 +87,11 @@ static Sint16 pls0c_02_key_b[5][4] = {
 static Sint16 *pls0c_02_list_b[] = {
 	pls0c_02_key_b[0], pls0c_02_key_b[1], pls0c_02_key_b[4], 0,
 } ;
-static Sint16 **pls0c_02_list_tbl[] = { pls0c_02_list_a, pls0c_02_list_b } ;
+/* mediums mod: the web thrown straight up swings all the way over; its two steps were left in the table above */
+static Sint16 *pls0c_02_list_c[] = {
+	pls0c_02_key_b[0], pls0c_02_key_b[1], pls0c_02_key_b[2], pls0c_02_key_b[3], pls0c_02_key_b[4], 0,
+} ;
+static Sint16 **pls0c_02_list_tbl[] = { pls0c_02_list_a, pls0c_02_list_b, pls0c_02_list_c } ;
 
 static void pls0c_02_main( PLAYER_WORK *ew );
 

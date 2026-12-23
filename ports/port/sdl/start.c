@@ -596,7 +596,72 @@ const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
     { 0x00, "ultimate_ryu", "RYU" },
     { 0x01, "ultimate_zangief", "ZANGIEF" },
     { 0x03, "ultimate_morrigan", "MORRIGAN" },
+    { 0x38, "ultimate_commando", "CAPTAIN COMMANDO" },
+    { 0x1c, "ultimate_mega_man", "MEGA MAN" },
+    { 0x1d, "ultimate_roll", "ROLL" },
+    { 0x05, "ultimate_strider", "STRIDER" },
+    { 0x37, "ultimate_jin", "JIN" },
+    { 0x0c, "ultimate_spider_man", "SPIDER-MAN" },
+    { 0x0e, "ultimate_venom", "VENOM" },
+    { 0x2e, "ultimate_war_machine", "WAR MACHINE" },
+    { 0x33, "ultimate_iron_man", "IRON MAN" },
+    { 0x0d, "ultimate_hulk", "HULK" },
+    { 0x0b, "ultimate_captain_america", "CAPTAIN AMERICA" },
+    { 0x27, "ultimate_ken", "KEN" },
+    { 0x06, "ultimate_cyclops", "CYCLOPS" },
+    { 0x1e, "ultimate_akuma", "AKUMA" },
+    { 0x25, "ultimate_dhalsim", "DHALSIM" },
+    { 0x26, "ultimate_bison", "M. BISON" },
+    { 0x23, "ultimate_dan", "DAN" },
+    { 0x30, "ultimate_omega_red", "OMEGA RED" },
+    { 0x22, "ultimate_sakura", "SAKURA" },
+    { 0x2d, "ultimate_shuma", "SHUMA-GORATH" },
 };
+
+/* mediums mod: the other games' sets. Each is looked for beside mvsc2.zip, or in the folder above it, then in the
+   roms folder beside the game, where the first run's question puts them (main_sdl.c). A zip without the files that
+   are read is passed over. */
+NAOMI_ZIP* extra_rom_open(int which) {
+    static const struct {
+        const char* stem;
+        const char* files[10];
+        uint32_t sizes[10];
+    } sets[EXTRA_ROMS] = {
+        { "mvsc", { "mvc.01", "mvc.02", "mvc.11m", "mvc.12m" }, { 0x20000, 0x20000, 0x400000, 0x400000 } },
+        { "sfa3",
+          { "sz3.06c", "sz3.13m", "sz3.14m", "sz3.15m", "sz3.16m", "sz3.17m", "sz3.18m", "sz3.19m", "sz3.20m" },
+          { 0x80000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000 } },
+    };
+    static const char* const places[] = { "%s/%s.zip", "%s/../%s.zip", "%s/%s/%s.zip", "%s/../%s/%s.zip" };
+    const char* stem = sets[which].stem;
+    const char* dir = naomi_rom_dir()[0] ? naomi_rom_dir() : "roms";
+    char path[1100], name[32];
+    unsigned i, k;
+    for (i = 0; i <= sizeof places / sizeof places[0]; i++) {
+        NAOMI_ZIP* z;
+        if (i == sizeof places / sizeof places[0]) {
+            snprintf(name, sizeof name, "roms/%s.zip", stem);
+            snprintf(path, sizeof path, "%s", host_save_path(name));
+        } else if (i < 2) {
+            snprintf(path, sizeof path, places[i], dir, stem);
+        } else {
+            snprintf(path, sizeof path, places[i], dir, stem, stem);
+        }
+        if ((z = naomi_zip_open(path)) == NULL) {
+            continue;
+        }
+        for (k = 0; k < 10 && sets[which].files[k] != NULL; k++) {
+            if (!naomi_zip_has(z, sets[which].files[k], sets[which].sizes[k])) {
+                break;
+            }
+        }
+        if (k == 10 || sets[which].files[k] == NULL) {
+            return z;
+        }
+        naomi_zip_close(z);
+    }
+    return NULL;
+}
 
 int ultimate_on(int which) {
     const char* v = config_get(ultimate_chars[which].key);

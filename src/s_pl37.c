@@ -19,6 +19,8 @@
 #include "pl_color.h"
 #include "pl37_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+
 void pl37_main( PLAYER_WORK *pl_w );
 void pl37_com_ck( PLAYER_WORK *pl_w );
 void pl37_atck_set( PLAYER_WORK *pl_w );
@@ -109,6 +111,62 @@ static Uint8 blodia_delay_ck( PLAYER_WORK *pl_w );
 static Uint8 cyclone_delay_ck( PLAYER_WORK *pl_w );
 
 /****************************************************************/
+/*			mediums mod: the medium moves of the first			*/
+/*			Marvel vs. Capcom									*/
+/****************************************************************/
+/* a player's own moves from that game */
+static int jin_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_JIN ) ;
+}
+
+/* whether this special is the medium one: kept in his own work, so a rollback takes it back too */
+static void jin_med_set( PLAYER_WORK *pl_w )
+{
+	PL37_LOCAL_W *lw = PL37_LW( pl_w ) ;
+	Uint16 sw ;
+
+	lw->med_flag = 0 ;
+	if( !jin_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	lw->med_flag = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* 0 light, 1 medium, 2 heavy: Saotome Typhoon's and Dynamite's rows are in that order */
+static int jin_level( PLAYER_WORK *pl_w )
+{
+	if( pl_w->atck_level ) return 2 ;
+	return PL37_LW( pl_w )->med_flag != 0 ;
+}
+
+/* the light punch pressed again as it ends, hit or not, for as long as it goes on: that game's shorter second one */
+static void jin_jab_ck( PLAYER_WORK *pl_w )
+{
+	if( !pl_w->cg_type || !jin_own( pl_w ) ) return ;
+	if( pl_turn_ck( pl_w ) ) return ;
+	if( !( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & KEY_LP_REAL ) ) return ;
+	pl_w->pl_stop_now = 0 ;
+	pl_w->atck_no = pl_w->pl_stance == STANCE_CROUCH ? pl37_at_crouch_lp_2 : pl37_at_stand_lp_2 ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_L ) ;
+	pl_atck_gauge_add( pl_w ) ;
+	pl_char_set( pl_w, pl_w->pl_stance == STANCE_CROUCH ? Char_Crouch_P : Char_Stand_P, 3 ) ;
+}
+
+/* an assist's or a counter's special: the medium one */
+static void jin_partner_med( PLAYER_WORK *pl_w )
+{
+	PL37_LW( pl_w )->med_flag = 0 ;
+	if( !mod_ultimate( PL_JIN ) ) return ;
+	if( pl_w->pl_sp_type == pl37_sp_punch ){	/* no plain normal: Saotome Crash, which has one version */
+		pl_w->pl_sp_type = pl37_sp_crush ;
+		return ;
+	}
+	pl_w->atck_level = 0 ;
+	PL37_LW( pl_w )->med_flag = 1 ;
+}
+
+/****************************************************************/
 void pl37_tbl_set( PLAYER_WORK *pl_w )
 {
 	int i ;
@@ -145,6 +203,7 @@ static Uint8 typhoon_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_tame_ck( pl_w, com_typhoon, &pl_w->com_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	jin_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl37_sp_typhoon ;
@@ -159,6 +218,7 @@ static Uint8 dynamite_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_tame_ck( pl_w, com_dynamite, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	jin_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl37_sp_dynamite ;
@@ -550,7 +610,7 @@ static void jump_kick( PLAYER_WORK *pl_w )
 			pl_char_set( pl_w, Char_Extra, 2 ) ;
 			pl_w->atck_no = pl37_at_jdown_hk ;
 			pl_w->routine_2 = 1 ;
-			pl_w->timer0 = 2 ;
+			pl_w->timer0 = jin_own( pl_w ) ? 0 : 2 ;	/* mediums mod: one hit, as in the first Marvel vs. Capcom */
 			pl_w->timer1 = 2 ;
 		} else {
 			pl_char_set( pl_w, Char_Jump_K, 2 ) ;
@@ -638,6 +698,7 @@ static void stand_punch_move( PLAYER_WORK *pl_w )
 	case 0:
 	case 1:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		else if( pl_w->nml_no == 0 ) jin_jab_ck( pl_w ) ;	/* mediums mod */
 		break ;
 	case 2:
 		pl_smoke_set( pl_w ) ;
@@ -673,6 +734,7 @@ static void crouch_punch_move( PLAYER_WORK *pl_w )
 	case 1:
 	case 2:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		else if( pl_w->nml_no == 0 ) jin_jab_ck( pl_w ) ;	/* mediums mod */
 		break ;
 	}
 }
@@ -1683,10 +1745,10 @@ static void typhoon_init( PLAYER_WORK *pl_w, PL37_LOCAL_W *lw )
 	lw->hit_timer = 0 ;
 	lw->unk_02 = 0 ;
 	lw->atck_alt = 0 ;
-	pl_w->atck_no = pl_w->atck_level * 2 + 48 ;
+	pl_w->atck_no = jin_level( pl_w ) + 48 ;	/* mediums mod: 49 is the medium one */
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
-	pl_w->timer0 = pl_w->cg_type ;
+	pl_w->timer0 = jin_level( pl_w ) == 1 ? 8 : pl_w->cg_type ;	/* mediums mod: the medium one's wind-up */
 	typhoon_wait( pl_w, lw ) ;
 }
 
@@ -1700,6 +1762,11 @@ static void typhoon_wait( PLAYER_WORK *pl_w, PL37_LOCAL_W *lw )
 		pl_w->timer0 = pl_w->cg_type ;
 		pl_w->spd.x = typhoon_spd_tbl[pl_w->atck_level * 2] * 1.6666666f / 65536.0f ;
 		pl_w->acc.x = typhoon_spd_tbl[pl_w->atck_level * 2 + 1] * 1.6666666f / 65536.0f ;
+		if( jin_level( pl_w ) == 1 ){	/* mediums mod: the first Marvel vs. Capcom's medium dash */
+			pl_w->timer0 = 48 ;
+			pl_w->spd.x = -0x80000 * 1.6666666f / 65536.0f ;
+			pl_w->acc.x = 0x2400 * 1.6666666f / 65536.0f ;
+		}
 		if( pl_w->pl_dir ){
 			pl_w->spd.x = -pl_w->spd.x ;
 			pl_w->acc.x = -pl_w->acc.x ;
@@ -1723,10 +1790,10 @@ static void typhoon_dash( PLAYER_WORK *pl_w, PL37_LOCAL_W *lw )
 		lw->hit_wait_flag = 0 ;
 		lw->hit_timer = 0 ;
 		if( lw->atck_alt ^= 1 ){
-			pl_w->atck_no = pl_w->atck_level * 2 + 48 ;
+			pl_w->atck_no = jin_level( pl_w ) + 48 ;	/* mediums mod: 49 is the medium one */
 			HIT_RESET( pl_w ) ;
 		} else {
-			pl_w->atck_no = pl_w->atck_level * 2 + 78 ;
+			pl_w->atck_no = jin_level( pl_w ) + 78 ;	/* mediums mod */
 			HIT_RESET( pl_w ) ;
 		}
 	}
@@ -1742,7 +1809,7 @@ static void typhoon_dash( PLAYER_WORK *pl_w, PL37_LOCAL_W *lw )
 	if( !pl_w->timer0 -- ){
 		pl_w->routine_2 ++ ;
 		lw->unk_02 = 0 ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 4 ) ;
+		pl_char_set( pl_w, Char_Special, ( jin_level( pl_w ) != 0 ) + 4 ) ;	/* mediums mod: MvC2 shortened the light one's only */
 		pls37_00_set( pl_w, 1, 0 ) ;
 	}
 }
@@ -1789,7 +1856,7 @@ static void dynamite_init( PLAYER_WORK *pl_w, PL37_LOCAL_W *lw )
 	pl_w->acc.y = 0.0f ;
 	pl_w->pl_stance = STANCE_CROUCH ;
 	pl_w->pos.y = pl_w->ground_y ;
-	pl_w->atck_no = pl_w->atck_level * 2 + 51 ;
+	pl_w->atck_no = jin_level( pl_w ) + 51 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 6 ) ;
 	pl_w->timer0 = 16 ;
@@ -2922,14 +2989,14 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && jin_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && jin_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -2945,7 +3012,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && jin_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 3 ;
 			return em ;
@@ -3758,6 +3825,7 @@ void pl37_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	jin_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3779,6 +3847,7 @@ void pl37_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	jin_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

@@ -38,12 +38,24 @@
 #define	pl27_at_shippu			0x58	/* Shippuu Jinraikyaku hyper */
 #define	pl27_at_snapback		0x5b	/* Snapback */
 
+/* mediums mod: the medium specials' attack rows, in rows this game leaves unused, and their animations, added to
+   Char_Special when his data is loaded (mod_moves.c) */
+#define	pl27_at_hadou_m		0x32
+#define	pl27_at_shouryuu_m		0x35	/* and 0x36, its second hit */
+#define	pl27_at_tatsumaki_m		0x3c
+#define	pl27_at_jtatsumaki_m	0x3f
+#define	pl27_at_jhadou_m		0x42
+#define	pl27_at_air_throw		0x43	/* the air throw's own damage */
+#define	pl27_ch_hadou_m		29
+#define	pl27_ch_jhadou_m		30
+#define	pl27_ch_shouryuu_m		31
+
 /* the character's own work, in tlocal */
 typedef struct PL27_LOCAL_W {
 	Uint8	hit_cnt;	/* Shouryuuken: hits left that land */
 	Uint8	guard_cnt;	/* Shouryuuken: hits left that are guarded */
 	Uint8	shot_flag;	/* the hadouken (shl27_00 type 0) is out */
-	Sint8	unk_3;
+	Uint8	med_flag;	/* mediums mod: the special is the medium one */
 } PL27_LOCAL_W;
 
 #endif

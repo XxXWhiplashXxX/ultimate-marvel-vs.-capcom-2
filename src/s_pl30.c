@@ -15,6 +15,28 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl30_def.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+
+/****************************************************************/
+/*			mediums mod: Omega Red's coil and strike have a		*/
+/*			light, medium and heavy way again, as in X-Men:		*/
+/*			Children of the Atom and Marvel Super Heroes		*/
+/*			vs. Street Fighter									*/
+/****************************************************************/
+static int omega_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_OMEGA_RED ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* was the button just pressed a medium one? */
+static int omega_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	return ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
 
 void pl30_main( PLAYER_WORK *pl_w );
 void pl30_com_ck( PLAYER_WORK *pl_w );
@@ -165,6 +187,10 @@ static int coil_ck( PLAYER_WORK *pl_w )
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
 	if( pl_w->atck_level == 1 ) level = 1 ;
 	else level = 2 ;
+	if( omega_own( pl_w ) ){	/* mediums mod: MP diagonal, HP up */
+		if( level == 1 ) level = 0 ;
+		else if( omega_med_btn( pl_w ) ) level = 1 ;
+	}
 	if( pl_w->pl_stance == STANCE_AIR ) pl_w->pl_sp_type = pl30_sp_jcoil ;
 	else pl_w->pl_sp_type = pl30_sp_coil ;
 	pl_w->atck_level = level ;
@@ -206,6 +232,10 @@ static int jcoil_ck( PLAYER_WORK *pl_w )
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
 	if( pl_w->atck_level == 1 ) level = 3 ;
 	else level = 2 ;
+	if( omega_own( pl_w ) ){	/* mediums mod: MK diagonal, HK down */
+		if( level == 3 ) level = 4 ;
+		else if( omega_med_btn( pl_w ) ) level = 3 ;
+	}
 	pl_w->atck_level = level ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -237,6 +267,10 @@ static int strike_ck( PLAYER_WORK *pl_w )
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
 	if( pl_w->atck_level == 1 ) pl_w->atck_level = 1 ;
 	else pl_w->atck_level = 0 ;
+	if( omega_own( pl_w ) ){	/* mediums mod: MK diagonal, HK up */
+		if( pl_w->atck_level ) pl_w->atck_level = 2 ;
+		else if( omega_med_btn( pl_w ) ) pl_w->atck_level = 1 ;
+	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl30_sp_strike ;
@@ -2210,7 +2244,7 @@ PLAYER_WORK *pl30_catch_ck( PLAYER_WORK *pl_w )
 
 	if( pl_w->pl_stance == STANCE_CROUCH ) return 0 ;
 	if( !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
-	if( !pl_w->atck_level ) return 0 ;
+	if( !pl_w->atck_level && !( omega_own( pl_w ) && omega_med_btn( pl_w ) ) ) return 0 ;	/* mediums mod */
 	if( pl_w->pl_stance == STANCE_AIR && pl_w->atck_pk == 1 ) return 0 ;
 	if( !( em = pl_catch_ck( pl_w ) ) ) return em ;
 	pl_w->dir = ( pl_w->atck_lever & KEY_LEVER ) >> 10 ;
@@ -2462,7 +2496,7 @@ void	pl30_sp_assist( PLAYER_WORK *pl_w )
 	switch( pl_w->pl_personal ){
 	case 0:
 		pl_w->pl_sp_type = pl30_sp_coil ;
-		pl_w->atck_level = 2 ;
+		pl_w->atck_level = mod_ultimate( PL_OMEGA_RED ) ? 1 : 2 ;	/* mediums mod: the medium one */
 		break ;
 	case 1:
 		pl_w->pl_sp_type = pl30_sp_strike ;
@@ -2484,6 +2518,10 @@ void	pl30_sp_zero( PLAYER_WORK *pl_w )
 	switch( pl_w->pl_personal ){
 	case 0:
 		pl_w->pl_sp_type = pl30_sp_counter_a ;
+		if( mod_ultimate( PL_OMEGA_RED ) ){	/* mediums mod: the assist's coil */
+			pl_w->pl_sp_type = pl30_sp_coil ;
+			pl_w->atck_level = 1 ;
+		}
 		break ;
 	case 1:
 		pl_w->pl_sp_type = pl30_sp_strike ;
@@ -2491,6 +2529,10 @@ void	pl30_sp_zero( PLAYER_WORK *pl_w )
 		break ;
 	case 2:
 		pl_w->pl_sp_type = pl30_sp_counter_g ;
+		if( mod_ultimate( PL_OMEGA_RED ) ){	/* mediums mod: the assist's Burrowing Coil */
+			pl_w->pl_sp_type = pl30_sp_burrow ;
+			pl_w->atck_level = 0 ;
+		}
 		break ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;

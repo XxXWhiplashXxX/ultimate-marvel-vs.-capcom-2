@@ -1723,6 +1723,7 @@ static void act_change_hyper_init( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void act_change_hyper_move( PLAYER_WORK *pl_w )
 {
+	if( pl_w->hyper_bg ) pl_w->hyper_bg_tm = 5 ;	/* mediums mod: a long drop keeps the background */
 	pl_char_move( pl_w ) ;
 	pl_w->pos.x += pl_w->spd.x ;
 	pl_w->spd.x += pl_w->acc.x ;

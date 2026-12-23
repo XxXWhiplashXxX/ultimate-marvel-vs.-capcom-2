@@ -81,6 +81,7 @@ static Uint16 com_uab[] = { 4, COM_GROUND | COM_HYPER | COM_ALL_SW, pl01_sp_uab,
 static Uint16 com_iron[] = { 3, COM_GROUND | COM_HYPER, pl01_sp_iron, 0, KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_LK } ;	/* Iron Body */
 static Uint16 com_vodka[] = { 3, COM_GROUND, pl01_sp_vodka, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Vodka Fire */
 static Uint16 com_blizzard[] = { 4, COM_GROUND | COM_HYPER | COM_ALL_SW, pl01_sp_blizzard, 0, KEY_KICK } ;	/* Siberian Blizzard */
+static Uint16 com_team[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl01_sp_team, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* mediums mod: Hyper Lariat, his part of the team hyper on its own */
 static Uint16 com_catch[] = { 3, COM_GROUND, 0, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_LP } ;	/* A command throw */
 
 static void ( *pl01_tbl[28])( PLAYER_WORK *pl_w ) = {
@@ -121,6 +122,7 @@ static Uint8 powerbomb_ck( PLAYER_WORK *pl_w );
 static Uint8 fab_ck( PLAYER_WORK *pl_w );
 static Uint8 russian_ck( PLAYER_WORK *pl_w );
 static Uint8 uab_ck( PLAYER_WORK *pl_w );
+static Uint8 team_ck( PLAYER_WORK *pl_w );
 static Uint8 chouhatsu_ck( PLAYER_WORK *pl_w );
 static Uint8 iron_ck( PLAYER_WORK *pl_w );
 static Uint8 mecha_iron_ck( PLAYER_WORK *pl_w );
@@ -182,6 +184,7 @@ static int zan_med( PLAYER_WORK *pl_w )
 #define ZAN_AT_PB_M			0x1d	/* Flying Powerbomb's grab hit */
 #define ZAN_AT_PB_SLAM_M	0x1e	/* its slam after the standing grab */
 #define ZAN_AT_PB_RUN_M		0x1f	/* its slam after the grab at the end of the run */
+#define ZAN_AT_LARIAT_H		0x39	/* Hyper Lariat's spin, on its own */
 
 /****************************************************************/
 /*			Commands; Mecha Zangief (armor_flag) has his own	*/
@@ -196,6 +199,7 @@ void pl01_com_ck( PLAYER_WORK *pl_w )
 	if( !pl_w->armor_flag ){
 		if( uab_ck( pl_w ) ) return ;
 		if( fab_ck( pl_w ) ) return ;
+		if( team_ck( pl_w ) ) return ;	/* mediums mod: before the lariat, which is two punches too. Mecha Zangief has Siberian Blizzard instead */
 		if( lariat_ck( pl_w ) ) return ;
 		if( qlariat_ck( pl_w ) ) return ;
 		if( screw_ck( pl_w ) ) return ;
@@ -384,6 +388,22 @@ static Uint8 russian_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Mediums mod: Hyper Lariat, his part of the team		*/
+/*			hyper as a hyper combo of his own					*/
+/*==============================================================*/
+static Uint8 team_ck( PLAYER_WORK *pl_w )
+{
+	if( !zan_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_team, &pl_w->com_w10 ) ) return 0 ;
+	if( !*pl_w->gauge_level ) return 0 ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl01_sp_team ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
 /*			A level 3 hyper combo								*/
 /*==============================================================*/
 static Uint8 uab_ck( PLAYER_WORK *pl_w )
@@ -512,6 +532,16 @@ static int blizzard_delay_ck( PLAYER_WORK *pl_w )
 	return 1 ;
 }
 
+/*==============================================================*/
+static int team_delay_ck( PLAYER_WORK *pl_w )
+{
+	if( !zan_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_team, &pl_w->com_w10 ) ) return 0 ;
+	if( !*pl_w->gauge_level ) return 0 ;
+	pl_w->delay_sp_type = pl01_sp_team ;
+	return 1 ;
+}
+
 /****************************************************************/
 /*			Hyper combos entered during another move, done		*/
 /*			when it ends										*/
@@ -520,6 +550,7 @@ int pl01_delay_ck( PLAYER_WORK *pl_w )
 {
 	if( fab_delay_ck( pl_w ) ) return 1 ;
 	if( !pl_w->armor_flag ){
+		if( team_delay_ck( pl_w ) ) return 1 ;	/* mediums mod */
 		if( uab_delay_ck( pl_w ) ) return 1 ;
 	} else {
 		if( blizzard_delay_ck( pl_w ) ) return 1 ;
@@ -2659,6 +2690,7 @@ static void fab_run( PLAYER_WORK *pl_w )
 		ofs.x = -40.0f ;
 		ofs.y = DOT_Y( 72.0f ) ;
 		pl_hyper_start( pl_w, &ofs, 1 ) ;
+		pl_w->delay_flag = 0 ;	/* mediums mod: a throw, no switch out of it */
 		return ;
 	}
 	if( pl_w->cg_type != 0 ){
@@ -3244,10 +3276,22 @@ static void sp_team( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/* mediums mod: the row of the spin's hits. On its own (or as a delayed hyper combo) it is ZAN_AT_LARIAT_H, the same hit with
+   a knock-back that keeps them in the spin; in a team hyper it is this game's */
+static int team_row( PLAYER_WORK *pl_w )
+{
+	return ( zan_own( pl_w ) && pl_w->team_type != 4 && pl_w->team_type != 5 ) ? ZAN_AT_LARIAT_H : pl01_at_team_1 ;
+}
+
+/*--------------------------------------------------------------*/
 static void team_init( PLAYER_WORK *pl_w )
 {
+	if( pl_w->team_type == 6 ){	/* mediums mod: as a delayed hyper combo, like his others */
+		pl_w->stop_move_flag = 0xff ;
+		pl_w->stop_move_timer = 16 ;
+	}
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl01_at_team_1 ;
+	pl_w->atck_no = team_row( pl_w ) ;
 	HIT_RESET( pl_w ) ;
 	sp_start( pl_w ) ;
 	pl_w->spd.x = DOT_X( 2.5f ) ;
@@ -3261,8 +3305,11 @@ static void team_move( PLAYER_WORK *pl_w )
 {
 	VEC3 ofs ;
 
+	if( pl_w->team_type != 4 && pl_w->team_type != 5 ) pl_w->delay_timer = 2 ;	/* mediums mod: on its own, a partner's hyper combo may follow */
 	if( HI_BYTE( pl_w->cg_rival ) ){
 		HI_BYTE( pl_w->cg_rival ) = 0 ;
+		pl_w->stop_move_flag = 0 ;	/* mediums mod */
+		pl_w->stop_move_timer = 0 ;
 		ofs.x = -40.0f ;
 		ofs.y = DOT_Y( 72.0f ) ;
 		pl_hyper_start( pl_w, &ofs, 1 ) ;
@@ -3271,7 +3318,7 @@ static void team_move( PLAYER_WORK *pl_w )
 	pl_w->hyper_bg_tm = 5 ;
 	if( pl_w->cg_type == 1 ){
 		pl_w->cg_type = 0 ;
-		pl_w->atck_no = pl01_at_team_1 ;
+		pl_w->atck_no = team_row( pl_w ) ;
 		HIT_RESET( pl_w ) ;
 	}
 	if( pl_w->cg_type == 2 ){

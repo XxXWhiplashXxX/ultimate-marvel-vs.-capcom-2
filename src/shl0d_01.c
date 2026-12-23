@@ -111,6 +111,7 @@ static void shl0d_01_slam_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	}
 	ew->timer0 = 1 ;
 	ew->timer1 = !ew->atck_level ? 24 : 48 ;
+	if( ( ( PL0D_LOCAL_W * )pl_w->tlocal )->med_flag ) ew->timer1 = 36 ;	/* mediums mod: a third column, that game's */
 	shl0d_01_slam_move( ew, pl_w ) ;
 }
 

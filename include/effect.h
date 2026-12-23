@@ -449,6 +449,7 @@ extern PLAYER_WORK *shl2c_02_set2( PLAYER_WORK *pl_w );
 extern PLAYER_WORK *shl2c_03_set( PLAYER_WORK *pl_w );
 
 extern PLAYER_WORK *pls2d_00_set( PLAYER_WORK *pl_w, int no );
+extern PLAYER_WORK *pls2d_01_set( PLAYER_WORK *pl_w );	/* mediums mod: Chaos Split's clone */
 extern int shl2d_00_set( PLAYER_WORK *pl_w );
 extern PLAYER_WORK *shl2d_01_set( PLAYER_WORK *pl_w );
 extern int shl2d_02_set( PLAYER_WORK *pl_w );

@@ -1,5 +1,6 @@
 /* Holding a thrown player in place, and the reactions to being hit: the state machine by dm_no. */
 #include "player.h"
+#include "pl22_def.h"
 #include "vec.h"
 #include "scr.h"
 #include "vs_sys.h"
@@ -297,11 +298,14 @@ static void dm_buttobi_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void dm_buttobi_init( PLAYER_WORK *pl_w )
 {
+	PLAYER_WORK *at_w = pl_w->dm_at_w ;
+
 	pl_w->routine_2 ++ ;
 	pl_w->spd.x = pl_w->back_spd_x ;
 	pl_w->spd.y = pl_w->back_spd_y ;
 	pl_w->acc.x = 0.0f ;
-	pl_w->acc.y = -1.4732143f ;
+	/* mediums mod: Sakura Otoshi set how fast they fall (dm_blow_spd_set) */
+	if( !( at_w && at_w->load_type == PL_SAKURA && pl_w->hit_data_adrs == &at_w->hit_data_tbl[pl22_at_otoshi] ) ) pl_w->acc.y = -1.4732143f ;
 	pl_w->timer1 = 0 ;
 	dm_buttobi_fly( pl_w ) ;
 }

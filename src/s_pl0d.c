@@ -104,6 +104,65 @@ static int wave_delay_ck( PLAYER_WORK *pl_w );
 static int quake_delay_ck( PLAYER_WORK *pl_w );
 
 /****************************************************************/
+/*			mediums mod: the medium moves of the first			*/
+/*			Marvel vs. Capcom									*/
+/****************************************************************/
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+
+#define HULK_LW( pl )	( ( PL0D_LOCAL_W * )( pl )->tlocal )
+
+/* a player's own moves from that game */
+static int hulk_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_HULK ) ;
+}
+
+/* whether this special is the medium one: kept in his own work, so a rollback takes it back too */
+static void hulk_med_set( PLAYER_WORK *pl_w, int kick )
+{
+	Uint16 sw ;
+
+	HULK_LW( pl_w )->med_flag = 0 ;
+	HULK_LW( pl_w )->med_turn = 0 ;
+	if( !hulk_own( pl_w ) || pl_w->atck_level ) return ;
+	if( kick ) sw = pl_w->pl_sw_new ;	/* a charge's button counts while it is held */
+	else sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( kick ) HULK_LW( pl_w )->med_flag = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else HULK_LW( pl_w )->med_flag = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* an assist's or a counter's special: the medium one */
+static void hulk_partner_med( PLAYER_WORK *pl_w )
+{
+	HULK_LW( pl_w )->med_flag = mod_ultimate( PL_HULK ) != 0 ;
+	HULK_LW( pl_w )->med_turn = 0 ;
+}
+
+/* the gauge for using a special: that game's where it gave more */
+static void hulk_gauge_add( PLAYER_WORK *pl_w, int no, int own_no )
+{
+	pl_gauge_add( pl_w, mod_ultimate( PL_HULK ) ? own_no : no ) ;
+}
+
+/* the light kick pressed again as it ends, hit or not: that game's, one more. This game still has the window (cg_type) on
+   the animations */
+static void hulk_lk_ck( PLAYER_WORK *pl_w )
+{
+	PL0D_LOCAL_W *lw = HULK_LW( pl_w ) ;
+
+	if( !pl_w->cg_type || !lw->lk_cnt || !hulk_own( pl_w ) ) return ;
+	if( ( pl_w->pl_stance == STANCE_CROUCH ) != ( ( pl_w->pl_sw_new & KEY_DOWN ) != 0 ) ) return ;	/* he is standing up or going down */
+	if( pl_turn_ck( pl_w ) ) return ;
+	if( !( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & KEY_LK_REAL ) ) return ;
+	pl_w->pl_stop_now = 0 ;
+	lw->lk_cnt -- ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_L ) ;
+	pl_atck_gauge_add( pl_w ) ;
+	pl_char_set( pl_w, pl_w->char_no.b.grp, 0 ) ;
+}
+
+/****************************************************************/
 void pl0d_tbl_set( PLAYER_WORK *pl_w )
 {
 	int i ;
@@ -139,6 +198,7 @@ static Uint8 charge_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_tame_ck( pl_w, com_charge, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	hulk_med_set( pl_w, 1 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	if( !pl_w->team_no ) pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -152,6 +212,7 @@ static Uint8 ucharge_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_tame_ck( pl_w, com_ucharge, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	hulk_med_set( pl_w, 1 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl0d_sp_ucharge ;
@@ -164,6 +225,7 @@ static Uint8 slam_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_slam, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	hulk_med_set( pl_w, 0 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl0d_sp_slam ;
@@ -176,6 +238,7 @@ static Uint8 tornado_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_tornado, &pl_w->com_w3 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	hulk_med_set( pl_w, 0 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl0d_sp_tornado ;
@@ -307,6 +370,7 @@ static void charge_lever_ck( PLAYER_WORK *pl_w )
 				if( pl_w->pl_sw_now & KEY_KICK ){
 					if( pl_w->pl_sw_now & KEY_LK ) pl_w->type = 0 ;
 					else pl_w->type = 1 ;
+					HULK_LW( pl_w )->med_turn = !pl_w->type && hulk_own( pl_w ) && ( pl_w->pl_sw_now & KEY_MK ) && !( pl_w->pl_sw_now & KEY_LK_REAL ) ;	/* mediums mod */
 					sw = ( pl_w->pl_sw_new & KEY_LEVER ) >> 10 ;
 					if( pl_w->pl_sp_type == pl0d_sp_charge ) pl_w->sub_type = charge_dir_tbl[sw] ;
 					else pl_w->sub_type = ucharge_dir_tbl[sw] ;
@@ -434,6 +498,7 @@ static void stand_kick( PLAYER_WORK *pl_w )
 	case 0:
 		pl_w->char_no.b.no = 0 ;
 		pl_w->atck_no = ATCK_STAND_LK ;
+		HULK_LW( pl_w )->lk_cnt = 1 ;	/* mediums mod */
 		pl_se_req( pl_w, SE_SWING_L ) ;
 		pl_w->chain_tbl = lk_tbl ;
 		pl_w->nml_level = 0 ;
@@ -463,6 +528,7 @@ static void crouch_kick( PLAYER_WORK *pl_w )
 	case 0:
 		pl_w->char_no.b.no = 0 ;
 		pl_w->atck_no = ATCK_CROUCH_LK ;
+		HULK_LW( pl_w )->lk_cnt = 1 ;	/* mediums mod */
 		pl_se_req( pl_w, SE_SWING_L ) ;
 		pl_w->chain_tbl = lk_tbl ;
 		pl_w->nml_level = 0 ;
@@ -655,6 +721,7 @@ static void stand_kick_move( PLAYER_WORK *pl_w )
 	case 0:
 	case 1:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		else if( !pl_w->nml_no ) hulk_lk_ck( pl_w ) ;	/* mediums mod */
 		break ;
 	case 2:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
@@ -670,6 +737,7 @@ static void crouch_kick_move( PLAYER_WORK *pl_w )
 	case 1:
 	case 2:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		else if( !pl_w->nml_no ) hulk_lk_ck( pl_w ) ;	/* mediums mod */
 		break ;
 	}
 }
@@ -1147,7 +1215,7 @@ static void charge_g_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 {
 	pl_w->routine_3 ++ ;
 	pl_w->id = 0 ;
-	pl_gauge_add( pl_w, 5 ) ;
+	hulk_gauge_add( pl_w, 5, 10 ) ;	/* mediums mod */
 	pl_dir_set( pl_w ) ;
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	pl_sp_ef_set( pl_w ) ;
@@ -1157,7 +1225,7 @@ static void charge_g_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	pl_w->acc.y = 0.0f ;
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->pos.y = pl_w->ground_y ;
-	pl_w->atck_no = pl_w->atck_level * 2 + 0x30 ;
+	pl_w->atck_no = pl_w->atck_level * 2 + 0x30 + ( lw->med_flag != 0 ) ;	/* mediums mod: its row is between the two */
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
 	charge_g_start( pl_w, lw ) ;
@@ -1171,10 +1239,10 @@ static void charge_g_start( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type ){
 		pl_w->routine_3 ++ ;
-		spd = charge_spd[pl_w->atck_level] ;
+		spd = lw->med_flag ? 0x000b0000 : charge_spd[pl_w->atck_level] ;	/* mediums mod: that game's */
 		pl_w->spd.x = pl_w->pl_dir ? spd * 1.6666666f / 65536.0f : -( spd * 1.6666666f / 65536.0f ) ;
 		pl_w->acc.x = pl_w->pl_dir ? -0.104166664f : 0.104166664f ;
-		pl_w->timer0 = charge_time[pl_w->atck_level] ;
+		pl_w->timer0 = lw->med_flag ? 26 : charge_time[pl_w->atck_level] ;	/* mediums mod: that game's */
 		pl_w->timer1 = 8 ;
 		pl_voice_req( pl_w, 20 ) ;
 		pl_voice_req( pl_w, 32 ) ;
@@ -1202,7 +1270,8 @@ static void charge_g_move( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 		pl_w->routine_3 ++ ;
 		pl_w->char_no.b.grp = 21 ;
 		pl_w->char_no.b.no = pl_w->atck_level + 2 ;
-		pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
+		if( lw->med_flag ) pl_char_set( pl_w, Char_Hulk_Mod, HULK_CHARGE_END ) ;	/* mediums mod */
+		else pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
 		pl_w->spd.x = pl_w->pl_dir ? DOT_X( 4.0f ) : -DOT_X( 4.0f ) ;
 		pl_w->acc.x = pl_w->pl_dir ? -DOT_X( 0.125f ) : DOT_X( 0.125f ) ;
 	}
@@ -1253,7 +1322,7 @@ static void charge_a_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	Uint8 no ;
 
 	pl_w->routine_3 ++ ;
-	pl_gauge_add( pl_w, 5 ) ;
+	hulk_gauge_add( pl_w, 5, 10 ) ;	/* mediums mod */
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
@@ -1391,7 +1460,7 @@ static void ucharge_g_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 {
 	pl_w->routine_3 ++ ;
 	pl_w->id = 0 ;
-	pl_gauge_add( pl_w, 5 ) ;
+	hulk_gauge_add( pl_w, 5, 10 ) ;	/* mediums mod */
 	pl_dir_set( pl_w ) ;
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	pl_sp_ef_set( pl_w ) ;
@@ -1401,7 +1470,7 @@ static void ucharge_g_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	pl_w->acc.y = 0.0f ;
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->pos.y = pl_w->ground_y ;
-	pl_w->atck_no = pl_w->atck_level * 2 + 0x43 ;
+	pl_w->atck_no = pl_w->atck_level * 2 + 0x43 + ( lw->med_flag != 0 ) ;	/* mediums mod: its row is between the two */
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 14 ) ;
 	ucharge_g_start( pl_w, lw ) ;
@@ -1416,13 +1485,13 @@ static void ucharge_g_start( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	if( pl_w->cg_type ){
 		pl_w->routine_3 ++ ;
 		pl_air_set( pl_w ) ;
-		spd = ucharge_spd[pl_w->atck_level * 2] ;
+		spd = lw->med_flag ? -0x00030000 : ucharge_spd[pl_w->atck_level * 2] ;	/* mediums mod: that game's */
 		pl_w->spd.x = pl_w->pl_dir ? -( spd * 1.6666666f / 65536.0f ) : spd * 1.6666666f / 65536.0f ;
 		pl_w->acc.x = pl_w->pl_dir ? -DOT_X( 0.125f ) : DOT_X( 0.125f ) ;
-		spd = ucharge_spd[pl_w->atck_level * 2 + 1] ;
+		spd = lw->med_flag ? 0x000c0000 : ucharge_spd[pl_w->atck_level * 2 + 1] ;	/* mediums mod: that game's */
 		pl_w->spd.y = spd * 2.142857f / 65536.0f ;
 		pl_w->acc.y = -0.46875f ;
-		pl_w->timer0 = ucharge_time[pl_w->atck_level] ;
+		pl_w->timer0 = lw->med_flag ? 24 : ucharge_time[pl_w->atck_level] ;	/* mediums mod: that game's */
 		pl_w->timer1 = 4 ;
 		pl_voice_req( pl_w, 20 ) ;
 		pl_voice_req( pl_w, 32 ) ;
@@ -1523,6 +1592,11 @@ static Sint32 ucharge_a_spd[24] = {			/* spd.x, acc.x, spd.y, acc.y */
 	0x00000000, 0x00000000, 0x000e0000, -0x00004800,
 } ;
 static Uint8 ucharge_a_time[2] = { 0x10, 0x20 } ;
+static Sint32 ucharge_a_med_spd[12] = {		/* mediums mod: the medium kick's, that game's */
+	-0x00080000, 0x00002000, 0x00000000, 0x00000000,
+	-0x00080000, 0x00002000, 0x000c0000, -0x00004800,
+	0x00000000, 0x00000000, 0x000c0000, -0x00004800,
+} ;
 static Sint8 ucharge_a_eff[3] = { 0, 3, 1 } ;
 
 static void ucharge_a_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw );
@@ -1538,13 +1612,13 @@ static void ucharge_a_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	Uint8 no ;
 
 	pl_w->routine_3 ++ ;
-	pl_gauge_add( pl_w, 5 ) ;
+	hulk_gauge_add( pl_w, 5, 10 ) ;	/* mediums mod */
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	no = ucharge_a_atck[pl_w->type + pl_w->sub_type * 2] ;
-	pl_w->atck_no = no ;
+	pl_w->atck_no = no + ( lw->med_turn != 0 ) ;	/* mediums mod: its row follows the light one's */
 	HIT_RESET( pl_w ) ;
 	pl_w->char_no.b.grp = 21 ;
 	pl_w->char_no.b.no = ucharge_a_char[pl_w->type + pl_w->sub_type * 2] ;
@@ -1563,6 +1637,10 @@ static void ucharge_a_start( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 		pl_w->routine_3 ++ ;
 		pl_w->timer0 = ucharge_a_time[pl_w->type] ;
 		spd = &ucharge_a_spd[pl_w->sub_type * 8 + pl_w->type * 4] ;
+		if( lw->med_turn ){	/* mediums mod */
+			pl_w->timer0 = 24 ;
+			spd = &ucharge_a_med_spd[pl_w->sub_type * 4] ;
+		}
 		sx = spd[0] ;
 		ax = spd[1] ;
 		sy = spd[2] ;
@@ -1680,7 +1758,8 @@ static void slam_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	HIT_RESET( pl_w ) ;
 	pl_w->char_no.b.grp = 21 ;
 	pl_w->char_no.b.no = pl_w->atck_level + 22 ;
-	pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
+	if( lw->med_flag ) pl_char_set( pl_w, Char_Hulk_Mod, HULK_SLAM ) ;	/* mediums mod */
+	else pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
 	slam_move( pl_w, lw ) ;
 }
 
@@ -1715,7 +1794,7 @@ static void tornado_move( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw );
 static void tornado_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 {
 	pl_w->routine_2 ++ ;
-	pl_gauge_add( pl_w, 5 ) ;
+	hulk_gauge_add( pl_w, 5, 8 ) ;	/* mediums mod */
 	pl_dir_set( pl_w ) ;
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	pl_sp_ef_set( pl_w ) ;
@@ -1727,7 +1806,8 @@ static void tornado_init( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->atck_no = pl0d_at_tornado ;
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 24 ) ;
+	if( lw->med_flag ) pl_char_set( pl_w, Char_Hulk_Mod, HULK_TORNADO ) ;	/* mediums mod */
+	else pl_char_set( pl_w, Char_Special, pl_w->atck_level + 24 ) ;
 	tornado_move( pl_w, lw ) ;
 }
 
@@ -1738,7 +1818,8 @@ static void tornado_move( PLAYER_WORK *pl_w, PL0D_LOCAL_W *lw )
 
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_2 ++ ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 26 ) ;
+		if( lw->med_flag ) pl_char_set( pl_w, Char_Hulk_Mod, HULK_TORNADO_MISS ) ;	/* mediums mod */
+		else pl_char_set( pl_w, Char_Special, pl_w->atck_level + 26 ) ;
 		return ;
 	}
 	if( pl_sp_catch_ck( pl_w ) ){
@@ -2295,7 +2376,7 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && hulk_own( pl_w ) ) ) ){	/* mediums mod: MP too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -2317,7 +2398,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && hulk_own( pl_w ) ) ) ){	/* mediums mod: MP too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -2386,7 +2467,8 @@ static void tornado_set( PLAYER_WORK *pl_w )
 	VEC3 ofs ;
 
 	scr_excep_set( pl_w, 5, 5 ) ;
-	pl_char_set( pl_w, Char_Catch, pl_w->atck_level + 2 ) ;
+	if( HULK_LW( pl_w )->med_flag ) pl_char_set( pl_w, Char_Hulk_Mod, HULK_TORNADO_THROW ) ;	/* mediums mod */
+	else pl_char_set( pl_w, Char_Catch, pl_w->atck_level + 2 ) ;
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
@@ -2474,7 +2556,8 @@ static void tornado_catch( PLAYER_WORK *pl_w )
 	em->catch_type = 1 ;
 	em->pl_stance = STANCE_AIR ;
 	em->atck_no = pl_w->atck_level + 34 ;
-	pl_w->atck_no = pl_w->atck_level + 34 ;
+	if( HULK_LW( pl_w )->med_flag ) em->atck_no = pl0d_at_tornado_m ;	/* mediums mod */
+	pl_w->atck_no = em->atck_no ;
 	em->pl_dir = pl_w->pl_dir ;
 	pl_w->pl_dir ^= 1 ;
 }
@@ -2571,6 +2654,7 @@ void pl0d_sp_assist( PLAYER_WORK *pl_w )
 		break ;
 	}
 	pl_w->atck_level = 0 ;
+	hulk_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2593,6 +2677,7 @@ void pl0d_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 0 ;
 		break ;
 	}
+	hulk_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

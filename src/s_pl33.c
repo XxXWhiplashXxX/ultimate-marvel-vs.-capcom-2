@@ -16,6 +16,9 @@
 #include "pl_color.h"
 #include "pl33_def.h"
 
+extern int mod_switch( int side, int which ) ;	/* mediums mod: the port's (nl_am.c) */
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+
 void pl33_main( PLAYER_WORK *pl_w );
 void pl33_com_ck( PLAYER_WORK *pl_w );
 void pl33_atck_set( PLAYER_WORK *pl_w );
@@ -97,6 +100,72 @@ static int proton_delay_ck( PLAYER_WORK *pl_w );
 static void fly_end( PLAYER_WORK *pl_w );
 
 /****************************************************************/
+/*			mediums mod: the medium moves and the repeated		*/
+/*			light attacks of Marvel Super Heroes                */
+/****************************************************************/
+/* a player's own moves from that game */
+static int iron_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_IRON_MAN ) ;
+}
+
+/* whether this special is the medium one: kept in the character's own work, so a rollback takes it back too */
+static void iron_med_set( PLAYER_WORK *pl_w )
+{
+	PL33_LOCAL_W *lw = ( PL33_LOCAL_W * )pl_w->tlocal ;
+	Uint16 sw ;
+
+	lw->med_flag = 0 ;
+	if( !iron_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	lw->med_flag = ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* an assist's or a counter's special: the medium one */
+static void iron_partner_med( PLAYER_WORK *pl_w )
+{
+	PL33_LOCAL_W *lw = ( PL33_LOCAL_W * )pl_w->tlocal ;
+
+	lw->med_flag = 0 ;
+	if( !mod_ultimate( PL_IRON_MAN ) ) return ;
+	if( pl_w->pl_sp_type == pl33_sp_stand_hk ){	/* no plain normal: Smart Bomb, at its middle distance */
+		pl_w->pl_sp_type = pl33_sp_bomb ;
+		pl_w->atck_level = 1 ;
+		return ;
+	}
+	pl_w->atck_level = 0 ;
+	lw->med_flag = 1 ;
+}
+
+/* the wait between Unibeam's flash and its beam, which gives it War Machine's starts of the first Marvel vs. Capcom:
+	light, medium, heavy 10, 14, 18 on the ground (was 18, -, 25) and 5, 10, 18 in the air (was 18, -, 24) */
+static int iron_beam_wait( PLAYER_WORK *pl_w, int air )
+{
+	if( !mod_ultimate( PL_IRON_MAN ) ) return 10 ;
+	if( !pl_w->atck_level ) return 2 ;
+	return air ? 4 : 3 ;
+}
+
+/* the light button pressed again as it ends, hit or not */
+static int iron_again_ck( PLAYER_WORK *pl_w, Uint16 key )
+{
+	if( !pl_w->cg_type || !iron_own( pl_w ) ) return 0 ;
+	if( pl_turn_ck( pl_w ) ) return 0 ;
+	if( !( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & key ) ) return 0 ;
+	pl_w->pl_stop_now = 0 ;
+	return 1 ;
+}
+
+static void iron_again( PLAYER_WORK *pl_w, Uint8 group, Uint8 no, Uint8 atck_no )
+{
+	pl_w->atck_no = atck_no ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_L ) ;
+	pl_atck_gauge_add( pl_w ) ;
+	pl_char_set( pl_w, group, no ) ;
+}
+
+/****************************************************************/
 void pl33_tbl_set( PLAYER_WORK *pl_w )
 {
 	int i ;
@@ -137,6 +206,7 @@ static Uint8 unibeam_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	iron_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl33_sp_unibeam ;
@@ -149,6 +219,7 @@ static Uint8 repulsor_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_repulsor, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	iron_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl33_sp_repulsor ;
@@ -160,13 +231,24 @@ static Uint8 repulsor_ck( PLAYER_WORK *pl_w )
 /*			Its strength comes from the stick: forward, back	*/
 /*			or neither											*/
 /*==============================================================*/
+/* mediums mod: any punch and any kick of different strengths, as Wolverine's Drill Claw. The computer's is as before */
+static int bomb_sw_ck( PLAYER_WORK *pl_w, Uint16 *sw )
+{
+	Uint16 w = pl_w->pl_now_lvbt ;
+
+	if( !iron_own( pl_w ) || mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ) return sw_now_ck( pl_w, 0x0140, sw, 3 ) ;
+	if( ( w & KEY_LP_REAL ) && ( w & ( KEY_MK | KEY_HK ) ) ) return 1 ;
+	if( ( w & KEY_MP ) && ( w & ( KEY_LK_REAL | KEY_HK ) ) ) return 1 ;
+	return ( w & KEY_HP ) && ( w & ( KEY_LK_REAL | KEY_MK ) ) ;
+}
+
 static Uint8 bomb_ck( PLAYER_WORK *pl_w )
 {
 	PL33_LOCAL_W *lw = ( PL33_LOCAL_W * )pl_w->tlocal ;
 	Uint16 sw ;
 
 	if( lw->bomb_cnt ) return 0 ;
-	if( !sw_now_ck( pl_w, 0x0140, &sw, 3 ) ) return 0 ;
+	if( !bomb_sw_ck( pl_w, &sw ) ) return 0 ;	/* mediums mod */
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
@@ -187,6 +269,7 @@ static Uint8 fly_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_fly, &pl_w->com_w3 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	iron_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl33_sp_fly ;
@@ -600,6 +683,10 @@ static void stand_punch_move( PLAYER_WORK *pl_w )
 static void stand_lp_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else if( iron_again_ck( pl_w, KEY_LP_REAL ) ) {	/* mediums mod: his second jab after a hit, as in Marvel Super Heroes */
+		if( pl_w->hit_flag && pl_w->atck_no == ATCK_STAND_LP ) iron_again( pl_w, Char_Extra, 7, pl33_at_stand_lp_2 ) ;
+		else iron_again( pl_w, Char_Stand_P, 0, ATCK_STAND_LP ) ;
+	}
 }
 
 /*==============================================================*/
@@ -659,6 +746,7 @@ static void crouch_punch_move( PLAYER_WORK *pl_w )
 static void crouch_lp_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else if( iron_again_ck( pl_w, KEY_LP_REAL ) ) iron_again( pl_w, Char_Crouch_P, 0, pl_w->hit_flag ? pl33_at_crouch_lp_2 : ATCK_CROUCH_LP ) ;	/* mediums mod */
 }
 
 /*==============================================================*/
@@ -698,6 +786,7 @@ static void stand_kick_move( PLAYER_WORK *pl_w )
 static void stand_lk_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else if( iron_again_ck( pl_w, KEY_LK_REAL ) ) iron_again( pl_w, Char_Stand_K, 0, ATCK_STAND_LK ) ;	/* mediums mod */
 }
 
 /*==============================================================*/
@@ -744,6 +833,7 @@ static void crouch_kick_move( PLAYER_WORK *pl_w )
 static void crouch_lk_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else if( iron_again_ck( pl_w, KEY_LK_REAL ) ) iron_again( pl_w, Char_Extra, 8, ATCK_CROUCH_LK ) ;	/* mediums mod: his second low kick */
 }
 
 /*==============================================================*/
@@ -1329,6 +1419,10 @@ static void unibeam_init( PLAYER_WORK *pl_w, PL33_LOCAL_W *lw )
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
 	pl_w->timer1 = pl_w->cg_type ;
+	if( lw->med_flag ){	/* mediums mod: the medium one's wait and firing time */
+		pl_w->cg_ctr += 4 ;
+		pl_w->timer1 = 24 ;
+	}
 	pl_w->cg_type = 0 ;
 	unibeam_move( pl_w, lw ) ;
 }
@@ -1339,7 +1433,7 @@ static void unibeam_move( PLAYER_WORK *pl_w, PL33_LOCAL_W *lw )
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type ){
 		pl_w->routine_3 ++ ;
-		pl_w->timer0 = 10 ;
+		pl_w->timer0 = iron_beam_wait( pl_w, 0 ) ;	/* mediums mod */
 		pls33_00_set( pl_w, 2, 0 ) ;
 	}
 }
@@ -1403,6 +1497,10 @@ static void unibeam_air_init( PLAYER_WORK *pl_w, PL33_LOCAL_W *lw )
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 4 ) ;
 	pl_w->timer1 = pl_w->cg_type ;
+	if( lw->med_flag ){	/* mediums mod: the medium one's wait and firing time */
+		pl_w->cg_ctr += 5 ;
+		pl_w->timer1 = 24 ;
+	}
 	pl_w->cg_type = 0 ;
 	unibeam_air_move( pl_w, lw ) ;
 }
@@ -1414,7 +1512,7 @@ static void unibeam_air_move( PLAYER_WORK *pl_w, PL33_LOCAL_W *lw )
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type ){
 		pl_w->routine_3 ++ ;
-		pl_w->timer0 = 10 ;
+		pl_w->timer0 = iron_beam_wait( pl_w, 1 ) ;	/* mediums mod */
 		pls33_00_set( pl_w, 2, 1 ) ;
 	}
 }
@@ -1506,6 +1604,10 @@ static void repulsor_init( PLAYER_WORK *pl_w, PL33_LOCAL_W *lw )
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 6 ) ;
 	pl_w->timer0 = 4 ;
 	pl_w->timer1 = !pl_w->atck_level ? 8 : 12 ;
+	if( lw->med_flag ){	/* mediums mod */
+		pl_w->timer1 = 10 ;
+		pl_w->cg_ctr += 2 ;
+	}
 	pl_w->sub_type = 0 ;
 	pl_voice_req( pl_w, 21 ) ;
 	repulsor_move( pl_w, lw ) ;
@@ -1527,6 +1629,7 @@ static void repulsor_shot( PLAYER_WORK *pl_w, PL33_LOCAL_W *lw )
 	if( !-- pl_w->timer1 ){
 		shl33_01_set( pl_w, 0, pl_w->sub_type ++ ) ;
 		pl_w->timer1 = !pl_w->atck_level ? 8 : 12 ;
+		if( lw->med_flag ) pl_w->timer1 = 10 ;	/* mediums mod */
 		if( !-- pl_w->timer0 ){
 			pl_w->routine_2 ++ ;
 			pl_w->timer0 = 40 ;
@@ -2018,14 +2121,14 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && iron_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && iron_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -2041,7 +2144,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && iron_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -2344,6 +2447,7 @@ void pl33_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	iron_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2365,6 +2469,7 @@ void pl33_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	iron_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

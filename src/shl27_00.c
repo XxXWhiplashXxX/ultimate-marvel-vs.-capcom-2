@@ -9,6 +9,27 @@
 #include "pl_char_old.h"
 #include "pl27_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+extern int ken_med( PLAYER_WORK *pl_w ) ;	/* s_pl27.c */
+
+/* mediums mod: the older games' speeds, and the medium's attack */
+static void ken_shot( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	Float spd ;
+
+	if( ken_med( pl_w ) ){
+		spd = DOT_X( 5.0f ) ;
+		if( ew->type ) ew->spd.y = -DOT_Y( 2.5f ) ;
+		ew->atck_no = ew->type ? pl27_at_jhadou_m : pl27_at_hadou_m ;
+		HIT_RESET( ew ) ;
+	} else if( !ew->type && mod_ultimate( PL_KEN ) ){
+		spd = ew->atck_level ? DOT_X( 5.75f ) : DOT_X( 4.25f ) ;
+	} else {
+		return ;	/* in the air the light and heavy keep this game's */
+	}
+	ew->spd.x = pl_w->disp_dir ? spd : -spd ;
+}
+
 /* a fireball's speed, its start from Ken, its animation and attack, by strength */
 typedef struct SHL27_00_DATA {
 	Sint16	spd_x, spd_y;
@@ -94,6 +115,7 @@ static void shl27_00_init( PLAYER_WORK *ew )
 	}
 	if( !ew->type ) plw->shot_flag = 1 ;
 	shl27_00_shot_set( ew, pl_w, &shl27_00_tbl[ew->atck_level + ew->type * 2] ) ;
+	ken_shot( ew, pl_w ) ;	/* mediums mod */
 	ew->timer1 = 32 ;
 }
 
@@ -202,6 +224,7 @@ static void shl27_00_air_init( PLAYER_WORK *ew )
 		return ;
 	}
 	shl27_00_shot_set( ew, pl_w, &shl27_00_tbl[ew->atck_level + ew->type * 2] ) ;
+	ken_shot( ew, pl_w ) ;	/* mediums mod */
 	ew->timer1 = 24 ;
 }
 

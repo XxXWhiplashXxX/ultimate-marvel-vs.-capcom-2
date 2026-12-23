@@ -787,7 +787,7 @@ static void stand_punch_move( PLAYER_WORK *pl_w )
 		}
 		if( !pl_w->cg_type ) break ;
 		if( pl_turn_ck( pl_w ) ) break ;
-		if( !pl_w->hit_flag ) break ;
+		if( !pl_w->hit_flag && !bone_own( pl_w ) ) break ;	/* mediums mod: on a whiff too */
 		if( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & 0x0200 ){
 			pl_w->pl_stop_now = 0 ;
 			pl_atck_gauge_add( pl_w ) ;
@@ -957,8 +957,8 @@ static void jump_punch_move( PLAYER_WORK *pl_w )
 			break ;
 		}
 		if( !pl_w->cg_type ) break ;
-		if( !pl_w->hit_flag ) break ;
-		if( ( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & 0x0200 ) && pl_w->sjump_flag ){
+		if( !pl_w->hit_flag && !bone_own( pl_w ) ) break ;	/* mediums mod: on a whiff too, and in any jump */
+		if( ( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & 0x0200 ) && ( pl_w->sjump_flag || bone_own( pl_w ) ) ){
 			pl_w->pl_stop_now = 0 ;
 			pl_atck_gauge_add( pl_w ) ;
 			pl_voice_req( pl_w, 31 ) ;

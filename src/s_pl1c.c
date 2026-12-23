@@ -42,6 +42,147 @@ int pl1c_shot_end( PLAYER_WORK *pl_w );
 int pl1c_item_end( PLAYER_WORK *pl_w );
 void pl1c_tlocal_init( PLAYER_WORK *pl_w );
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
+
+/* mediums mod: whether each player's Mega Uppercut is the medium one, as the first Marvel vs. Capcom has it */
+Uint8 rock_med_flag[6] ;	/* and Roll's Tornado Hold (s_pl1d.c), as she shares the weapons */
+/* and whether each is out as the assist that uses his equipped weapon */
+Uint8 rock_weapon_flag[6] ;
+/* its speeds, on the ground (that game's) and in the air (half way between this game's two): x and y in 16.16 */
+static Sint32 upper_med_spd[2][2] = { { -0x00060000, 0x00090000 }, { -0x00088000, 0x000a0000 } } ;
+
+/* he or Roll, who shares the weapons: these are for both, each with their own switch */
+#define ROCK_CK( w )	( ( w )->pl_type == PL_MEGAMAN || ( w )->pl_type == PL_ROLL )
+
+/* a player's own moves from that game */
+static int rock_own( PLAYER_WORK *pl_w )
+{
+	return ROCK_CK( pl_w ) && !pl_w->cpu_flag && mod_ultimate( pl_w->pl_type ) ;
+}
+
+void rock_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	rock_med_flag[pl_w->work_no] = 0 ;
+	if( !rock_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	rock_med_flag[pl_w->work_no] = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+int rock_med( PLAYER_WORK *pl_w )	/* shl1c_03.c asks too */
+{
+	return ROCK_CK( pl_w ) && !pl_w->atck_level && rock_med_flag[pl_w->work_no] ;
+}
+
+/* whether the three weapons are all called with down, down-back, back + a kick, one on each. With mediums off, or for the
+   computer, they keep this game's three commands */
+int rock_sel_btn( PLAYER_WORK *pl_w )
+{
+	return rock_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* the weapon for the kick: LK Rock Ball, MK Tornado Hold, HK Leaf Shield */
+Uint8 rock_sel_kind( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	if( pl_w->atck_level ) return 2 ;
+	return ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+}
+
+/* the weapons in the air share the animation of the Leaf Shield's throw, and each is as much slower or faster than that
+   throw as it is on the ground. The frames on the ground, up to the shot and after it: Rock Ball, Tornado Hold, calling
+   the Leaf Shield, and the throw */
+static Uint8 rock_air_time[2][2][4] = {
+	{ { 7, 9, 14, 7 }, { 21, 43, 36, 24 } },	/* Mega Man */
+	{ { 10, 10, 28, 10 }, { 23, 45, 38, 26 } },	/* Roll */
+} ;
+static Uint8 rock_air_step[6] ;	/* each player's part of a step carried to the next frame */
+
+/* the throw's shout comes after its shot. These are the shouts of the three weapons on the ground, on the animation's
+   second frame as there, but for Roll calling the Leaf Shield, who shouts with the shot */
+static Uint8 rock_air_voice[2][3] = {
+	{ 27, 25, 28 },	/* Mega Man */
+	{ 3, 3, 3 },	/* Roll */
+} ;
+static Uint8 rock_air_shout[6] ;	/* each player's shout still to come */
+
+void rock_air_start( PLAYER_WORK *pl_w )
+{
+	Uint8 *time = rock_air_time[pl_w->pl_type == PL_ROLL][0] ;
+
+	rock_air_step[pl_w->work_no] = time[( ( PL1C_LOCAL_W * )pl_w->tlocal )->item] - time[3] ;	/* the first frame's step comes at once */
+	rock_air_shout[pl_w->work_no] = rock_air_voice[pl_w->pl_type == PL_ROLL][( ( PL1C_LOCAL_W * )pl_w->tlocal )->item] ;
+}
+
+/* pl_char_move() with the weapon's shout in place of the animation's sounds */
+static Sint8 rock_air_char_move( PLAYER_WORK *pl_w )
+{
+	Sint8 end = 0 ;
+
+	if( -- pl_w->cg_ctr ) return 0 ;
+	do {
+		pl_w->cg_adrs += sizeof( CHAR_DATA ) ;
+		if( ( end = pl_w->cg_end_flag & CG_END ) ) pl_w->cg_adrs = ( Sint8 * )( pl_w->char_adrs + ( ( CHAR_DATA * )pl_w->cg_adrs )->loop_ofs ) ;
+		*( CHAR_DATA * )&pl_w->cg_prm = *( CHAR_DATA * )pl_w->cg_adrs ;
+	} while( !pl_w->cg_ctr ) ;
+	pl_w->frame_box = &pl_w->frame_box_tbl[( ( CHAR_DATA * )pl_w->cg_adrs )->frame_box_no] ;
+	pl_w->cg_se = 0 ;
+	if( pl_w->pl_type != PL_ROLL || ( ( PL1C_LOCAL_W * )pl_w->tlocal )->item != 2 || pl_w->cg_type ){
+		pl_w->cg_se = rock_air_shout[pl_w->work_no] ;
+		rock_air_shout[pl_w->work_no] = 0 ;
+		cg_se_req( pl_w ) ;
+	}
+	return end ;
+}
+
+/* steps the animation for it: after is 0 up to the shot */
+int rock_air_move( PLAYER_WORK *pl_w, int after )
+{
+	Uint8 *time = rock_air_time[pl_w->pl_type == PL_ROLL][after] ;
+	int all = time[( ( PL1C_LOCAL_W * )pl_w->tlocal )->item] ;
+	int step = rock_air_step[pl_w->work_no] + time[3] ;
+	int end = 0 ;
+
+	while( step >= all && end >= 0 && ( after || !pl_w->cg_type ) ){
+		step -= all ;
+		end = rock_air_char_move( pl_w ) ;
+	}
+	rock_air_step[pl_w->work_no] = !after && pl_w->cg_type ? 0 : step ;
+	return end ;
+}
+
+/* whether the weapons can be used in the air too, as this game has only the Leaf Shield's throw */
+int rock_air_ck( PLAYER_WORK *pl_w )
+{
+	if( !rock_own( pl_w ) ) return 0 ;
+	return !pl_w->jump_com_cnt || pl_w->sjump_flag ;
+}
+
+/* whether he is out as the assist, where the ball must wait for his kick (shl1c_02.c) */
+int rock_assist( PLAYER_WORK *pl_w )
+{
+	return ROCK_CK( pl_w ) && rock_weapon_flag[pl_w->work_no] ;
+}
+
+/* the strength of the jumping kick that hits the Rock Ball, as an index of shl1c_02_hit_tbl: LK straight, HK down, and MK
+   up, the first Marvel vs. Capcom's, which this game left unused */
+int rock_ball_hit( PLAYER_WORK *pl_w )
+{
+	return rock_own( pl_w ) && pl_w->nml_no == 1 ? 2 : pl_w->atck_level ;
+}
+
+/* the uppercut's animation on the ground. With ULTIMATE on, the heavy's two copies in the data are one for the medium
+   (mod_moves.c gives it that game's length) and one for the heavy */
+static int upper_anim( PLAYER_WORK *pl_w )
+{
+	if( rock_med( pl_w ) ) return 4 ;
+	if( pl_w->atck_level && mod_ultimate( PL_MEGAMAN ) ) return 5 ;
+	return pl_w->atck_level + 3 ;
+}
+
 /* each attack's table: standing and crouching, jumping, super jumping */
 static Sint8 lp_tbl[4] = {  1,  2,  1,  2 } ;
 static Sint8 mp_tbl[4] = { -1,  2, -1,  2 } ;
@@ -513,6 +654,7 @@ static Uint8 upper_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	rock_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1c_sp_upper ;
@@ -574,9 +716,10 @@ static Uint8 item_ck( PLAYER_WORK *pl_w )
 
 	if( lw->shield_flag == 0 ){
 		if( !com_nml_ck( pl_w, com_item, &pl_w->com_w3 ) ) return 0 ;
-		if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
+		if( pl_w->pl_stance == STANCE_AIR && !rock_air_ck( pl_w ) ) return 0 ;	/* mediums mod */
 		if( !lw->ball_flag && !lw->tornado_flag && !lw->shield_st ) com_sw_set( pl_w, &pl_w->com_w3 ) ;
 		else return 0 ;
+		if( pl_w->pl_stance == STANCE_AIR ) pl_w->jump_com_cnt ++ ;	/* mediums mod */
 	} else {
 		if( !com_nml_ck( pl_w, com_item, &pl_w->com_w3 ) ) return 0 ;
 		if( pl_w->pl_stance == STANCE_AIR ){
@@ -586,6 +729,8 @@ static Uint8 item_ck( PLAYER_WORK *pl_w )
 	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	rock_med_set( pl_w ) ;	/* mediums mod */
+	rock_weapon_flag[pl_w->work_no] = 0 ;
 	pl_w->pl_sp_type = pl1c_sp_item ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
@@ -600,6 +745,7 @@ static Uint8 item_sel_ball_ck( PLAYER_WORK *pl_w )
 	PL1C_LOCAL_W *lw = ( PL1C_LOCAL_W * )pl_w->tlocal ;
 
 	if( lw->item_ef_flag != 0 ) return 0 ;
+	if( rock_sel_btn( pl_w ) ) return 0 ;	/* mediums mod: item_sel_shield_ck has all three */
 	if( !com_nml_ck( pl_w, com_item_sel_ball, &pl_w->com_w5 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
 	pl_w->routine_1 = PL_NORM ;
@@ -617,6 +763,7 @@ static Uint8 item_sel_tornado_ck( PLAYER_WORK *pl_w )
 	PL1C_LOCAL_W *lw = ( PL1C_LOCAL_W * )pl_w->tlocal ;
 
 	if( lw->item_ef_flag != 0 ) return 0 ;
+	if( rock_sel_btn( pl_w ) ) return 0 ;	/* mediums mod: item_sel_shield_ck has all three */
 	if( !com_nml_ck( pl_w, com_item_sel_tornado, &pl_w->com_w6 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w6 ) ;
 	pl_w->routine_1 = PL_NORM ;
@@ -640,7 +787,7 @@ static Uint8 item_sel_shield_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1c_sp_item_sel ;
 	act_st_set( pl_w, N_SPECIAL ) ;
-	if( pl_w->cpu_flag == 0 ) lw->item_sel = 2 ;
+	if( pl_w->cpu_flag == 0 ) lw->item_sel = rock_sel_btn( pl_w ) ? rock_sel_kind( pl_w ) : 2 ;	/* mediums mod: by the kick */
 	else lw->item_sel = pl_w->atck_pk ;
 	return 1 ;
 }
@@ -2196,6 +2343,7 @@ static void upper_ground( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void upper_init( PLAYER_WORK *pl_w )
 {
+	Sint32 *spd ;
 	if( pl_w->pl_stance == STANCE_AIR ){
 		pl_w->routine_2 ++ ;
 		upper_air_init( pl_w ) ;
@@ -2211,19 +2359,20 @@ static void upper_init( PLAYER_WORK *pl_w )
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->sjump_flag = 0 ;
 	pl_w->pl_stance = STANCE_STAND ;
-	pl_gauge_add( pl_w, 5 ) ;
+	pl_gauge_add( pl_w, mod_ultimate( PL_MEGAMAN ) ? 10 : 5 ) ;	/* mediums mod: MvC1's meter */
+	spd = rock_med( pl_w ) ? upper_med_spd[0] : upper_spd[0][pl_w->atck_level] ;	/* mediums mod */
 	if( pl_w->pl_dir == 0 ){
-		pl_w->spd.x = upper_spd[0][pl_w->atck_level][0] * 1.6666666f / 65536.0f ;
+		pl_w->spd.x = spd[0] * 1.6666666f / 65536.0f ;
 		pl_w->acc.x = 0.7291666f ;
 	}else{
-		pl_w->spd.x = -( upper_spd[0][pl_w->atck_level][0] * 1.6666666f / 65536.0f ) ;
+		pl_w->spd.x = -( spd[0] * 1.6666666f / 65536.0f ) ;
 		pl_w->acc.x = -0.7291666f ;
 	}
-	pl_w->spd.y = upper_spd[0][pl_w->atck_level][1] * 2.142857f / 65536.0f ;
+	pl_w->spd.y = spd[1] * 2.142857f / 65536.0f ;
 	pl_w->acc.y = -0.9375f ;
-	pl_w->atck_no = upper_atck[0][pl_w->atck_level] ;
+	pl_w->atck_no = rock_med( pl_w ) ? pl1c_at_upper_m : upper_atck[0][pl_w->atck_level] ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 3 ) ;
+	pl_char_set( pl_w, Char_Special, upper_anim( pl_w ) ) ;
 	upper_rise( pl_w ) ;
 }
 
@@ -2317,6 +2466,8 @@ static void upper_air( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void upper_air_init( PLAYER_WORK *pl_w )
 {
+	Sint32 *spd ;
+
 	pl_w->routine_3 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_color_set( pl_w, PC_DEFAULT ) ;
@@ -2324,19 +2475,20 @@ static void upper_air_init( PLAYER_WORK *pl_w )
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	pl_gauge_add( pl_w, 5 ) ;
+	pl_gauge_add( pl_w, mod_ultimate( PL_MEGAMAN ) ? 10 : 5 ) ;	/* mediums mod */
+	spd = rock_med( pl_w ) ? upper_med_spd[1] : upper_spd[1][pl_w->atck_level] ;	/* mediums mod */
 	if( pl_w->pl_dir == 0 ){
-		pl_w->spd.x = upper_spd[1][pl_w->atck_level][0] * 1.6666666f / 65536.0f ;
+		pl_w->spd.x = spd[0] * 1.6666666f / 65536.0f ;
 		pl_w->acc.x = 0.7291666f ;
 	}else{
-		pl_w->spd.x = -( upper_spd[1][pl_w->atck_level][0] * 1.6666666f / 65536.0f ) ;
+		pl_w->spd.x = -( spd[0] * 1.6666666f / 65536.0f ) ;
 		pl_w->acc.x = -0.7291666f ;
 	}
-	pl_w->spd.y = upper_spd[1][pl_w->atck_level][1] * 2.142857f / 65536.0f ;
+	pl_w->spd.y = spd[1] * 2.142857f / 65536.0f ;
 	pl_w->acc.y = -0.9375f ;
-	pl_w->atck_no = upper_atck[1][pl_w->atck_level] ;
+	pl_w->atck_no = rock_med( pl_w ) ? pl1c_at_jupper_m : upper_atck[1][pl_w->atck_level] ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 16 ) ;
+	pl_char_set( pl_w, Char_Special, rock_med( pl_w ) ? 17 : pl_w->atck_level + 16 ) ;
 	upper_air_rise( pl_w ) ;
 }
 
@@ -3454,6 +3606,7 @@ static void item_ball( PLAYER_WORK *pl_w );
 static void item_ball_init( PLAYER_WORK *pl_w );
 static void item_ball_move( PLAYER_WORK *pl_w );
 static void item_ball_end( PLAYER_WORK *pl_w );
+static void item_ball_kick( PLAYER_WORK *pl_w );
 static void item_tornado( PLAYER_WORK *pl_w );
 static void item_tornado_init( PLAYER_WORK *pl_w );
 static void item_tornado_move( PLAYER_WORK *pl_w );
@@ -3471,6 +3624,7 @@ static void item_air_throw( PLAYER_WORK *pl_w );
 static void item_air_throw_init( PLAYER_WORK *pl_w );
 static void item_air_throw_move( PLAYER_WORK *pl_w );
 static void item_air_throw_end( PLAYER_WORK *pl_w );
+static void item_air_fire( PLAYER_WORK *pl_w );
 
 /*==============================================================*/
 /*			Uses the item Mega Man has chosen					*/
@@ -3489,9 +3643,14 @@ static void sp_item( PLAYER_WORK *pl_w )
 static void item_ball( PLAYER_WORK *pl_w )
 {
 	static void ( *item_ball_jmp[])( PLAYER_WORK *pl_w ) = {
-		item_ball_init, item_ball_move, item_ball_end,
+		item_ball_init, item_ball_move, item_ball_end, item_ball_kick,	/* mediums mod: the assist's kick */
 	} ;
 
+	if( !pl_w->routine_3 && pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;	/* mediums mod */
+	if( pl_w->routine_2 ){
+		item_air_fire( pl_w ) ;
+		return ;
+	}
 	item_ball_jmp[pl_w->routine_3]( pl_w ) ;
 }
 
@@ -3533,6 +3692,21 @@ static void item_ball_move( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void item_ball_end( PLAYER_WORK *pl_w )
 {
+	if( pl_char_move( pl_w ) < 0 ){
+		if( rock_weapon_flag[pl_w->work_no] ){	/* mediums mod: as the assist he kicks it too */
+			pl_w->routine_3 ++ ;
+			pl_w->atck_no = ATCK_CROUCH_MK ;	/* crouching: his standing kicks pass over it */
+			HIT_RESET( pl_w ) ;
+			pl_char_set( pl_w, Char_Crouch_K, 1 ) ;
+			return ;
+		}
+		pl_stand_ret( pl_w ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+static void item_ball_kick( PLAYER_WORK *pl_w )
+{
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
 }
 
@@ -3543,6 +3717,11 @@ static void item_tornado( PLAYER_WORK *pl_w )
 		item_tornado_init, item_tornado_move, item_tornado_end,
 	} ;
 
+	if( !pl_w->routine_3 && pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;	/* mediums mod */
+	if( pl_w->routine_2 ){
+		item_air_fire( pl_w ) ;
+		return ;
+	}
 	item_tornado_jmp[pl_w->routine_3]( pl_w ) ;
 }
 
@@ -3591,7 +3770,7 @@ static void item_tornado_end( PLAYER_WORK *pl_w )
 static void item_shield( PLAYER_WORK *pl_w )
 {
 	static void ( *item_shield_jmp[])( PLAYER_WORK *pl_w ) = {
-		item_shield_set, item_throw, item_air_throw,
+		item_shield_set, item_throw, item_air_throw, item_air_fire,	/* mediums mod: called in the air */
 	} ;
 
 	item_shield_jmp[pl_w->routine_2]( pl_w ) ;
@@ -3621,6 +3800,11 @@ static void item_shield_init( PLAYER_WORK *pl_w )
 		}
 		pl_w->routine_2 = 1 ;
 		item_throw( pl_w ) ;
+		return ;
+	}
+	if( pl_w->pl_stance == STANCE_AIR ){	/* mediums mod */
+		pl_w->routine_2 = 3 ;
+		item_air_fire( pl_w ) ;
 		return ;
 	}
 	pl_w->routine_3 ++ ;
@@ -3655,6 +3839,11 @@ static void item_shield_move( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void item_shield_end( PLAYER_WORK *pl_w )
 {
+	if( rock_weapon_flag[pl_w->work_no] ){	/* mediums mod: as the assist he throws it as soon as it is up */
+		pl_w->routine_2 = 1 ;
+		pl_w->routine_3 = 0 ;
+		return ;
+	}
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
 }
 
@@ -3752,6 +3941,71 @@ static void item_air_throw_end( PLAYER_WORK *pl_w )
 {
 	air_move( pl_w ) ;
 	if( pl_char_move( pl_w ) < 0 ){
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.y = 0.0f ;
+		pl_jump_ret( pl_w ) ;
+	}
+}
+
+static void item_air_fire_init( PLAYER_WORK *pl_w );
+static void item_air_fire_move( PLAYER_WORK *pl_w );
+static void item_air_fire_end( PLAYER_WORK *pl_w );
+
+/*==============================================================*/
+/*			mediums mod: a weapon in the air, with the		*/
+/*			animation of the Leaf Shield's throw				*/
+/*==============================================================*/
+static void item_air_fire( PLAYER_WORK *pl_w )
+{
+	static void ( *item_air_fire_jmp[])( PLAYER_WORK *pl_w ) = {
+		item_air_fire_init, item_air_fire_move, item_air_fire_end,
+	} ;
+
+	item_air_fire_jmp[pl_w->routine_3]( pl_w ) ;
+}
+
+/*==============================================================*/
+static void item_air_fire_init( PLAYER_WORK *pl_w )
+{
+	PL1C_LOCAL_W *lw = ( PL1C_LOCAL_W * )pl_w->tlocal ;
+
+	pl_w->routine_3 ++ ;
+	if( !lw->item ) lw->ball_end_flag = 0xff ;
+	pl_dir_set( pl_w ) ;
+	pl_color_set( pl_w, PC_DEFAULT ) ;
+	pl_w->spd.x /= 8.0f ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->spd.y /= 8.0f ;
+	pl_w->acc.y /= 64.0f ;
+	pl_gauge_add( pl_w, 5 ) ;
+	pl_w->atck_no = lw->item ? pl1c_at_item : pl1c_at_rockball ;
+	HIT_RESET( pl_w ) ;
+	pl_char_set( pl_w, Char_Special, 14 ) ;
+	rock_air_start( pl_w ) ;
+	item_air_fire_move( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void item_air_fire_move( PLAYER_WORK *pl_w )
+{
+	PL1C_LOCAL_W *lw = ( PL1C_LOCAL_W * )pl_w->tlocal ;
+
+	air_move( pl_w ) ;
+	rock_air_move( pl_w, 0 ) ;
+	if( pl_w->cg_type ){
+		pl_w->routine_3 ++ ;
+		pl_w->cg_type = 0 ;
+		if( !lw->item ) shl1c_02_set( pl_w ) ;
+		else if( lw->item == 1 ) shl1c_03_set( pl_w ) ;
+		else shl1c_04_set( pl_w ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+static void item_air_fire_end( PLAYER_WORK *pl_w )
+{
+	air_move( pl_w ) ;
+	if( rock_air_move( pl_w, 1 ) < 0 ){
 		pl_w->spd.y = 0.0f ;
 		pl_w->acc.y = 0.0f ;
 		pl_jump_ret( pl_w ) ;
@@ -4239,7 +4493,7 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && rock_own( pl_w ) ) ) ){	/* mediums mod: MP too, as in the first Marvel vs. Capcom */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -4261,7 +4515,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_DOWN | KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && rock_own( pl_w ) ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){	/* mediums mod */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -4497,9 +4751,20 @@ void	pl1c_sp_assist( PLAYER_WORK *pl_w )
 		break ;
 	case 1:
 		pl_w->pl_sp_type = pl1c_sp_upper ;
-		pl_w->atck_level = 1 ;
+		pl_w->atck_level = mod_ultimate( PL_MEGAMAN ) ? 0 : 1 ;	/* mediums mod: the medium one */
+		rock_med_flag[pl_w->work_no] = mod_ultimate( PL_MEGAMAN ) ;
 		break ;
 	case 2:
+		rock_weapon_flag[pl_w->work_no] = 0 ;
+		/* mediums mod: his equipped weapon; the Mega Buster while one of them is still out */
+		if( mod_ultimate( PL_MEGAMAN ) && !lw->ball_flag && !lw->tornado_flag && ( lw->shield_flag || !lw->shield_st ) ){
+			pl_w->pl_sp_type = pl1c_sp_item ;
+			pl_w->pl_stance = STANCE_STAND ;
+			pl_w->atck_level = 0 ;
+			rock_med_flag[pl_w->work_no] = 1 ;
+			rock_weapon_flag[pl_w->work_no] = 1 ;
+			break ;
+		}
 		pl_w->pl_sp_type = pl1c_sp_buster ;
 		pl_w->pl_stance = STANCE_STAND ;
 		lw->charge_lv = 2 ;
@@ -4512,6 +4777,12 @@ void	pl1c_sp_assist( PLAYER_WORK *pl_w )
 void	pl1c_sp_zero( PLAYER_WORK *pl_w )
 {
 	PL1C_LOCAL_W *lw = ( PL1C_LOCAL_W * )pl_w->tlocal ;
+
+	/* mediums mod: the same move as the assist */
+	if( mod_ultimate( PL_MEGAMAN ) ){
+		pl1c_sp_assist( pl_w ) ;
+		return ;
+	}
 
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;

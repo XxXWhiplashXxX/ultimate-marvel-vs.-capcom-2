@@ -1,4 +1,4 @@
-/* M. Bison's player effect 00: the afterimages and flashes that ride on him, by type (0 to 14);
+/* M. Bison's player effect 00: the afterimages and flashes that ride on him, by type (0 to 18);
    each shows an animation of group 27 while his own animation stays the one it began with. */
 #include "player.h"
 #include "vec.h"
@@ -9,6 +9,7 @@
 #include "ef_char.h"
 #include "pl_char.h"
 #include "pl_color.h"
+#include "pl26_def.h"
 
 typedef struct PLS26_00_LOCAL_W {
 	Uint16	char_no;	/* the master's animation when the effect began */
@@ -19,13 +20,14 @@ static PLS26_00_LOCAL_W *pls26_00_lw_p ;	/* the running work's, set by the main 
 static Uint8 unk_0C2FB430[4] ;
 
 static void pls26_00_main( PLAYER_WORK *ew );
+extern int bis_warp_med( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl26.c */
 
 /****************************************************************/
 void *pls26_00_set( PLAYER_WORK *pl_w, Uint8 no )
 {
 	PLAYER_WORK *ew ;
 
-	if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
+	if( ( ew = work_get( 0, no == 16 || no == 17 ? CHAIN_PLS_ST : CHAIN_PLS, LIST_TOP ) ) ){
 		ew->jmp_addr = pls26_00_main ;
 		ew->master_w = pl_w ;
 		ew->type = no ;
@@ -40,7 +42,7 @@ void *pls26_00_warp_set( PLAYER_WORK *pl_w )
 	PLAYER_WORK *ew ;
 	Uint8 i = 0 ;
 
-	while( i < 4 ){
+	while( i < ( bis_warp_med( pl_w ) ? 6 : 4 ) ){	/* mediums mod: two more in the middle */
 		if( ( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ){
 			ew->jmp_addr = pls26_00_main ;
 			ew->master_w = pl_w ;
@@ -97,6 +99,9 @@ static void pls26_00_crusher_j_flash_init( PLAYER_WORK *ew );
 static void pls26_00_crusher_j_init( PLAYER_WORK *ew );
 static void pls26_00_appear_init( PLAYER_WORK *ew );
 static void pls26_00_warp_init( PLAYER_WORK *ew );
+static void pls26_00_wave_init( PLAYER_WORK *ew );
+static void pls26_00_ghost_init( PLAYER_WORK *ew );
+static void pls26_00_tail_init( PLAYER_WORK *ew );
 
 /*==============================================================*/
 static void pls26_00_init( PLAYER_WORK *ew )
@@ -105,7 +110,8 @@ static void pls26_00_init( PLAYER_WORK *ew )
 		pls26_00_init_00, pls26_00_init_01, pls26_00_init_02, pls26_00_init_03,
 		pls26_00_init_04, pls26_00_init_05, pls26_00_shot_init, pls26_00_dive_init,
 		pls26_00_crusher_g_flash_init, pls26_00_crusher_g_init, pls26_00_crusher_j_flash_init, pls26_00_crusher_j_init,
-		pls26_00_init_00, pls26_00_appear_init, pls26_00_warp_init,
+		pls26_00_init_00, pls26_00_appear_init, pls26_00_warp_init, pls26_00_wave_init,
+		pls26_00_ghost_init, pls26_00_ghost_init, pls26_00_tail_init,
 	} ;
 	PLAYER_WORK *pl_w = ew->master_w ;
 
@@ -245,6 +251,43 @@ static void pls26_00_warp_init( PLAYER_WORK *ew )
 	ew->prio = ( ew->sub_type & 1 ) ? 0 : 0 ;	/* 0 either way */
 }
 
+/*==============================================================*/
+/*			Mediums mod: the boss's psycho wave in Street		*/
+/*			Fighter Alpha 3, with his standing or jumping HP	*/
+/*==============================================================*/
+static void pls26_00_wave_init( PLAYER_WORK *ew )
+{
+	pls26_00_pos_set( ew ) ;
+	pls26_00_lw_p->char_no = ew->master_w->char_no.w ;
+	ef_char_set( ew, 27, ew->master_w->pl_stance == STANCE_AIR ? pl26_ch_wave_jump : pl26_ch_wave_stand ) ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: the Final Psycho Crusher's two			*/
+/*			afterimages as he glides back (types 16 and 17), and	*/
+/*			its aura's tail once he is off the screen (18)		*/
+/*==============================================================*/
+static void pls26_00_ghost_init( PLAYER_WORK *ew )
+{
+	ew->disp_flag = 0 ;
+	ew->timer0 = 0 ;
+	ew->disp_dir = ew->master_w->disp_dir ;
+	ew->pos = ew->master_w->pos ;
+	pls26_00_lw_p->char_no = ew->master_w->char_no.w ;
+	ef_char_set( ew, 27, 0 ) ;
+}
+
+/*==============================================================*/
+static void pls26_00_tail_init( PLAYER_WORK *ew )
+{
+	ew->timer0 = 0 ;
+	ew->disp_dir = ew->master_w->pl_dir ;
+	ew->pos = ew->master_w->pos ;
+	ew->spd.x = 0.0f ;
+	ef_char_set( ew, 27, 0 ) ;
+	ew->spr_no = PL26_SPR_FINAL + 4 ;
+}
+
 static void pls26_00_nml_move( PLAYER_WORK *ew );
 static void pls26_00_shot_move( PLAYER_WORK *ew );
 static void pls26_00_dive_move( PLAYER_WORK *ew );
@@ -253,6 +296,9 @@ static void pls26_00_crusher_move( PLAYER_WORK *ew );
 static void pls26_00_crusher_j_flash_move( PLAYER_WORK *ew );
 static void pls26_00_appear_move( PLAYER_WORK *ew );
 static void pls26_00_warp_move( PLAYER_WORK *ew );
+static void pls26_00_wave_move( PLAYER_WORK *ew );
+static void pls26_00_ghost_move( PLAYER_WORK *ew );
+static void pls26_00_tail_move( PLAYER_WORK *ew );
 
 /*--------------------------------------------------------------*/
 static void pls26_00_move( PLAYER_WORK *ew )
@@ -261,7 +307,8 @@ static void pls26_00_move( PLAYER_WORK *ew )
 		pls26_00_nml_move, pls26_00_nml_move, pls26_00_nml_move, pls26_00_nml_move,
 		pls26_00_nml_move, pls26_00_nml_move, pls26_00_shot_move, pls26_00_dive_move,
 		pls26_00_crusher_g_flash_move, pls26_00_crusher_move, pls26_00_crusher_j_flash_move, pls26_00_crusher_move,
-		pls26_00_nml_move, pls26_00_appear_move, pls26_00_warp_move,
+		pls26_00_nml_move, pls26_00_appear_move, pls26_00_warp_move, pls26_00_wave_move,
+		pls26_00_ghost_move, pls26_00_ghost_move, pls26_00_tail_move,
 	} ;
 
 	pls26_00_move_jmp[ew->type]( ew ) ;
@@ -319,6 +366,55 @@ static void pls26_00_dive_move( PLAYER_WORK *ew )
 	}
 	if( !ew->master_w->hit_stop ) ef_char_move( ew ) ;
 	pls26_00_color( ew ) ;
+}
+
+/*==============================================================*/
+static void pls26_00_wave_move( PLAYER_WORK *ew )
+{
+	pls26_00_pos_set( ew ) ;
+	ew->disp_flag = 1 ;
+	if( pls26_00_lw_p->char_no != ew->master_w->char_no.w || ( !ew->master_w->hit_stop && ef_char_move( ew ) < 0 ) ) pls26_00_end( ew ) ;
+}
+
+/*==============================================================*/
+static void pls26_00_ghost_move( PLAYER_WORK *ew )
+{
+	PLAYER_WORK *pl_w = ew->master_w ;
+	Float d ;
+
+	if( pl_w->routine_1 || pls26_00_lw_p->char_no != pl_w->char_no.w ){
+		pls26_00_end( ew ) ;
+		return ;
+	}
+	if( ew->timer0 < 8 && !pl_w->hit_stop ) ew->timer0 ++ ;
+	d = DOT_X( 1.5f ) * ew->timer0 * ( ew->type - 15 ) ;	/* they fall behind as he goes */
+	ew->pos = pl_w->pos ;
+	ew->pos.x += pl_w->disp_dir ? d : -d ;
+	ew->spr_no = pl_w->spr_no ;
+	ew->disp_flag = Sys->game_timer0 & 1 ^ ew->type & 1 ;	/* half there */
+	ew->prio = 0 ;
+}
+
+/*==============================================================*/
+static void pls26_00_tail_move( PLAYER_WORK *ew )
+{
+	Float d ;
+	int no ;
+
+	ew->pos.x += ew->disp_dir ? DOT_X( 45.0f ) : -DOT_X( 45.0f ) ;
+	/* the part of it that the screen shows: his place past the edge, and the front's before him */
+	d = fabs( ew->pos.x - scr_work.eye[0].x ) - 320.0f + DOT_X( 125.0f ) ;
+	no = d / DOT_X( PL26_TAIL_STEP ) ;
+	if( no >= PL26_TAIL_STEPS || ew->master_w->routine_1 ){
+		ew->disp_flag = 0 ;
+		pls26_00_end( ew ) ;
+		return ;
+	}
+	if( no < 0 ) no = 0 ;
+	ew->timer0 ++ ;
+	ew->spr_no = PL26_SPR_FINAL + no * 4 + ( ew->timer0 >> 1 & 3 ) ;
+	ew->disp_flag = 1 ;
+	ew->prio = 7 ;
 }
 
 /*==============================================================*/
@@ -407,13 +503,15 @@ static void pls26_00_warp_move( PLAYER_WORK *ew )
 /*==============================================================*/
 static void pls26_00_warp_wait( PLAYER_WORK *ew )
 {
-	static Float pls26_00_ofs_tbl[] = { DOT_Y( 96.0f ), DOT_Y( 96.0f ), 0.0f, 0.0f } ;
+	static Float pls26_00_ofs_tbl[] = { DOT_Y( 96.0f ), DOT_Y( 96.0f ), 0.0f, 0.0f, DOT_Y( 96.0f ), 0.0f } ;
 	Float dx ;
 
 	if( ew->master_w->disp_flag ){
 		ew->routine_1 ++ ;
 		ew->disp_flag = 1 ;
 		dx = fabs( scr_work.eye[0].x - ew->master_w->pos.x ) ;
+		if( ew->master_w->routine_3 >= 4 ) dx = 285.0f ;	/* mediums mod: he is in the middle, they are where he could have been */
+		if( ew->sub_type >= 4 ) dx = 0.0f ;
 		ew->pos.x = scr_work.eye[0].x + ( ( ew->sub_type & 1 ) ? dx : -dx ) ;
 		ew->pos.y = ew->master_w->target_w->pos.y + pls26_00_ofs_tbl[ew->sub_type] ;
 		pls26_00_dir_set( ew ) ;
@@ -458,6 +556,7 @@ static void pls26_00_free( PLAYER_WORK *ew )
 static void pls26_00_dir_set( PLAYER_WORK *ew )
 {
 	ew->disp_dir = ( ew->sub_type & 1 ) ? 0 : 1 ;
+	if( ew->sub_type >= 4 ) ew->disp_dir = ew->master_w->target_w->pos.x > ew->pos.x ;	/* mediums mod */
 }
 
 /*==============================================================*/

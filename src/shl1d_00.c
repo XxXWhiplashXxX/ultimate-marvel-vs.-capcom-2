@@ -45,11 +45,16 @@ void *shl1d_00_set( PLAYER_WORK *pl_w, Uint8 no )
 	return ew ;
 }
 
-static SHL1D_00_DATA shl1d_00_data[4] = {
+static SHL1D_00_DATA shl1d_00_data[8] = {
 	{ -4 << 16, 0x1000, 3 << 16, -0x2000, 26, 51 },
 	{ -8 << 16, 0x2000, 4 << 16, -0x2000, 26, 51 },
 	{ -4 << 16, 0x1000, 3 << 16, -0x2000, 26, 52 },
 	{ -8 << 16, 0x2000, 4 << 16, -0x2000, 26, 52 },
+	/* mediums mod: the first Marvel vs. Capcom's light and medium, on the ground and in the air */
+	{ -2 << 16, 0x800, 4 << 16, -0x2000, 26, 51 },
+	{ -4 << 16, 0x1000, 4 << 16, -0x2000, 26, 51 },
+	{ -2 << 16, 0x800, 4 << 16, -0x2000, 26, 52 },
+	{ -4 << 16, 0x1000, 4 << 16, -0x2000, 26, 52 },
 } ;
 
 static void shl1d_00_init( PLAYER_WORK *ew );

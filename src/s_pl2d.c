@@ -16,6 +16,27 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl2d_def.h"
+#include "key.h"
+
+extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+
+/* mediums mod: his own buttons from the older games; with the medium buttons off, MvC2's commands */
+static int shu_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_SHUMA_GORATH ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* mediums mod: the medium Mystic Stare and Smash, level 2. LP is level 0 and HP level 1 (that is the older game's heavy);
+   level 2 is the older game's medium, which this game kept only for the Smash of an assist */
+static void shu_level( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	if( pl_w->atck_level || !shu_own( pl_w ) ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ? ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) : ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ) pl_w->atck_level = 2 ;
+}
 
 void pl2d_main( PLAYER_WORK *pl_w );
 void pl2d_com_ck( PLAYER_WORK *pl_w );
@@ -58,6 +79,9 @@ static Uint16 com_smash[] = { 40, 0, pl2d_sp_smash, 0, KEY_BACK, KEY_FORWARD, KE
 static Uint16 com_devital[] = { 5, COM_GROUND, pl2d_sp_devital, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Devitalization */
 static Uint16 com_chaos[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl2d_sp_chaos, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Chaos Dimension */
 static Uint16 com_hsmash[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl2d_sp_hsmash, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Hyper Mystic Smash */
+
+/* mediums mod: Chaos Split (hyper), asked before the one above, whose stick its own ends with */
+static Uint16 com_split[] = { 5, COM_GROUND | COM_HYPER | COM_ALL_SW, pl2d_sp_split, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;
 
 /* the win pose for each of 16 random numbers */
 static Sint8 win_tbl[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1 } ;
@@ -103,6 +127,7 @@ static Uint8 smash_ck( PLAYER_WORK *pl_w );
 static Uint8 devital_ck( PLAYER_WORK *pl_w );
 static Uint8 chaos_ck( PLAYER_WORK *pl_w );
 static Uint8 hsmash_ck( PLAYER_WORK *pl_w );
+static Uint8 split_ck( PLAYER_WORK *pl_w );
 static Uint8 chouhatsu_ck( PLAYER_WORK *pl_w );
 static Uint8 snapback_ck( PLAYER_WORK *pl_w );
 static int hsmash_delay_ck( PLAYER_WORK *pl_w );
@@ -132,6 +157,7 @@ void pl2d_com_ck( PLAYER_WORK *pl_w )
 	if( pl_vcounter_ck( pl_w ) ) return ;
 	if( !lw->power_step ){
 		if( chaos_ck( pl_w ) ) return ;
+		if( split_ck( pl_w ) ) return ;	/* mediums mod */
 		if( hsmash_ck( pl_w ) ) return ;
 		if( stare_ck( pl_w ) ) return ;
 		if( smash_ck( pl_w ) ) return ;
@@ -152,6 +178,7 @@ static Uint8 stare_ck( PLAYER_WORK *pl_w )
 	if( lw->orb_flag ) return 0 ;
 	if( lw->power_step ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	shu_level( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -168,6 +195,7 @@ static Uint8 smash_ck( PLAYER_WORK *pl_w )
 	if( !com_tame_ck( pl_w, com_smash, &pl_w->com_w1 ) ) return 0 ;
 	if( pl_w->jump_com_cnt || lw->power_step ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	shu_level( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -180,6 +208,7 @@ static Uint8 smash_ck( PLAYER_WORK *pl_w )
 static Uint8 devital_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_devital, &pl_w->com_w2 ) ) return 0 ;
+	if( PL2D_LW( pl_w )->split_timer ) return 0 ;	/* mediums mod: no throws beside the clone, as in its game */
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
@@ -204,6 +233,27 @@ static Uint8 chaos_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl2d_sp_chaos ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			mediums mod: Chaos Split, one level; not again		*/
+/*			while the clone is out								*/
+/*==============================================================*/
+static Uint8 split_ck( PLAYER_WORK *pl_w )
+{
+	PL2D_LOCAL_W *lw = PL2D_LW( pl_w ) ;
+
+	if( pl_w->cpu_flag || !mod_ultimate( PL_SHUMA_GORATH ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_split, &pl_w->com_w5 ) ) return 0 ;
+	if( *pl_w->gauge_level < 1 ) return 0 ;
+	if( lw->power_step || lw->split_timer ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = 0 ;
+	pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl2d_sp_split ;
 	act_st_set( pl_w, N_SUPER ) ;
 	return 1 ;
 }
@@ -276,10 +326,24 @@ static int hsmash_delay_ck( PLAYER_WORK *pl_w )
 }
 
 static void flag_clr( PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw );
+static void split_time( PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw );
 static void power_color( PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw );
 static void catch_color( PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw );
 static void dive_color( PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw );
 static void punch_color( PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw );
+
+/*==============================================================*/
+/*			mediums mod: the clone's time, which a hit on him,	*/
+/*			a throw, a team change, a win or Chaos Dimension	*/
+/*			ends												*/
+/*==============================================================*/
+static void split_time( PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw )
+{
+	if( !lw->split_timer ) return ;
+	if( pl_w->routine_1 == PL_DAMAGE || pl_w->routine_1 == PL_CAUGHT || pl_w->act_st == N_CHANGE || pl_w->act_st == N_WIN
+	 || !pl_w->vital_new || lw->power_step ) lw->split_timer = 1 ;
+	lw->split_timer -- ;
+}
 
 /****************************************************************/
 void pl2d_main( PLAYER_WORK *pl_w )
@@ -287,6 +351,8 @@ void pl2d_main( PLAYER_WORK *pl_w )
 	PL2D_LOCAL_W *lw = PL2D_LW( pl_w ) ;
 
 	flag_clr( pl_w, lw ) ;
+	lw->atck_new = 0 ;	/* mediums mod */
+	split_time( pl_w, lw ) ;	/* mediums mod */
 	power_color( pl_w, lw ) ;
 	catch_color( pl_w, lw ) ;
 	dive_color( pl_w, lw ) ;
@@ -358,6 +424,14 @@ static void punch_color( PLAYER_WORK *pl_w, PL2D_LOCAL_W *lw )
 }
 
 static void nml_atck( PLAYER_WORK *pl_w );
+
+/* mediums mod: powered up, medium punch grabs as it did before this game; a grab needs a strength, as HP's */
+static int shu_grab_mp( PLAYER_WORK *pl_w )
+{
+	if( pl_w->nml_no != 1 || pl_w->atck_pk || !shu_own( pl_w ) ) return 0 ;
+	pl_w->atck_level = 1 ;
+	return 1 ;
+}
 static void jump_atck_ck( PLAYER_WORK *pl_w );
 static void jump_atck( PLAYER_WORK *pl_w );
 static void stand_punch( PLAYER_WORK *pl_w );
@@ -379,6 +453,7 @@ void pl2d_atck_set( PLAYER_WORK *pl_w )
 	} ;
 
 	atck_set_jmp[pl_w->atck_type]( pl_w ) ;
+	PL2D_LW( pl_w )->atck_new = 1 ;	/* mediums mod */
 }
 
 /*==============================================================*/
@@ -387,7 +462,7 @@ static void nml_atck( PLAYER_WORK *pl_w )
 	PL2D_LOCAL_W *lw = PL2D_LW( pl_w ) ;
 
 	pl_brake_set( pl_w ) ;
-	if( lw->power_step && pl_w->nml_no == 2 ){
+	if( lw->power_step && ( pl_w->nml_no == 2 || shu_grab_mp( pl_w ) ) ){	/* mediums mod */
 		power_atck( pl_w ) ;
 		return ;
 	}
@@ -554,7 +629,7 @@ static void jump_atck( PLAYER_WORK *pl_w )
 {
 	PL2D_LOCAL_W *lw = PL2D_LW( pl_w ) ;
 
-	if( lw->power_step && pl_w->nml_no == 2 ){
+	if( lw->power_step && ( pl_w->nml_no == 2 || shu_grab_mp( pl_w ) ) ){	/* mediums mod */
 		power_jump_atck( pl_w ) ;
 		return ;
 	}
@@ -735,6 +810,7 @@ static void crouch_punch_move( PLAYER_WORK *pl_w )
 			pl_w->unk_1c4 = 0 ;
 			vs_sys_w->atck_cnt[pl_w->pl_no] ++ ;
 			pl_w->cg_type = 0 ;
+			PL2D_LW( pl_w )->atck_new = 1 ;	/* mediums mod */
 		}
 		break ;
 	}
@@ -754,6 +830,7 @@ static void stand_kick_move( PLAYER_WORK *pl_w )
 		if( pl_w->cg_type ){
 			pl_w->cg_type = 0 ;
 			pl_w->atck_no = ATCK_STAND_HK ;
+			PL2D_LW( pl_w )->atck_new = 1 ;	/* mediums mod */
 			pl_w->hit_flag = pl_w->atck_attr = 0 ;
 			pl_w->unk_1c4 = 0 ;
 			vs_sys_w->atck_cnt[pl_w->pl_no] ++ ;
@@ -890,6 +967,7 @@ void pl2d_upper( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		pl_w->pl_stance = STANCE_STAND ;
 		pl_w->atck_no = pl2d_at_upper ;
+		PL2D_LW( pl_w )->atck_new = 1 ;	/* mediums mod */
 		pl_w->hit_flag = pl_w->atck_attr = 0 ;
 		pl_w->unk_1c4 = 0 ;
 		vs_sys_w->atck_cnt[pl_w->pl_no] ++ ;
@@ -1127,12 +1205,14 @@ static void sp_chaos( PLAYER_WORK *pl_w );
 static void sp_hsmash( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
+static void sp_split( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 void pl2d_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void ( *sp_atck_jmp[])( PLAYER_WORK *pl_w ) = {
 		sp_stare, sp_smash, sp_devital, sp_chaos, sp_stare, sp_hsmash, sp_chouhatsu, sp_snapback,
+		sp_split,	/* mediums mod */
 	} ;
 
 	sp_atck_jmp[pl_w->pl_sp_type]( pl_w ) ;
@@ -1930,11 +2010,56 @@ static void power_catch( PLAYER_WORK *pl_w )
 	em->ukemi_flag = 0 ;
 	scr_excep_set( pl_w, 5, 0 ) ;
 	pl_char_set( pl_w, Char_Catch, pl_w->pl_stance + 3 ) ;
-	pl_w->delay_flag = 0xff ;
+	pl_w->delay_flag = 0 ;	/* mediums mod: a throw, no switch out of it */
 	pl_w->delay_timer = 16 ;
 	pl_w->hyper_bg = 1 ;
 	vs_sys_w->hyper_bg_req = ( pl_w->pl_no << 4 ) | 1 ;
 	pl_w->hyper_bg_tm = 16 ;
+}
+
+/*==============================================================*/
+/*			mediums mod: Chaos Split: he pulls apart into two,	*/
+/*			and the clone does as he does for 1200 frames		*/
+/*==============================================================*/
+static void sp_split( PLAYER_WORK *pl_w )
+{
+	PL2D_LOCAL_W *lw = PL2D_LW( pl_w ) ;
+	VEC3 ofs ;
+
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 ++ ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.x = 0.0f ;
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+		pl_w->acc.y = 0.0f ;
+		pl_dir_set( pl_w ) ;
+		pl_sp_ef_set( pl_w ) ;
+		pl_char_set( pl_w, Char_Super, 5 ) ;
+		return ;
+	}
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	if( pl_w->cg_type & 1 ){
+		pl_w->cg_type ^= 1 ;
+		ofs.x = -DOT_X( 11.0f ) ;
+		ofs.y = DOT_Y( 54.0f ) ;
+		pl_hyper_start( pl_w, &ofs, 1 ) ;
+	}
+	else if( pl_w->cg_type & 2 ){
+		pl_w->cg_type ^= 2 ;
+		if( pls2d_01_set( pl_w ) ){
+			lw->split_timer = 1200 ;
+			Timer_Gauge_Set( pl_w, &lw->split_timer, 6 ) ;
+		}
+	}
+	else if( pl_w->cg_type & 4 ){
+		pl_w->cg_type ^= 4 ;
+		pl_w->pos.x += pl_w->pl_dir ? -DOT_X( 32.0f ) : DOT_X( 32.0f ) ;
+	}
 }
 
 static void hsmash_init( PLAYER_WORK *pl_w );
@@ -2141,6 +2266,11 @@ void pl2d_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	/* mediums mod: the assists are the mediums, and the third is Devitalization instead of a second Stare. */
+	if( mod_ultimate( PL_SHUMA_GORATH ) ){
+		if( pl_w->pl_personal == 2 ) pl_w->pl_sp_type = pl2d_sp_devital ;
+		pl_w->atck_level = 2 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2158,6 +2288,13 @@ void pl2d_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl2d_sp_smash ;
 		pl_w->atck_level = 2 ;
 		break ;
+	}
+	/* mediums mod: as the assists */
+	if( mod_ultimate( PL_SHUMA_GORATH ) ){
+		if( pl_w->pl_personal == 2 ) pl_w->pl_sp_type = pl2d_sp_devital ;
+		else if( !pl_w->pl_personal ) pl_w->pl_sp_type = pl2d_sp_stare ;
+		else pl_w->pl_sp_type = pl2d_sp_smash ;
+		pl_w->atck_level = 2 ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
@@ -2229,8 +2366,9 @@ PLAYER_WORK *pl2d_catch_ck( PLAYER_WORK *pl_w )
 
 	if( lw->power_step ) return 0 ;
 	if( lw->unk_0c ) return 0 ;
+	if( lw->split_timer ) return 0 ;	/* mediums mod: no throws beside the clone, as in its game */
 	if( !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
-	if( !pl_w->atck_level ) return 0 ;
+	if( !pl_w->atck_level && !( pl_w->nml_no == 1 && shu_own( pl_w ) ) ) return 0 ;	/* mediums mod: the mediums throw too */
 	if( !pl_w->atck_pk ){
 		if( pl_w->pl_stance != STANCE_AIR ){
 			if( ( em = pl_catch_ck( pl_w ) ) ){

@@ -66,7 +66,8 @@ typedef struct PL05_LOCAL_W {
 	Uint8	pl05_wall_flag1;	/* 0a */
 	Uint8	wall_cnt;		/* 0b: the wall moves left */
 	Sint8	leap_timer;		/* 0c: counts down a leap between walls */
-	Uint8	unk_0d[0x10 - 0x0d];
+	Uint8	med_flag;		/* 0d: mediums mod: the special under way is the medium one */
+	Uint8	unk_0e[0x10 - 0x0e];
 	Float	end_x;			/* 10: where an entrance ends */
 	Float	end_y;			/* 14: and its height */
 } PL05_LOCAL_W;

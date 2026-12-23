@@ -28,6 +28,7 @@ typedef struct SHL1E_00_DATA {
 } SHL1E_00_DATA;
 
 static void shl1e_00_main( PLAYER_WORK *ew );
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
 
 /****************************************************************/
 void *shl1e_00_set( PLAYER_WORK *pl_w, Uint8 no )
@@ -346,6 +347,19 @@ static void shl1e_00_hit_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w, const SHL1E_00
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	ew->atck_no = dp->atck_no ;
 	HIT_RESET( ew ) ;
+	if( !pl_w->cpu_flag && mod_ultimate( PL_AKUMA ) ){	/* mediums mod */
+		/* light, medium, heavy: MSHvSF's on the ground, every older game's in the air */
+		static const Float ground[3] = { DOT_X( 4.0f ), DOT_X( 4.5f ), DOT_X( 5.0f ) } ;
+		static const Float air_x[3] = { DOT_X( 4.0f ), DOT_X( 5.0f ), DOT_X( 6.0f ) } ;
+		static const Float air_y[3] = { DOT_Y( 2.0f ), DOT_Y( 2.5f ), DOT_Y( 3.0f ) } ;
+		int med = !pl_w->atck_level && PL1E_LW( pl_w )->med_flag ;
+		int i = med ? 1 : pl_w->atck_level ? 2 : 0 ;
+
+		spd_x = ew->type ? air_x[i] : ground[i] ;
+		ew->spd.x = pl_w->disp_dir ? spd_x : -spd_x ;
+		if( ew->type ) ew->spd.y = -air_y[i] ;
+		if( med ) ew->atck_no = ew->type ? pl1e_at_zankuu_m : pl1e_at_hadou_m ;
+	}
 	pl_char_set( ew, 21, dp->char_no ) ;
 }
 

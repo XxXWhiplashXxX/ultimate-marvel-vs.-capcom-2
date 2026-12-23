@@ -100,6 +100,38 @@ static void ( *pl1e_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl1e_sp_zero,
 } ;
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
+
+/* mediums mod: a player's own moves from the older games */
+static int aku_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_AKUMA ) ;
+}
+
+/* his own buttons from those games; with the medium buttons off, MvC2's commands */
+static int aku_btn( PLAYER_WORK *pl_w )
+{
+	return aku_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+static void aku_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	PL1E_LW( pl_w )->med_flag = 0 ;
+	if( !aku_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) PL1E_LW( pl_w )->med_flag = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else PL1E_LW( pl_w )->med_flag = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* is this special the medium one? */
+static int aku_med( PLAYER_WORK *pl_w )
+{
+	return !pl_w->atck_level && PL1E_LW( pl_w )->med_flag ;
+}
+
 static Uint8 hadou_ck( PLAYER_WORK *pl_w );
 static Uint8 shouryuu_ck( PLAYER_WORK *pl_w );
 static Uint8 tatsumaki_ck( PLAYER_WORK *pl_w );
@@ -165,6 +197,7 @@ static Uint8 hadou_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_hadou, &pl_w->com_w ) ) return 0 ;
 	if( lw->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	aku_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1e_sp_hadou ;
@@ -177,6 +210,7 @@ static Uint8 shouryuu_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_shouryuu, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	aku_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->pl_sp_type = pl1e_sp_shouryuu ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -189,6 +223,7 @@ static Uint8 tatsumaki_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_tatsumaki, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	aku_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl1e_sp_tatsumaki ;
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -204,6 +239,7 @@ static Uint8 catch_com_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em ;
 
+	if( aku_btn( pl_w ) ) return 0 ;	/* mediums mod: on MK, as in the older games */
 	if( !com_nml_ck( pl_w, com_catch, &pl_w->com_w11 ) ) return 0 ;
 	if( !( em = pl_catch_ck( pl_w ) ) ) return 0 ;
 	pl_w->catch_no = 0xc4 ;
@@ -223,6 +259,7 @@ static Uint8 jtatsumaki_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	aku_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl1e_sp_jtatsumaki ;
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -239,6 +276,7 @@ static Uint8 zankuu_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	aku_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl1e_sp_zankuu ;
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -298,6 +336,7 @@ static Uint8 kuujin_ck( PLAYER_WORK *pl_w )
 	if( pl_w->pos.y - pl_w->ground_y < DOT_Y( 48.0f ) ) return 0 ;
 	if( pl_w->spd.y < 0.0f && pl_w->pos.y - pl_w->ground_y < DOT_Y( 48.0f ) ) return 1 ;
 	com_sw_set( pl_w, &pl_w->com_w10 ) ;
+	aku_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl1e_sp_kuujin ;
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -1163,9 +1202,10 @@ static void hadou_init( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->pl_stance = STANCE_STAND ;
-	pl_w->atck_no = pl_w->atck_level + 48 ;
+	pl_w->atck_no = aku_med( pl_w ) ? pl1e_at_hadou_m : pl_w->atck_level + 48 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
+	if( aku_med( pl_w ) ) pl_char_set( pl_w, Char_Aku_Mod, AKU_HADOU_M ) ;	/* mediums mod */
+	else pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1249,8 +1289,11 @@ static void shouryuu_init( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
 	pl_w->routine_2 ++ ;
 	pl_w->sjump_flag = 0 ;
 	pl_w->pl_stance = STANCE_STAND ;
-	pl_gauge_add( pl_w, 10 ) ;
-	if( !pl_w->atck_level ){
+	pl_gauge_add( pl_w, mod_ultimate( PL_AKUMA ) ? 16 : 10 ) ;	/* mediums mod: as in X-Men vs. Street Fighter */
+	if( aku_med( pl_w ) ){	/* mediums mod */
+		spd_x = DOT_X( 10.0f ) ;
+		pl_w->spd.y = DOT_Y( 12.0f ) ;
+	} else if( !pl_w->atck_level ){
 		spd_x = DOT_X( 8.0f ) ;
 		pl_w->spd.y = DOT_Y( 8.0f ) ;
 	} else {
@@ -1261,11 +1304,14 @@ static void shouryuu_init( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
 	pl_w->spd.x = spd_x ;
 	pl_w->acc.x = pl_w->pl_dir ? -DOT_X( 0.5f ) : DOT_X( 0.5f ) ;
 	pl_w->acc.y = -DOT_Y( 0.5f ) ;
-	pl_w->atck_no = pl_w->atck_level + 51 ;
+	pl_w->atck_no = aku_med( pl_w ) ? pl1e_at_shouryuu_m : pl_w->atck_level + 51 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	lw->hit_cnt = shouryuu_hits[pl_w->atck_level * 2] ;
 	lw->guard_cnt = shouryuu_hits[pl_w->atck_level * 2 + 1] ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 2 ) ;
+	if( aku_med( pl_w ) ){	/* mediums mod: two hits */
+		lw->hit_cnt = lw->guard_cnt = 2 ;
+		pl_char_set( pl_w, Char_Aku_Mod, AKU_SHOURYUU_M ) ;
+	} else pl_char_set( pl_w, Char_Special, pl_w->atck_level + 2 ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1321,7 +1367,7 @@ static void tatsumaki_hit( PLAYER_WORK *pl_w )
 {
 	if( pl_w->cg_type > 0 ){
 		pl_w->cg_type = 0 ;
-		pl_w->atck_no = pl_w->atck_level + 58 ;
+		pl_w->atck_no = aku_med( pl_w ) ? pl1e_at_tatsu_m : pl_w->atck_level + 58 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 }
@@ -1352,14 +1398,15 @@ static void tatsumaki_init( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
-	pl_gauge_add( pl_w, 8 ) ;
+	pl_gauge_add( pl_w, mod_ultimate( PL_AKUMA ) ? 16 : 8 ) ;	/* mediums mod: as in X-Men vs. Street Fighter */
 	pl_w->pos.y = pl_w->ground_y ;
-	pl_w->atck_no = pl_w->atck_level + 58 ;
+	pl_w->atck_no = aku_med( pl_w ) ? pl1e_at_tatsu_m : pl_w->atck_level + 58 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_w->spd.y = DOT_Y( 3.0f ) ;
 	pl_w->acc.y = -DOT_Y( 0.375f ) ;
 	pl_air_set( pl_w ) ;
 	spd = pl_w->atck_level ? 6.25f : DOT_X( 2.5f ) ;
+	if( aku_med( pl_w ) ) spd = DOT_X( 3.125f ) ;	/* mediums mod */
 	pl_w->spd.x = pl_w->pl_dir ? spd : -spd ;
 	pl_w->acc.x = 0.0f ;
 	pl_char_set( pl_w, Char_Special, 4 ) ;
@@ -1383,7 +1430,7 @@ static void tatsumaki_rise( PLAYER_WORK *pl_w )
 	}
 	pl_w->routine_2 ++ ;
 	pls1e_04_set( pl_w, 0 ) ;
-	pl_w->timer0 = pl_w->atck_level * 2 + 1 ;
+	pl_w->timer0 = aku_med( pl_w ) ? 2 : pl_w->atck_level * 2 + 1 ;	/* mediums mod */
 	pl_char_set( pl_w, Char_Special, 6 ) ;
 	tatsumaki_hit( pl_w ) ;
 }
@@ -1434,7 +1481,7 @@ static void jtatsumaki_hit( PLAYER_WORK *pl_w )
 {
 	if( pl_w->cg_type > 0 ){
 		pl_w->cg_type = 0 ;
-		pl_w->atck_no = pl_w->atck_level + 61 ;
+		pl_w->atck_no = aku_med( pl_w ) ? pl1e_at_jtatsu_m : pl_w->atck_level + 61 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 }
@@ -1467,9 +1514,10 @@ static void jtatsumaki_init( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
-	pl_w->atck_no = pl_w->atck_level + 61 ;
+	pl_w->atck_no = aku_med( pl_w ) ? pl1e_at_jtatsu_m : pl_w->atck_level + 61 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	spd = pl_w->atck_level ? DOT_X( 2.5f ) : 2.5f ;
+	if( aku_med( pl_w ) ) spd = DOT_X( 2.0f ) ;	/* mediums mod */
 	if( pl_w->pl_dir ){
 		if( pl_w->spd.x < 0.0f ) spd = -spd ;
 	} else {
@@ -1479,7 +1527,7 @@ static void jtatsumaki_init( PLAYER_WORK *pl_w )
 	pl_w->spd.x += spd ;
 	pl_w->acc.x = 0.0f ;
 	pls1e_04_set( pl_w, 0 ) ;
-	pl_w->timer0 = pl_w->atck_level * 2 + 1 ;
+	pl_w->timer0 = aku_med( pl_w ) ? 2 : pl_w->atck_level * 2 + 1 ;	/* mediums mod */
 	pl_char_set( pl_w, Char_Special, 8 ) ;
 }
 
@@ -1568,13 +1616,14 @@ static void zankuu_init( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_gauge_add( pl_w, 2 ) ;
-	pl_w->atck_no = pl_w->atck_level + 64 ;
+	pl_w->atck_no = aku_med( pl_w ) ? pl1e_at_zankuu_m : pl_w->atck_level + 64 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_w->spd.x /= 16.0f ;
 	pl_w->spd.y /= 8.0f ;
 	pl_w->acc.y /= 64.0f ;
 	pl_w->acc.x = 0.0f ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 14 ) ;
+	if( aku_med( pl_w ) ) pl_char_set( pl_w, Char_Aku_Mod, AKU_ZANKUU_M ) ;	/* mediums mod */
+	else pl_char_set( pl_w, Char_Special, pl_w->atck_level + 14 ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1762,7 +1811,7 @@ static void ashura_init( PLAYER_WORK *pl_w )
 
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
-	pl_gauge_add( pl_w, 2 ) ;
+	pl_gauge_add( pl_w, mod_ultimate( PL_AKUMA ) ? 4 : 2 ) ;	/* mediums mod: as in the first Marvel vs. Capcom */
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->timer0 = 0 ;
@@ -1851,7 +1900,7 @@ static void ashura_b_init( PLAYER_WORK *pl_w )
 
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
-	pl_gauge_add( pl_w, 2 ) ;
+	pl_gauge_add( pl_w, mod_ultimate( PL_AKUMA ) ? 4 : 2 ) ;	/* mediums mod: as in the first Marvel vs. Capcom */
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->timer0 = 0 ;
@@ -2424,14 +2473,15 @@ static void kuujin_init( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
-	pl_gauge_add( pl_w, 10 ) ;
+	pl_gauge_add( pl_w, mod_ultimate( PL_AKUMA ) ? 16 : 10 ) ;	/* mediums mod: as in X-Men vs. Street Fighter */
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_w->atck_no = pl1e_at_kuujin ;
 	HIT_RESET( pl_w ) ;
 	pl_w->spd.x = pl_w->pl_dir ? DOT_X( 8.0f ) : -DOT_X( 8.0f ) ;
 	pl_w->spd.y = -DOT_Y( 8.0f ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 25 ) ;
+	if( aku_med( pl_w ) ) pl_char_set( pl_w, Char_Aku_Mod, AKU_KUUJIN_M ) ;	/* mediums mod */
+	else pl_char_set( pl_w, Char_Special, pl_w->atck_level + 25 ) ;
 	cg_hit( pl_w ) ;
 }
 
@@ -2726,9 +2776,16 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && aku_btn( pl_w ) ) ) ){	/* mediums mod: MP too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
+			return em ;
+		}
+		return 0 ;
+	}
+	if( pl_w->atck_pk == 1 && pl_w->nml_no == 1 && aku_btn( pl_w ) ){	/* mediums mod: Jigoku Guruma on MK */
+		if( ( em = pl_catch_ck( pl_w ) ) ){
+			pl_w->catch_no = 0xc4 ;
 			return em ;
 		}
 		return 0 ;
@@ -2755,7 +2812,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && aku_btn( pl_w ) ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 3 ;
 			return em ;
@@ -2851,6 +2908,14 @@ static void catch_com_set( PLAYER_WORK *pl_w )
 {
 	VEC3 ofs ;
 
+	if( aku_btn( pl_w ) ){	/* mediums mod: from MK, it goes the way the stick points, as the other throws do */
+		pl_w->pl_dir ^= 1 ;
+		pl_w->disp_dir = pl_w->pl_dir ;
+		if( !( pl_w->dir & 2 ) ){
+			pl_w->pl_dir ^= 1 ;
+			pl_w->disp_dir = pl_w->pl_dir ;
+		}
+	}
 	scr_excep_set( pl_w, 5, 5 ) ;
 	ofs.x = -DOT_X( 50.0f ) ;
 	ofs.y = DOT_Y( 74.0f ) ;
@@ -3135,6 +3200,11 @@ void	pl1e_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	PL1E_LW( pl_w )->med_flag = 0 ;
+	if( aku_own( pl_w ) ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		PL1E_LW( pl_w )->med_flag = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3155,6 +3225,11 @@ void	pl1e_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl1e_sp_tatsumaki ;
 		pl_w->atck_level = 1 ;
 		break ;
+	}
+	PL1E_LW( pl_w )->med_flag = 0 ;
+	if( aku_own( pl_w ) ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		PL1E_LW( pl_w )->med_flag = 1 ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }

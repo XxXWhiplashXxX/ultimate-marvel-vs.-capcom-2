@@ -56,6 +56,10 @@ static Sint32 stars_fall_tbl[4][4] = {
 	{ 0, 0, -0x40000, -0x6000 }, { 0, 0, -0x40000, -0x6000 },
 } ;
 
+/* mediums mod: that game's medium one, rising and falling */
+static Sint32 stars_rise_med[4] = { 0x00080000, -0x8000, 0x000e0000, -0x8000 } ;
+static Sint32 stars_fall_med[4] = { 0, 0, -0x68000, -0x6800 } ;
+
 /* each attack's table: standing and crouching, jumping, super jumping */
 static Sint8 lp_tbl[4] = {  1,  2,  1,  2 } ;
 static Sint8 mp_tbl[4] = { -1,  2, -1,  2 } ;
@@ -126,6 +130,70 @@ static int snapback_ck( PLAYER_WORK *pl_w );
 static int hstars_delay_ck( PLAYER_WORK *pl_w );
 static int hcharge_delay_ck( PLAYER_WORK *pl_w );
 static int justice_delay_ck( PLAYER_WORK *pl_w );
+
+/****************************************************************/
+/*			mediums mod: the medium moves and the Shield		*/
+/*			Slashes of the first Marvel vs. Capcom				*/
+/****************************************************************/
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+
+/* a player's own moves from that game */
+static int cap_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_CAPTAIN_AMERICA ) ;
+}
+
+/* a special pressed with a medium button: atck_level = CAP_MED */
+static void cap_med_set( PLAYER_WORK *pl_w, int kick )
+{
+	Uint16 sw ;
+
+	if( !cap_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( kick ){
+		if( ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ) pl_w->atck_level = CAP_MED ;
+	} else if( ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ) pl_w->atck_level = CAP_MED ;
+}
+
+/* which way a Shield Slash goes, by the shield's states: 1 straight, 2 up, 3 low; in the air 4 straight, 5 up, 6 down.
+   That game's: LP low (down in the air), MP straight, HP up. With the medium buttons off, this game's two */
+static int cap_slash( PLAYER_WORK *pl_w )
+{
+	int air = pl_w->pl_stance == STANCE_AIR ;
+	int own = cap_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+
+	if( pl_w->atck_level == CAP_MED ) return air ? 4 : 1 ;
+	if( pl_w->atck_level ) return air ? ( own ? 5 : 4 ) : 2 ;
+	if( air ) return 6 ;
+	return own && pl_w->team_type != 3 ? 3 : 1 ;
+}
+
+/* a special's animation: no for the light one, no + 1 for the heavy one, mod for the medium one */
+static void cap_char_set( PLAYER_WORK *pl_w, int no, int mod )
+{
+	pl_w->char_no.b.grp = pl_w->atck_level == CAP_MED ? Char_Cap_Mod : Char_Special ;
+	pl_w->char_no.b.no = pl_w->atck_level == CAP_MED ? mod : no + pl_w->atck_level ;
+	pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
+}
+
+/* a light normal pressed again as it ends, hit or not: that game's second one, once. This game still has the window
+   (cg_type) on the first one's animation, and none on the second's */
+static void cap_light_ck( PLAYER_WORK *pl_w )
+{
+	int crouch = pl_w->pl_stance == STANCE_CROUCH ;
+
+	if( pl_w->nml_no || !pl_w->cg_type || !cap_own( pl_w ) ) return ;
+	if( pl_turn_ck( pl_w ) ) return ;
+	if( !( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & ( pl_w->atck_pk ? KEY_LK_REAL : KEY_LP_REAL ) ) ) return ;
+	pl_w->pl_stop_now = 0 ;
+	if( pl_w->atck_pk ) pl_w->atck_no = crouch ? pl0b_at_crouch_lk_2 : pl0b_at_stand_lk_2 ;
+	else pl_w->atck_no = crouch ? pl0b_at_crouch_lp_2 : pl0b_at_stand_lp_2 ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_L ) ;
+	pl_atck_gauge_add( pl_w ) ;
+	if( pl_w->atck_pk ) pl_char_set( pl_w, crouch ? Char_Crouch_K : Char_Stand_K, 3 ) ;
+	else pl_char_set( pl_w, crouch ? Char_Crouch_P : Char_Stand_P, 3 ) ;
+}
 
 /****************************************************************/
 void pl0b_tbl_set( PLAYER_WORK *pl_w )
@@ -200,6 +268,7 @@ static Uint8 stars_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_stars, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	cap_med_set( pl_w, 0 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl0b_sp_stars ;
@@ -219,6 +288,7 @@ static Uint8 slash_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	cap_med_set( pl_w, 0 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl0b_sp_slash ;
@@ -244,6 +314,7 @@ static Uint8 charge_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_charge, &pl_w->com_w5 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	cap_med_set( pl_w, 1 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl0b_sp_charge ;
@@ -501,8 +572,10 @@ static void jump_punch( PLAYER_WORK *pl_w )
 			pl_w->char_no.b.no = 6 ;
 			pl_w->atck_no = pl0b_at_shield_jmp ;
 		}
-		pl_w->char_no.b.no = 1 ;
-		pl_w->atck_no = ATCK_JUMP_MP ;
+		if( lw->shield_st || !cap_own( pl_w ) ){	/* mediums mod: the original overwrites the one with the shield too */
+			pl_w->char_no.b.no = 1 ;
+			pl_w->atck_no = ATCK_JUMP_MP ;
+		}
 		pl_se_req( pl_w, SE_SWING_M ) ;
 		if( !pl_w->sjump_flag ) pl_w->chain_tbl = j_mp_tbl ;
 		else pl_w->chain_tbl = sj_mp_tbl ;
@@ -605,12 +678,14 @@ void pl0b_atck_set( PLAYER_WORK *pl_w )
 static void stand_punch_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else cap_light_ck( pl_w ) ;	/* mediums mod */
 }
 
 /*==============================================================*/
 static void crouch_punch_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else cap_light_ck( pl_w ) ;	/* mediums mod */
 }
 
 /*==============================================================*/
@@ -622,6 +697,7 @@ static void stand_kick_move( PLAYER_WORK *pl_w )
 	switch( pl_w->nml_no ){
 	case 0:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		else cap_light_ck( pl_w ) ;	/* mediums mod */
 		break ;
 	case 1:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
@@ -644,6 +720,7 @@ static void stand_kick_move( PLAYER_WORK *pl_w )
 static void crouch_kick_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else cap_light_ck( pl_w ) ;	/* mediums mod */
 }
 
 /*==============================================================*/
@@ -1365,11 +1442,11 @@ static void slash_atck_set( PLAYER_WORK *pl_w )
 		pl_w->atck_no = pl0b_at_slash_l ;
 		HIT_RESET( pl_w ) ;
 	} else {
-		pl_w->atck_no = pl_w->atck_level + 68 ;
+		pl_w->atck_no = cap_slash( pl_w ) == 2 ? 69 : 68 ;	/* mediums mod: by the throw; was atck_level + 68 */
 		HIT_RESET( pl_w ) ;
 	}
 	if( pl_w->pl_stance == STANCE_AIR ){
-		pl_w->atck_no = pl_w->atck_level + 72 ;
+		pl_w->atck_no = cap_slash( pl_w ) == 6 ? 72 : 73 ;	/* mediums mod: by the throw; was atck_level + 72 */
 		HIT_RESET( pl_w ) ;
 	}
 }
@@ -1377,6 +1454,11 @@ static void slash_atck_set( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void slash_init( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 {
+	static const Uint8 slash_anm[7][2] = {
+		{ Char_Special, 0 }, { Char_Special, 0 }, { Char_Special, 1 }, { Char_Cap_Mod, CAP_SLASH_LOW },
+		{ Char_Special, 3 }, { Char_Cap_Mod, CAP_SLASH_AIR_UP }, { Char_Special, 2 },
+	} ;
+
 	pl_w->routine_2 ++ ;
 	pl_gauge_add( pl_w, 5 ) ;
 	slash_atck_set( pl_w ) ;
@@ -1386,12 +1468,12 @@ static void slash_init( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 		pl_w->spd.y = pl_w->spd.y / 8.0f ;
 		pl_w->acc.x = pl_w->acc.x / 8.0f ;
 		pl_w->acc.y = pl_w->acc.y / 8.0f ;
-		pl_w->char_no.b.no = pl_w->atck_level + 2 ;
 	} else {
-		pl_w->char_no.b.no = pl_w->atck_level ;
 		sp_stand_set( pl_w ) ;
 	}
-	pl_w->char_no.b.grp = 21 ;
+	/* mediums mod: by the throw; was atck_level, + 2 in the air */
+	pl_w->char_no.b.grp = slash_anm[cap_slash( pl_w )][0] ;
+	pl_w->char_no.b.no = slash_anm[cap_slash( pl_w )][1] ;
 	pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
 }
 
@@ -1425,25 +1507,7 @@ static void slash_move( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 	if( !lw->shield_st && pl_w->cg_prm ){
 		pl_w->cg_prm = 0 ;
 		if( pl_w->hit_flag == 0 ){
-			if( pl_w->pl_stance == STANCE_AIR ){
-				switch( pl_w->atck_level ){
-				case 0 :
-					no = 6 ;
-					break ;
-				case 1 :
-					no = 4 ;
-					break ;
-				}
-			} else {
-				switch( pl_w->atck_level ){
-				case 0 :
-					no = 1 ;
-					break ;
-				case 1 :
-					no = 2 ;
-					break ;
-				}
-			}
+			no = cap_slash( pl_w ) ;	/* mediums mod: all six; was 1 and 2, 6 and 4 in the air */
 			shield_req( lw, 1, no ) ;
 		}
 		pl_voice_req( pl_w, 30 ) ;
@@ -1482,6 +1546,8 @@ static void sp_hit_set( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 	if( pl_w->team_type == 3 ){
 		if( lw->shield_st == 0 ) pl_w->atck_no = no + 35 ;
 		else pl_w->atck_no = no + 27 ;
+	} else if( pl_w->atck_level == CAP_MED && pl_w->pl_sp_type == pl0b_sp_stars ){	/* mediums mod: a copy of the heavy one's, 5 to 8 and 13 to 16 */
+		pl_w->atck_no = no < 9 ? no - 5 + pl0b_at_stars_m : no - 13 + pl0b_at_stars_m_no ;
 	} else {
 		pl_w->atck_no = no + 47 ;
 	}
@@ -1494,9 +1560,7 @@ static void stars_rise_init( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 	pl_w->routine_3 ++ ;
 	pl_brake_set( pl_w ) ;
 	lw->hit_cnt = -127 ;
-	pl_w->char_no.b.grp = 21 ;
-	pl_w->char_no.b.no = pl_w->atck_level + 5 ;
-	pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
+	cap_char_set( pl_w, 5, CAP_STARS ) ;	/* mediums mod */
 	sp_hit_set( pl_w, lw ) ;
 }
 
@@ -1523,7 +1587,7 @@ static void stars_rise( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 		}
 		pl_air_set( pl_w ) ;
 		ofs = 80.0f ;
-		tbl = stars_rise_tbl[pl_w->atck_level] ;
+		tbl = pl_w->atck_level == CAP_MED ? stars_rise_med : stars_rise_tbl[pl_w->atck_level] ;	/* mediums mod */
 		x = *tbl++ ;
 		ax = *tbl++ ;
 		if( pl_w->disp_dir ){
@@ -1546,7 +1610,7 @@ static void stars_rise( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 			break ;
 		}
 		pl_w->routine_3 ++ ;
-		tbl = stars_fall_tbl[pl_w->atck_level] ;
+		tbl = pl_w->atck_level == CAP_MED ? stars_fall_med : stars_fall_tbl[pl_w->atck_level] ;	/* mediums mod */
 		x = *tbl++ ;
 		ax = *tbl++ ;
 		if( pl_w->disp_dir == 0 ){
@@ -1573,8 +1637,8 @@ static void stars_fall( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 	if( pl_land_ck( pl_w ) ){
 		pl_w->routine_3 ++ ;
 		pl_w->char_no.b.grp = 21 ;
-		if( lw->shield_st ) pl_w->char_no.b.no = pl_w->atck_level + 7 ;
-		else pl_w->char_no.b.no = pl_w->atck_level + 11 ;
+		if( lw->shield_st ) pl_w->char_no.b.no = ( pl_w->atck_level != 0 ) + 7 ;
+		else pl_w->char_no.b.no = ( pl_w->atck_level != 0 ) + 11 ;
 		pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
 		pl_land_ef_set( pl_w ) ;
 	}
@@ -1592,9 +1656,7 @@ static void stars_rise_init_shield( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 	pl_w->routine_3 ++ ;
 	pl_brake_set( pl_w ) ;
 	lw->hit_cnt = -127 ;
-	pl_w->char_no.b.grp = 21 ;
-	pl_w->char_no.b.no = pl_w->atck_level + 9 ;
-	pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
+	cap_char_set( pl_w, 9, CAP_STARS_SHIELD ) ;	/* mediums mod */
 	sp_hit_set( pl_w, lw ) ;
 }
 
@@ -1622,7 +1684,7 @@ static void stars_shield( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 static void stars_init( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 {
 	pl_w->routine_2 ++ ;
-	pl_gauge_add( pl_w, 5 ) ;
+	pl_gauge_add( pl_w, mod_ultimate( PL_CAPTAIN_AMERICA ) ? 10 : 5 ) ;	/* mediums mod: that game's 10 */
 	pl_w->atck_no = pl0b_at_stars ;
 	HIT_RESET( pl_w ) ;
 	sp_stand_set( pl_w ) ;
@@ -1712,14 +1774,12 @@ static void charge_start( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 {
 	pl_w->routine_3 ++ ;
 	pl_brake_set( pl_w ) ;
-	pl_w->char_no.b.grp = 21 ;
-	pl_w->char_no.b.no = pl_w->atck_level + 13 ;
-	pl_char_set( pl_w, pl_w->char_no.b.grp, pl_w->char_no.b.no ) ;
+	cap_char_set( pl_w, 13, CAP_CHARGE ) ;	/* mediums mod */
 	if( pl_w->team_type == 3 ){
 		pl_w->atck_no = pl0b_at_charge_h ;
 		HIT_RESET( pl_w ) ;
 	} else {
-		pl_w->atck_no = pl_w->atck_level + 64 ;
+		pl_w->atck_no = pl_w->atck_level == CAP_MED ? pl0b_at_charge_m : pl_w->atck_level + 64 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 	pls0b_00_set( pl_w, 8, 0 ) ;
@@ -1738,7 +1798,8 @@ static void charge_dash_set( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 		spd_1 = -DOT_X( 11.0f ) ;
 		acc = DOT_X( 0.125f ) ;
 	}
-	if( pl_w->atck_level ) pl_w->spd.x = spd_1 ;
+	if( pl_w->atck_level == CAP_MED ) pl_w->spd.x = ( spd_0 + spd_1 ) * 0.5f ;	/* mediums mod: that game's 10.5 */
+	else if( pl_w->atck_level ) pl_w->spd.x = spd_1 ;
 	else pl_w->spd.x = spd_0 ;
 	pl_w->acc.x = acc ;
 	pl_w->spd.y = 0.0f ;
@@ -1785,7 +1846,7 @@ static void charge_wait( PLAYER_WORK *pl_w, PL0B_LOCAL_W *lw )
 		pl_w->atck_no = pl0b_at_charge_dash_h ;
 		HIT_RESET( pl_w ) ;
 	} else {
-		pl_w->atck_no = pl_w->atck_level + 66 ;
+		pl_w->atck_no = pl_w->atck_level == CAP_MED ? pl0b_at_charge_dash_m : pl_w->atck_level + 66 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 	charge_dash( pl_w, lw ) ;
@@ -3015,7 +3076,7 @@ PLAYER_WORK *pl0b_catch_ck( PLAYER_WORK *pl_w )
 
 	if( !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
 	if( pl_w->pl_stance == STANCE_CROUCH ) return 0 ;
-	if( !pl_w->atck_level ) return 0 ;
+	if( !pl_w->atck_level && !( pl_w->nml_no == 1 && cap_own( pl_w ) ) ) return 0 ;	/* mediums mod: MP and MK too */
 	if( pl_w->atck_pk ){
 		if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
 		if( ( em = pl_catch_ck( pl_w ) ) ){
@@ -3361,6 +3422,7 @@ void pl0b_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	if( mod_ultimate( PL_CAPTAIN_AMERICA ) ) pl_w->atck_level = CAP_MED ;	/* mediums mod: the medium ones; Shield Slash stays the straight one */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3383,6 +3445,7 @@ void pl0b_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	if( mod_ultimate( PL_CAPTAIN_AMERICA ) ) pl_w->atck_level = CAP_MED ;	/* mediums mod: the medium ones; Shield Slash stays the straight one */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

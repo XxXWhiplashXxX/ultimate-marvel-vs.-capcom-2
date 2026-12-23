@@ -20,6 +20,8 @@
 #define	pl1c_at_upper				0x16	/* The launcher */
 #define	pl1c_at_throw				0x20	/* Ground throw */
 #define	pl1c_at_air_throw			0x21	/* Air throw */
+#define	pl1c_at_jupper_m			0x35	/* mediums mod: the medium Mega Uppercut in the air (its row is empty in this game) */
+#define	pl1c_at_upper_m				0x36	/* mediums mod: on the ground */
 #define	pl1c_at_buster				0x31	/* Charged Mega Buster, standing or crouching */
 #define	pl1c_at_rockball			0x39	/* Rock Ball: the kick and the bouncing ball (shl1c_02) */
 #define	pl1c_at_item				0x3a	/* Tornado Hold and Leaf Shield put up, and the tornado (shl1c_03) */

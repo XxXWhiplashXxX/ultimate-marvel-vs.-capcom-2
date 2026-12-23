@@ -179,6 +179,7 @@ static void shl0c_00_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			}
 			t = 18 ;
 			if( ew->atck_level ) t = 62 ;
+			if( ew->atck_level == SPI_MED ) t = 29 ;	/* mediums mod: as in the first Marvel vs. Capcom */
 			if( lw->web_flag[n] & WEB_HIT ){
 				lw->web_flag[n] &= ~WEB_HIT ;
 				t = 0 ;
@@ -257,7 +258,7 @@ static void shl0c_00_hold( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		em->disp_flag = 0 ;
 		if( hold_renda_ck( em ) ){
 			ew->cg_ctr = 1 ;
-			ew->timer0 -= ew->atck_level * 4 + 3 ;
+			ew->timer0 -= ew->atck_level == SPI_MED ? 2 : ew->atck_level * 4 + 3 ;	/* mediums mod */
 		}
 		if( --ew->timer0 >= 0 ) return ;
 		ew->routine_1 ++ ;

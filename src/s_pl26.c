@@ -41,6 +41,51 @@ void pl26_sp_gattai( PLAYER_WORK *pl_w );
 void pl26_sp_assist( PLAYER_WORK *pl_w );
 void pl26_sp_zero( PLAYER_WORK *pl_w );
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+
+/* mediums mod: a player's own moves from the older games */
+static int bis_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_BISON ) ;
+}
+
+/* is the special just asked for the medium one? MP or MK without the light button (PL_SW as com_sw_set left it) */
+static void bis_med_set( PLAYER_WORK *pl_w )
+{
+	PL26_LOCAL_W *lw = ( PL26_LOCAL_W * )pl_w->tlocal ;
+	Uint16 sw ;
+
+	lw->med_flag = 0 ;
+	if( !bis_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) lw->med_flag = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else lw->med_flag = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* is this special the medium one? (shl26_00.c asks too) */
+int bis_med( PLAYER_WORK *pl_w )
+{
+	return !pl_w->atck_level && ( ( PL26_LOCAL_W * )pl_w->tlocal )->med_flag ;
+}
+
+/* whether his teleport has the medium places (pls26_00.c asks) */
+int bis_warp_med( PLAYER_WORK *pl_w )
+{
+	return bis_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* a special's strength: 0 light, 1 heavy, 2 medium */
+static int bis_level( PLAYER_WORK *pl_w )
+{
+	return bis_med( pl_w ) ? 2 : pl_w->atck_level ;
+}
+
+/* the buttons that throw: HP, and MP as in the older games */
+static int bis_catch_sw( PLAYER_WORK *pl_w )
+{
+	return pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && bis_own( pl_w ) ) ;
+}
+
 /* each attack's table: standing and crouching, jumping, super jumping */
 static Sint8 lp_tbl[4] = {  1,  2,  1,  2 } ;
 static Sint8 mp_tbl[4] = { -1,  2, -1,  2 } ;
@@ -65,6 +110,8 @@ static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
 static Uint16 com_shot[] = { 5, COM_GROUND, pl26_sp_shot, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Psycho Shot */
 static Uint16 com_field[] = { 5, COM_GROUND, pl26_sp_field, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Psycho Field */
 static Uint16 com_knee[] = { 5, 0, pl26_sp_knee, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Double Knee Press */
+static Uint16 com_knee_tame[] = { 32, 0, pl26_sp_knee, 0, KEY_BACK, KEY_FORWARD, KEY_KICK } ;	/* mediums mod: and as in the Street Fighter games */
+static Uint16 com_crush[] = { 32, 0, pl26_sp_crush, 0, KEY_BACK, KEY_FORWARD, KEY_PUNCH } ;	/* mediums mod: Psycho Crusher */
 static Uint16 com_warp[] = { 3, 0, pl26_sp_warp, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_ATCK } ;	/* Bison Warp */
 static Uint16 com_head[] = { 32, 0, pl26_sp_head, 0, KEY_DOWN, KEY_UP, KEY_KICK } ;	/* Head Press */
 static Uint16 com_skull[] = { 32, 0, pl26_sp_skull, 0, KEY_DOWN, KEY_UP, KEY_PUNCH } ;	/* Somersault Skull Diver */
@@ -99,6 +146,7 @@ static void ( *pl26_tbl[28])( PLAYER_WORK *pl_w ) = {
 static Uint8 shot_ck( PLAYER_WORK *pl_w );
 static Uint8 field_ck( PLAYER_WORK *pl_w );
 static Uint8 knee_ck( PLAYER_WORK *pl_w );
+static Uint8 crush_ck( PLAYER_WORK *pl_w );
 static Uint8 warp_ck( PLAYER_WORK *pl_w );
 static Uint8 head_ck( PLAYER_WORK *pl_w );
 static Uint8 skull_ck( PLAYER_WORK *pl_w );
@@ -128,15 +176,23 @@ void pl26_tbl_set( PLAYER_WORK *pl_w )
 /****************************************************************/
 void pl26_com_ck( PLAYER_WORK *pl_w )
 {
+	int ground ;
+
 	if( pl_v_combi_ck( pl_w ) ) return ;
 	if( pl_assist_ck( pl_w ) ) return ;
 	if( pl_change_ck( pl_w ) ) return ;
 	if( pl_vcounter_ck( pl_w ) ) return ;
+	/* mediums mod: the Psycho Crusher flies along the floor, in the air for all else but the hyper combos */
+	ground = pl_w->act_st == N_SPECIAL && pl_w->pl_sp_type == pl26_sp_crush && !pl_w->routine_2 && pl_w->pl_stance == STANCE_AIR ;
+	if( ground ) pl_w->pl_stance = STANCE_STAND ;
 	if( explosion_ck( pl_w ) ) return ;
+	if( ground && nightmare_ck( pl_w ) ) return ;
 	if( fly_ck( pl_w ) ) return ;
 	if( crusher_ck( pl_w ) ) return ;
+	if( ground ) pl_w->pl_stance = STANCE_AIR ;
 	if( shot_ck( pl_w ) ) return ;
-	if( nightmare_ck( pl_w ) ) return ;
+	if( crush_ck( pl_w ) ) return ;	/* mediums mod: after the shot, whose half circle can look like a charge */
+	if( !ground && nightmare_ck( pl_w ) ) return ;
 	if( knee_ck( pl_w ) ) return ;
 	if( warp_ck( pl_w ) ) return ;
 	if( head_ck( pl_w ) ) return ;
@@ -156,6 +212,7 @@ static Uint8 shot_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_shot, &pl_w->com_w0 ) ) return 0 ;
 	if( lw->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	bis_med_set( pl_w ) ;	/* mediums mod */
 	if( pl_w->fly_flag ) fly_stop( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -172,6 +229,7 @@ static Uint8 field_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_field, &pl_w->com_w1 ) ) return 0 ;
 	if( lw->field_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	bis_med_set( pl_w ) ;	/* mediums mod */
 	if( pl_w->fly_flag ) fly_stop( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -186,16 +244,42 @@ static Uint8 field_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 knee_ck( PLAYER_WORK *pl_w )
 {
-	if( !com_nml_ck( pl_w, com_knee, &pl_w->com_w2 ) ) return 0 ;
+	if( bis_own( pl_w ) ){	/* mediums mod: a charge */
+		if( !com_tame_ck( pl_w, com_knee_tame, &pl_w->com_w2 ) ) return 0 ;
+	} else if( !com_nml_ck( pl_w, com_knee, &pl_w->com_w2 ) ) return 0 ;
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	bis_med_set( pl_w ) ;	/* mediums mod */
 	if( pl_w->fly_flag ) fly_stop( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl26_sp_knee ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	if( pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: the Psycho Crusher as a special, on	*/
+/*			the ground, or in the air like the knees			*/
+/*==============================================================*/
+static Uint8 crush_ck( PLAYER_WORK *pl_w )
+{
+	if( !bis_own( pl_w ) ) return 0 ;
+	if( !com_tame_ck( pl_w, com_crush, &pl_w->com_w10 ) ) return 0 ;
+	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
+		if( pl_w->jump_com_cnt ) return 0 ;
+		pl_w->jump_com_cnt ++ ;
+	}
+	com_sw_set( pl_w, &pl_w->com_w10 ) ;
+	bis_med_set( pl_w ) ;
+	if( pl_w->fly_flag ) fly_stop( pl_w ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl26_sp_crush ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	if( pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;
 	return 1 ;
@@ -217,6 +301,8 @@ static Uint8 warp_ck( PLAYER_WORK *pl_w )
 	act_st_set( pl_w, N_SUPER ) ;
 	if( pl_w->cpu_flag ) pl_w->routine_3 = pl_w->atck_pk * 2 ;
 	else pl_w->routine_3 = pl_w->atck_level + pl_w->atck_pk * 2 ;
+	bis_med_set( pl_w ) ;
+	if( bis_med( pl_w ) ) pl_w->routine_3 = 4 + pl_w->atck_pk ;	/* mediums mod: the middle of the screen */
 	return 1 ;
 }
 
@@ -266,9 +352,9 @@ static Uint8 skull_ck( PLAYER_WORK *pl_w )
 static Uint8 crusher_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_crusher, &pl_w->com_w6 ) ) return 0 ;
-	if( !*pl_w->gauge_level ) return 0 ;
+	if( *pl_w->gauge_level < ( bis_own( pl_w ) ? 3 : 1 ) ) return 0 ;	/* mediums mod: three levels */
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
-		if( pl_w->jump_com_cnt ) return 0 ;
+		if( pl_w->jump_com_cnt && !( bis_own( pl_w ) && pl_w->act_st == N_SPECIAL ) ) return 0 ;	/* mediums mod: or out of the jump's special */
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w6 ) ;
@@ -357,7 +443,7 @@ int pl26_delay_ck( PLAYER_WORK *pl_w )
 static int crusher_delay_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_crusher, &pl_w->com_w6 ) ) return 0 ;
-	if( !*pl_w->gauge_level ) return 0 ;
+	if( *pl_w->gauge_level < ( bis_own( pl_w ) ? 3 : 1 ) ) return 0 ;	/* mediums mod: three levels */
 	if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
 	if( pl_w->fly_flag ) return 0 ;
 	pl_w->delay_sp_type = pl26_sp_crusher ;
@@ -391,6 +477,12 @@ void pl26_main( PLAYER_WORK *pl_w )
 {
 	PL26_LOCAL_W *lw = ( PL26_LOCAL_W * )pl_w->tlocal ;
 
+	/* mediums mod: the Final Psycho Crusher's armour (final_fly) lasts only as long as its flight */
+	if( pl_w->armor_flag && ( pl_w->routine_1 != PL_NORM || pl_w->act_st != N_SUPER || pl_w->pl_sp_type != pl26_sp_crusher
+	 || pl_w->routine_2 != 2 || pl_w->routine_3 != 5 ) ){
+		pl_w->armor_flag = 0 ;
+		pl_w->armor_hit_flag = 0 ;
+	}
 	if( pl_w->atck_no == pl26_at_head && pl_w->hit_stop && pl_w->hit_flag && pl_w->routine_1 == PL_NORM
 	 && !pl_w->em_w->chain_no ){
 		PLAYER_WORK *em = pl_w->em_w ;
@@ -468,6 +560,7 @@ static void stand_punch( PLAYER_WORK *pl_w )
 	}
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Stand_P, pl_w->char_no.b.no ) ;
+	if( pl_w->atck_no == ATCK_STAND_HP && mod_ultimate( PL_BISON ) ) pls26_00_set( pl_w, 15 ) ;	/* mediums mod: the boss's psycho wave (Street Fighter Alpha 3) */
 }
 
 /*==============================================================*/
@@ -619,6 +712,7 @@ static void jump_punch( PLAYER_WORK *pl_w )
 	}
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Jump_P, pl_w->char_no.b.no ) ;
+	if( pl_w->atck_no == ATCK_JUMP_HP && mod_ultimate( PL_BISON ) ) pls26_00_set( pl_w, 15 ) ;	/* mediums mod: the boss's wave */
 	if( pl_w->jump_atk_cnt & JATK_P_MASK ) pl_w->jump_atk_cnt -= 0x01 ;
 }
 
@@ -1289,6 +1383,7 @@ static void sp_skull( PLAYER_WORK *pl_w );
 static void sp_nightmare( PLAYER_WORK *pl_w );
 static void sp_crusher( PLAYER_WORK *pl_w );
 static void sp_field( PLAYER_WORK *pl_w );
+static void sp_crush( PLAYER_WORK *pl_w );
 static void sp_fly( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
@@ -1301,7 +1396,7 @@ void pl26_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void ( *sp_atck_jmp[])( PLAYER_WORK *pl_w ) = {
 		sp_shot, sp_knee, sp_warp, sp_head, sp_skull, sp_nightmare, sp_crusher, sp_field,
-		sp_shot, sp_fly, sp_shot, sp_chouhatsu, sp_shot, sp_shot, sp_snapback, sp_explosion,
+		sp_crush, sp_fly, sp_shot, sp_chouhatsu, sp_shot, sp_shot, sp_snapback, sp_explosion,
 	} ;
 
 	sp_atck_jmp[pl_w->pl_sp_type]( pl_w ) ;
@@ -1324,7 +1419,7 @@ static void sp_shot( PLAYER_WORK *pl_w )
 static void shot_init( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl_w->atck_level ? 56 : 54 ;
+	pl_w->atck_no = bis_med( pl_w ) ? pl26_at_shot_m : pl_w->atck_level ? 56 : 54 ;
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1400,7 +1495,7 @@ static void knee_g_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	if( pl_w->team_type != 3 ){
-		pl_w->atck_no = pl_w->atck_level ? 52 : 48 ;
+		pl_w->atck_no = bis_med( pl_w ) ? pl26_at_knee_m : pl_w->atck_level ? 52 : 48 ;
 		HIT_RESET( pl_w ) ;
 	} else {
 		pl_w->atck_no = pl26_at_knee_vc_1 ;
@@ -1414,20 +1509,22 @@ static void knee_g_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 /*--------------------------------------------------------------*/
 static void knee_g_jump( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 {
-	static JUMP_SPD knee_g_spd[2] = {
+	static JUMP_SPD knee_g_spd[3] = {
 		{ 12.5f, -0.3125f, DOT_Y( 2.0f ), -DOT_Y( 0.375f ) },
 		{ 20.0f, -0.3125f, DOT_Y( 3.0f ), -DOT_Y( 0.375f ) },
+		{ DOT_X( 9.5f ), -0.3125f, DOT_Y( 3.0f ), -DOT_Y( 0.375f ) },	/* mediums mod: the medium one */
 	} ;
+	int lv = bis_level( pl_w ) ;
 
 	pl_char_move( pl_w ) ;
 	if( HI_BYTE( pl_w->cg_rival ) ){
 		pl_w->routine_3 ++ ;
 		pl_air_set( pl_w ) ;
 		HI_BYTE( pl_w->cg_rival ) = 0 ;
-		pl_w->spd.x = pl_w->pl_dir ? knee_g_spd[pl_w->atck_level].spd_x : -knee_g_spd[pl_w->atck_level].spd_x ;
-		pl_w->acc.x = pl_w->pl_dir ? knee_g_spd[pl_w->atck_level].acc_x : -knee_g_spd[pl_w->atck_level].acc_x ;
-		pl_w->spd.y = knee_g_spd[pl_w->atck_level].spd_y ;
-		pl_w->acc.y = knee_g_spd[pl_w->atck_level].acc_y ;
+		pl_w->spd.x = pl_w->pl_dir ? knee_g_spd[lv].spd_x : -knee_g_spd[lv].spd_x ;
+		pl_w->acc.x = pl_w->pl_dir ? knee_g_spd[lv].acc_x : -knee_g_spd[lv].acc_x ;
+		pl_w->spd.y = knee_g_spd[lv].spd_y ;
+		pl_w->acc.y = knee_g_spd[lv].acc_y ;
 	}
 }
 
@@ -1446,7 +1543,7 @@ static void knee_g_move( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		if( pl_w->team_type != 3 ){
-			pl_w->atck_no = pl_w->atck_level ? 53 : 49 ;
+			pl_w->atck_no = bis_med( pl_w ) ? pl26_at_knee_m + 1 : pl_w->atck_level ? 53 : 49 ;
 			HIT_RESET( pl_w ) ;
 		} else {
 			pl_w->atck_no = pl26_at_knee_vc_2 ;
@@ -1462,6 +1559,7 @@ static void knee_g_move( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 		pl_w->acc.x = 0.0f ;
 		pl_w->acc.y = 0.0f ;
 		pl_land_ef_set( pl_w ) ;
+		if( bis_own( pl_w ) && lw->hit_voice ) pl_w->cancel_timer = 16 ;	/* mediums mod: a hit can still go into a super */
 		pl_char_set( pl_w, Char_Special, 2 ) ;
 	}
 }
@@ -1503,19 +1601,21 @@ static void knee_j_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 /*--------------------------------------------------------------*/
 static void knee_j_jump( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 {
-	static JUMP_SPD knee_j_spd[2] = {
+	static JUMP_SPD knee_j_spd[3] = {
 		{ 12.5f, -0.3125f, DOT_Y( 0.5f ), -DOT_Y( 0.5f ) },
 		{ 20.0f, -0.3125f, DOT_Y( 0.5f ), -DOT_Y( 0.5f ) },
+		{ DOT_X( 9.5f ), -0.3125f, DOT_Y( 0.5f ), -DOT_Y( 0.5f ) },	/* mediums mod: the medium one */
 	} ;
+	int lv = bis_level( pl_w ) ;
 
 	pl_char_move( pl_w ) ;
 	if( HI_BYTE( pl_w->cg_rival ) ){
 		pl_w->routine_3 ++ ;
 		HI_BYTE( pl_w->cg_rival ) = 0 ;
-		pl_w->spd.x = pl_w->pl_dir ? knee_j_spd[pl_w->atck_level].spd_x : -knee_j_spd[pl_w->atck_level].spd_x ;
-		pl_w->acc.x = pl_w->pl_dir ? knee_j_spd[pl_w->atck_level].acc_x : -knee_j_spd[pl_w->atck_level].acc_x ;
-		pl_w->spd.y = knee_j_spd[pl_w->atck_level].spd_y ;
-		pl_w->acc.y = knee_j_spd[pl_w->atck_level].acc_y ;
+		pl_w->spd.x = pl_w->pl_dir ? knee_j_spd[lv].spd_x : -knee_j_spd[lv].spd_x ;
+		pl_w->acc.x = pl_w->pl_dir ? knee_j_spd[lv].acc_x : -knee_j_spd[lv].acc_x ;
+		pl_w->spd.y = knee_j_spd[lv].spd_y ;
+		pl_w->acc.y = knee_j_spd[lv].acc_y ;
 	}
 }
 
@@ -1533,7 +1633,7 @@ static void knee_j_move( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	}
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
-		pl_w->atck_no = pl_w->atck_level ? 43 : 41 ;
+		pl_w->atck_no = bis_med( pl_w ) ? pl26_at_knee_air_m : pl_w->atck_level ? 43 : 41 ;
 		HIT_RESET( pl_w ) ;
 	}
 	if( pl_w->pos.y <= pl_w->ground_y ){
@@ -1545,16 +1645,19 @@ static void knee_j_move( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 		pl_w->acc.x = 0.0f ;
 		pl_w->acc.y = 0.0f ;
 		pl_land_ef_set( pl_w ) ;
+		if( bis_own( pl_w ) && lw->hit_voice ) pl_w->cancel_timer = 16 ;	/* mediums mod */
 		pl_char_set( pl_w, Char_Special, 4 ) ;
 	}
 }
 
 /* where the teleport ends: behind or in front of the opponent, high or low */
-static Float warp_pos[4][2] = {
+static Float warp_pos[6][2] = {
 	{ -DOT_X( 128.0f ), DOT_Y( 96.0f ) },
 	{ DOT_X( 608.0f ), DOT_Y( 96.0f ) },
 	{ -DOT_X( 128.0f ), 0.0f },
 	{ DOT_X( 608.0f ), 0.0f },
+	{ 320.0f, DOT_Y( 96.0f ) },	/* mediums mod: the older games' MP and MK, in the middle */
+	{ 320.0f, 0.0f },
 } ;
 
 static void warp_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
@@ -1625,7 +1728,8 @@ static void warp_wait( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 			pl_w->air_jump_cnt = 0 ;
 		} else pl_w->pl_stance = STANCE_STAND ;
 		pl_voice_req( pl_w, 28 ) ;
-		pl_w->pl_dir = pl_w->disp_dir = ( pl_w->routine_3 & 1 ) ? 0 : 1 ;
+		if( pl_w->routine_3 >= 4 ) pl_dir_set( pl_w ) ;	/* mediums mod */
+		else pl_w->pl_dir = pl_w->disp_dir = ( pl_w->routine_3 & 1 ) ? 0 : 1 ;
 		pl_char_set( pl_w, Char_Special, 6 ) ;
 	}
 }
@@ -2254,6 +2358,7 @@ static void nightmare_crush( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 }
 
 static void crusher_ground( PLAYER_WORK *pl_w );
+static void final_crusher( PLAYER_WORK *pl_w );
 static void crusher_g_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 static void crusher_g_flash( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 static void crusher_g_start( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
@@ -2273,8 +2378,10 @@ static void crusher_j_fall( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 static void sp_crusher( PLAYER_WORK *pl_w )
 {
 	static void ( *crusher_jmp[])( PLAYER_WORK *pl_w ) = {
-		crusher_ground, crusher_air,
+		crusher_ground, crusher_air, final_crusher,
 	} ;
+
+	if( pl_w->routine_2 < 2 && !pl_w->routine_3 && bis_own( pl_w ) ) pl_w->routine_2 = 2 ;	/* mediums mod */
 
 	crusher_jmp[pl_w->routine_2]( pl_w ) ;
 }
@@ -2587,6 +2694,276 @@ static void crusher_j_fall( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	pl_w->pos.y += pl_w->spd.y ;
 	pl_w->spd.y += pl_w->acc.y ;
 	if( pl_w->pos.y <= pl_w->ground_y || pl_char_move( pl_w ) < 0 ) pl_jump_ret( pl_w ) ;
+}
+
+/****************************************************************/
+/*			Mediums mod: Final Psycho Crusher, the boss's in	*/
+/*			Street Fighter Alpha 3, for three levels: he glides	*/
+/*			back and is gone, crosses the screen from behind as	*/
+/*			high as the opponent, and teleports back in			*/
+/****************************************************************/
+#define FINAL_HITS	9
+#define FINAL_SPD	DOT_X( 9.0f )
+#define SCREEN_HALF	320.0f
+
+static void final_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+static void final_flash( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+static void final_back( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+static void final_vanish( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+static void final_wait( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+static void final_fly( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+static void final_gone( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+
+/*==============================================================*/
+static void final_crusher( PLAYER_WORK *pl_w )
+{
+	static void ( *final_jmp[])( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw ) = {
+		final_init, final_flash, final_back, final_vanish, final_wait, final_fly, final_gone, warp_appear,
+	} ;
+
+	if( pl_w->routine_3 && pl_w->routine_3 < 7 ){
+		pl_w->delay_timer = 2 ;
+		pl_w->hyper_bg_tm = 5 ;
+	}
+	if( pl_w->routine_3 < 7 && pl_w->routine_3 != 5 ) pl_w->catch_ng_timer = 2 ;	/* nothing hits or throws him but as he flies */
+	if( pl_w->stop_move_flag ) pl_w->stop_move_timer = 2 ;
+	final_jmp[pl_w->routine_3]( pl_w, ( PL26_LOCAL_W * )pl_w->tlocal ) ;
+}
+
+/*==============================================================*/
+static void final_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	pl_w->routine_3 ++ ;
+	pl_dir_set( pl_w ) ;
+	pl_w->spd.x = 0.0f ;
+	pl_w->spd.y = 0.0f ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->acc.y = 0.0f ;
+	pl_w->timer0 = 2 ;
+	lw->hit_cnt = 0 ;
+	lw->hold_timer = 0 ;
+	if( pl_w->pl_stance != STANCE_AIR ){
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+	}
+	pl_char_set( pl_w, Char_Special, pl26_ch_final_start ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void final_flash( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	VEC3 ofs ;
+
+	pl_char_move( pl_w ) ;
+	if( -- pl_w->timer0 >= 0 ) return ;
+	pl_w->routine_3 ++ ;
+	pl_w->timer0 = 32 ;
+	ofs.x = 0.0f ;
+	ofs.y = DOT_Y( 72.0f ) ;
+	ofs.z = 0.0f ;
+	pl_hyper_start( pl_w, &ofs, 3 ) ;
+	pl_w->stop_move_flag = 0xff ;	/* the flash stops the fight, but not him: he flies in as it ends */
+	pl_w->stop_move_timer = 2 ;
+	pls26_00_set( pl_w, 16 ) ;
+	pls26_00_set( pl_w, 17 ) ;
+}
+
+/*--------------------------------------------------------------*/
+/*			He glides back, all blue							*/
+/*--------------------------------------------------------------*/
+static void final_back( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	pl_w->push_ng_timer = 1 ;
+	pl_char_move( pl_w ) ;
+	pl_w->pos.x += pl_w->pl_dir ? -DOT_X( 3.0f ) : DOT_X( 3.0f ) ;
+	if( pl_w->timer0 == 26 ) ef_color_set( pl_w, 0, pl_w->pl_color * 2, 1 ) ;
+	if( -- pl_w->timer0 >= 0 ) return ;
+	pl_w->routine_3 ++ ;
+	pl_char_set( pl_w, Char_Special, 42 ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void final_vanish( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	pl_w->push_ng_timer = 1 ;
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_w->routine_3 ++ ;
+		pl_w->disp_flag = 0 ;
+		pl_w->timer0 = 0 ;
+		pl_color_set( pl_w, PC_DEFAULT ) ;
+	}
+}
+
+/* how high he flies in: as high as the opponent then */
+static Float final_y( PLAYER_WORK *pl_w )
+{
+	Float y = pl_w->target_w->pos.y ;
+
+	return y > pl_w->ground_y ? y : pl_w->ground_y ;
+}
+
+/*--------------------------------------------------------------*/
+static void final_wait( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	pl_w->disp_flag = 0 ;
+	pl_w->push_ng_timer = 1 ;
+	if( vs_sys_work.game_stop || -- pl_w->timer0 >= 0 ) return ;
+	pl_w->stop_move_flag = 0 ;
+	pl_w->stop_move_timer = 0 ;
+	pl_w->routine_3 ++ ;
+	pl_w->disp_flag = 1 ;
+	pl_w->pl_stance = STANCE_AIR ;
+	pl_w->pos.y = final_y( pl_w ) ;
+	pl_w->pos.x = scr_work.eye[0].x + ( pl_w->pl_dir ? -1.0f : 1.0f ) * ( SCREEN_HALF + DOT_X( 128.0f ) ) ;
+	pl_w->disp_dir = pl_w->pl_dir ;
+	pl_w->spd.x = pl_w->pl_dir ? FINAL_SPD : -FINAL_SPD ;
+	pl_w->spd.y = 0.0f ;
+	pl_w->wall_ng_timer = 2 ;
+	lw->hit_timer = 0 ;
+	/* out of a combo: an opponent still reeling stays so until he gets there, for this long at most */
+	lw->hold_timer = ( pl_w->combo_cnt && pl_w->target_w->routine_1 == PL_DAMAGE && pl_w->target_w->dm_flag ) ? 45 : 0 ;
+	pl_w->atck_no = pl26_at_final ;
+	HIT_RESET( pl_w ) ;
+	pl_char_set( pl_w, Char_Special, pl26_ch_final_fly ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void final_fly( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	Float from ;
+
+	pl_w->push_ng_timer = 1 ;
+	pl_w->wall_ng_timer = 2 ;	/* in from one side of the screen and out at the other */
+	pl_w->armor_flag = ARMOR_ON ;	/* he flies on through hits, taking their damage; pl26_main ends it */
+	pl_w->armor_back_timer = 0 ;
+	pl_char_move( pl_w ) ;
+	pl_w->pos.x += pl_w->spd.x ;
+	if( pl_w->hit_flag || lw->hit_cnt ) lw->hold_timer = 0 ;
+	if( lw->hold_timer ){
+		lw->hold_timer -- ;
+		if( pl_w->target_w->routine_1 == PL_DAMAGE && pl_w->target_w->hit_stop < 2 ) pl_w->target_w->hit_stop = 2 ;
+	}
+	if( pl_w->hit_flag && lw->hit_cnt < FINAL_HITS - 1 && ++ lw->hit_timer >= 3 ){
+		lw->hit_timer = 0 ;
+		pl_w->atck_no = ( ++ lw->hit_cnt == FINAL_HITS - 1 ) ? pl26_at_final_last : pl26_at_final ;
+		HIT_RESET( pl_w ) ;
+	}
+	from = pl_w->pos.x - scr_work.eye[0].x ;
+	if( !pl_w->pl_dir ) from = -from ;
+	if( from < SCREEN_HALF + DOT_X( 40.0f ) ) return ;
+	pl_w->routine_3 ++ ;
+	pl_w->spd.x = 0.0f ;
+	pl_w->timer0 = 36 ;
+	pls26_00_set( pl_w, 18 ) ;	/* the aura's tail goes on past */
+	pl_char_set( pl_w, Char_Special, 6 ) ;
+	pl_w->disp_flag = 0 ;
+}
+
+/*--------------------------------------------------------------*/
+/*			Off the screen; then he teleports back in at that	*/
+/*			side												*/
+/*--------------------------------------------------------------*/
+static void final_gone( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	pl_w->disp_flag = 0 ;
+	pl_w->push_ng_timer = 1 ;
+	pl_w->pos.x = scr_work.eye[0].x + ( pl_w->disp_dir ? 285.0f : -285.0f ) ;
+	pl_w->pos.y = pl_w->ground_y ;
+	if( -- pl_w->timer0 >= 0 ) return ;
+	pl_w->routine_3 ++ ;
+	pl_w->disp_flag = 1 ;
+	pl_w->pl_stance = STANCE_STAND ;
+	pl_w->delay_flag = 0 ;
+	pl_w->delay_timer = 0 ;
+	pl_w->hyper_bg = 0 ;
+	pl_w->hyper_bg_tm = 0 ;
+	pl_dir_set( pl_w ) ;
+	pl_voice_req( pl_w, 28 ) ;
+	pl_char_set( pl_w, Char_Special, 6 ) ;
+}
+
+static void crush_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+static void crush_start( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+static void crush_fly( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+
+/****************************************************************/
+/*			Mediums mod: the Psycho Crusher as a special (its	*/
+/*			speeds and hits are Street Fighter Alpha 3's);		*/
+/*			routine_2 is set when it began in the air			*/
+/****************************************************************/
+static void sp_crush( PLAYER_WORK *pl_w )
+{
+	static void ( *crush_jmp[])( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw ) = {
+		crush_init, crush_start, crush_fly, crusher_g_end, crusher_j_fall,
+	} ;
+
+	crush_jmp[pl_w->routine_3]( pl_w, ( PL26_LOCAL_W * )pl_w->tlocal ) ;
+}
+
+/*==============================================================*/
+static void crush_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	pl_w->routine_3 ++ ;
+	pl_gauge_add( pl_w, 10 ) ;
+	pl_dir_set( pl_w ) ;
+	pl_w->spd.x = 0.0f ;
+	pl_w->spd.y = 0.0f ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->acc.y = 0.0f ;
+	lw->hit_cnt = 0 ;
+	if( pl_w->routine_2 ){
+		pl_char_set( pl_w, Char_Special, pl26_ch_crush_air ) ;
+		return ;
+	}
+	pl_w->pos.y = pl_w->ground_y ;
+	pl_w->pl_stance = STANCE_STAND ;
+	pl_sp_ef_set( pl_w ) ;
+	pl_char_set( pl_w, Char_Special, pl26_ch_crush_start ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void crush_start( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	/* light, heavy, medium */
+	static const Float crush_spd[3] = { DOT_X( 7.0f ), DOT_X( 13.0f ), DOT_X( 10.0f ) } ;
+	static const Uint8 crush_time[3] = { 40, 66, 42 } ;
+	int lv = bis_level( pl_w ) ;
+
+	if( pl_char_move( pl_w ) >= 0 ) return ;
+	pl_w->routine_3 ++ ;
+	pl_w->pl_stance = STANCE_AIR ;
+	pl_w->spd.x = pl_w->pl_dir ? crush_spd[lv] : -crush_spd[lv] ;
+	pl_w->timer0 = crush_time[lv] ;
+	lw->hit_timer = 0 ;
+	pl_w->atck_no = pl26_at_crush ;
+	HIT_RESET( pl_w ) ;
+	pl_char_set( pl_w, Char_Special, pl26_ch_crush_fly ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void crush_fly( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
+{
+	pl_w->push_ng_timer = 1 ;	/* he goes through the opponent */
+	pl_char_move( pl_w ) ;
+	pl_w->pos.x += pl_w->spd.x ;
+	if( pl_w->hit_flag && lw->hit_cnt < 2 && ++ lw->hit_timer >= 4 ){
+		lw->hit_timer = 0 ;
+		pl_w->atck_no = ( ++ lw->hit_cnt == 2 ) ? pl26_at_crush_last : pl26_at_crush ;
+		HIT_RESET( pl_w ) ;
+	}
+	if( -- pl_w->timer0 >= 0 && !( pl_w->wall_flag & ( pl_w->pl_dir ? WALL_RIGHT : WALL_LEFT ) ) ) return ;
+	if( pl_w->routine_2 ){
+		pl_w->routine_3 = 4 ;
+		pl_w->spd.x /= 4.0f ;
+		pl_w->acc.y = -DOT_Y( 0.375f ) ;
+		pl_char_set( pl_w, Char_Special, 48 ) ;
+		return ;
+	}
+	pl_w->routine_3 = 3 ;
+	pl_w->spd.x = 0.0f ;
+	if( lw->hit_cnt || pl_w->hit_flag ) pl_w->cancel_timer = 16 ;	/* a hit or a block can still go into a super */
+	pl_land_ef_set( pl_w ) ;
+	pl_char_set( pl_w, Char_Special, pl26_ch_crush_end ) ;
 }
 
 static void field_init( PLAYER_WORK *pl_w );
@@ -2965,7 +3342,7 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && bis_catch_sw( pl_w ) ){	/* mediums mod */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -2987,7 +3364,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && bis_catch_sw( pl_w ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -3137,6 +3514,7 @@ void pl26_sp_unison( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl26_sp_nightmare ;
 		break ;
 	}
+	if( bis_own( pl_w ) ) pl_w->pl_sp_type = pl26_sp_nightmare ;	/* mediums mod: with any assist */
 	act_st_set( pl_w, N_SUPER ) ;
 }
 
@@ -3155,6 +3533,7 @@ void pl26_sp_gattai( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl26_sp_nightmare ;
 		break ;
 	}
+	if( bis_own( pl_w ) ) pl_w->pl_sp_type = pl26_sp_nightmare ;	/* mediums mod: with any assist */
 	act_st_set( pl_w, N_SUPER ) ;
 }
 
@@ -3176,6 +3555,10 @@ void pl26_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	if( bis_own( pl_w ) ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		( ( PL26_LOCAL_W * )pl_w->tlocal )->med_flag = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3196,6 +3579,10 @@ void pl26_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl26_sp_knee ;
 		pl_w->atck_level = 1 ;
 		break ;
+	}
+	if( bis_own( pl_w ) ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		( ( PL26_LOCAL_W * )pl_w->tlocal )->med_flag = 1 ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }

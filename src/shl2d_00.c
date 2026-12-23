@@ -19,7 +19,8 @@ static Sint16 shl2d_00_ofs[12 * 2] = {
 } ;
 
 /* the eyes' flying speed by the player's strength: 16.16 */
-static Sint32 shl2d_00_spd[2] = { -311296, -442368 } ;
+/* mediums mod: and level 2, the medium (MSHvSF's -5.75; this game's level 1 is that game's heavy) */
+static Sint32 shl2d_00_spd[3] = { -311296, -442368, -376832 } ;
 
 /* where each eye sticks to the opponent, by his stance: x, y, in front and the animation */
 static Sint16 shl2d_00_stick_0[6][4] = {

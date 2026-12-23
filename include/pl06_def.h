@@ -28,6 +28,8 @@
 #define	pl06_at_jdown_lk		0x14	/* Jumping LK with the stick down */
 #define	pl06_at_jdown_mk		0x15	/* Jumping M kick (second press) with the stick down */
 #define	pl06_at_jdown_hk		0x16	/* Jumping HK with the stick down */
+#define	pl06_at_stand_lp_2		0x19	/* mediums mod: standing LP and LK pressed again (rows left unused here) */
+#define	pl06_at_stand_lk_2		0x1a
 #define	pl06_at_stand_hk_2		0x1b	/* Standing HK's second kick, with the button still held */
 #define	pl06_at_neckbreaker		0x20	/* The Running Neckbreaker's throw, set on the opponent (neckbreaker_catch) */
 #define	pl06_at_crouch_throw_k	0x21	/* Kick throw from a crouch (crouch_k_catch), set on the opponent */
@@ -57,6 +59,7 @@ typedef struct PL06_LOCAL_W {
 	Uint8	renda_cnt;		/* 05: frames a hyper beam can still be stretched */
 	Sint8	col_step;		/* 06: the step of the entrance's colours, and of the beam's flicker */
 	Sint8	flash_timer;	/* 07: the beam's flicker timer */
+	Uint8	med_flag;		/* 08: mediums mod: the special is the medium one */
 } PL06_LOCAL_W;
 #define	PL06_LW( pl )	( ( PL06_LOCAL_W * )( pl )->tlocal )
 

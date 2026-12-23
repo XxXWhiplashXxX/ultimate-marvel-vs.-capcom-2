@@ -72,6 +72,7 @@ static void shl25_00_init( PLAYER_WORK *ew )
 	else ew->pos.x -= 120.0f ;
 	if( !ew->atck_level ) ew->spd.x = -DOT_X( 2.5f ) ;
 	else ew->spd.x = -7.5f ;
+	if( pl_lw->med_flag ) ew->spd.x = -DOT_X( 3.5f ) ;	/* mediums mod: the older games' medium one */
 	if( ew->disp_dir ) ew->spd.x = -ew->spd.x ;
 	pl_lw->shot_flag = 1 ;
 	pl_char_set( ew, 20, 0 ) ;

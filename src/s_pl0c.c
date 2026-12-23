@@ -18,6 +18,8 @@
 #include "o_sub1.h"
 #include "pl0c_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+
 /* sp_sting's speeds in 16.16, by kind and level: x, y and their pulls */
 const Sint32 pl0c_sting_spd_tbl[2][2][4] = {
 	{ { -0x0006c000, 0x00001000, 0x00070000, -0x00008000 }, { -0x00104000, 0x00020000, 0x000b0000, -0x00008000 } },
@@ -60,7 +62,13 @@ static Sint8 j_lk_tbl[4] = {  1,  2,  1,  2 } ;
 static Sint8 j_mk_tbl[4] = { -1,  2, -1,  2 } ;
 static Sint8 j_hk_tbl[4] = { -1, -1, -1, -1 } ;
 
-static Uint8 webthrow_dir_tbl[2] = { 24, 28 } ;
+static Uint8 webthrow_dir_tbl[3] = { 24, 28, 0 } ;	/* mediums mod: and straight up */
+
+/* mediums mod: the medium one's, from the first Marvel vs. Capcom's table */
+static const Sint32 spi_sting_spd_m[2][4] = {
+	{ -0x00088000, 0x00008000, 0x00090000, -0x00008000 },
+	{ -0x0007c000, 0x0000d000, 0x00080000, -0x00009000 },
+} ;
 
 /* where the web leaves the hand, x then y, picked by the animation */
 static Sint16 sp_ofs_tbl[72] = {
@@ -129,6 +137,44 @@ static int crawler_delay_ck( PLAYER_WORK *pl_w );
 static int hwebthrow_delay_ck( PLAYER_WORK *pl_w );
 
 /****************************************************************/
+/*			mediums mod: the medium moves of the first			*/
+/*			Marvel vs. Capcom									*/
+/****************************************************************/
+/* a player's own moves from that game */
+static int spi_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_SPIDERMAN ) ;
+}
+
+/* a special from the medium button: its strength is SPI_MED, which is also where its attack row is, after the light's and
+   the heavy's */
+static void spi_med_set( PLAYER_WORK *pl_w, int kick )
+{
+	Uint16 sw ;
+
+	if( !spi_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( kick ){
+		if( ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ) pl_w->atck_level = SPI_MED ;
+	} else if( ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ) pl_w->atck_level = SPI_MED ;
+}
+
+/* the standing light punch pressed again as it ends, hit or not: that game's second one, once. This game still has the
+   window (cg_type) on the first one's animation, and none on the second's */
+static void spi_jab_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->nml_no || !pl_w->cg_type || !spi_own( pl_w ) ) return ;
+	if( pl_turn_ck( pl_w ) ) return ;
+	if( !( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & KEY_LP_REAL ) ) return ;
+	pl_w->pl_stop_now = 0 ;
+	pl_w->atck_no = pl0c_at_stand_lp_2 ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_L ) ;
+	pl_atck_gauge_add( pl_w ) ;
+	pl_char_set( pl_w, Char_Stand_P, 3 ) ;
+}
+
+/****************************************************************/
 void pl0c_tbl_set( PLAYER_WORK *pl_w )
 {
 	int i ;
@@ -165,6 +211,7 @@ static Uint8 sting_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_sting, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	spi_med_set( pl_w, 0 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -187,6 +234,7 @@ static Uint8 webball_ck( PLAYER_WORK *pl_w )
 	}
 	if( lw->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	spi_med_set( pl_w, 0 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -213,6 +261,7 @@ static Uint8 swing_ck( PLAYER_WORK *pl_w )
 		} else lw->swing_cnt = 3 ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	spi_med_set( pl_w, 1 ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -226,6 +275,8 @@ static Uint8 webthrow_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_webthrow, &pl_w->com_w3 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	spi_med_set( pl_w, 0 ) ;	/* mediums mod: the medium one is the diagonal line, the heavy one goes straight up */
+	if( pl_w->atck_level && spi_own( pl_w ) ) pl_w->atck_level = pl_w->atck_level == SPI_MED ? 1 : SPI_THROW_H ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -701,6 +752,7 @@ static void nml_move( PLAYER_WORK *pl_w )
 static void stand_punch_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else spi_jab_ck( pl_w ) ;	/* mediums mod */
 }
 
 /*==============================================================*/
@@ -1324,7 +1376,8 @@ static void sting_init( PLAYER_WORK *pl_w )
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_w->atck_no = pl_w->atck_level + 48 ;
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
+	if( pl_w->atck_level == SPI_MED ) pl_char_set( pl_w, Char_Spi_Mod, SPI_STING_M ) ;	/* mediums mod */
+	else pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
 }
 
 static void sting_rise( PLAYER_WORK *pl_w );
@@ -1455,7 +1508,8 @@ static void sting_land( PLAYER_WORK *pl_w )
 		pl_w->acc.y = 0.0f ;
 		if( pl_w->hit_flag & HR_GUARD || pl_w->atck_level == 1 ) no = 6 ;
 		else no = 5 ;
-		pl_char_set( pl_w, Char_Special, no ) ;
+		if( no == 5 && pl_w->atck_level == SPI_MED ) pl_char_set( pl_w, Char_Spi_Mod, SPI_STING_LAND_M ) ;	/* mediums mod */
+		else pl_char_set( pl_w, Char_Special, no ) ;
 		pl_land_ef_set( pl_w ) ;
 	}
 }
@@ -1474,7 +1528,8 @@ static void sting_spd_set( PLAYER_WORK *pl_w, int no )
 	const Sint32 *spd ;
 
 	spd = pl0c_sting_spd_tbl[no][0] ;
-	spd += pl_w->atck_level * 4 ;
+	if( pl_w->atck_level == SPI_MED ) spd = spi_sting_spd_m[no] ;	/* mediums mod */
+	else spd += pl_w->atck_level * 4 ;
 
 	pl_w->spd.x = *spd++ * 1.6666666f / 65536.0f ;
 	pl_w->acc.x = *spd++ * 1.6666666f / 65536.0f ;
@@ -1532,7 +1587,8 @@ static void webball_init( PLAYER_WORK *pl_w )
 	}
 	pl_w->atck_no = pl_w->atck_level + atck ;
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + no ) ;
+	if( pl_w->atck_level == SPI_MED ) pl_char_set( pl_w, Char_Spi_Mod, no == 7 ? SPI_BALL_M : SPI_BALL_AIR_M ) ;	/* mediums mod */
+	else pl_char_set( pl_w, Char_Special, pl_w->atck_level + no ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1637,7 +1693,10 @@ static void sp_swing_init( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw )
 	}
 	pl_w->atck_no = pl_w->type * 3 + 60 ;
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->type * 3 + pl_w->atck_level + 11 ) ;
+	if( pl_w->atck_level == SPI_MED ){	/* mediums mod: the ground one's animation is still here */
+		if( pl_w->type ) pl_char_set( pl_w, Char_Spi_Mod, SPI_SWING_AIR_M ) ;
+		else pl_char_set( pl_w, Char_Special, 17 ) ;
+	} else pl_char_set( pl_w, Char_Special, pl_w->type * 3 + pl_w->atck_level + 11 ) ;
 }
 
 static void swing_shot( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw );
@@ -1670,6 +1729,7 @@ static void swing_shot( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw )
 		web_hand_set( pl_w, lw ) ;
 		no = 8 ;
 		if( pl_w->atck_level ) no = 10 ;
+		if( pl_w->atck_level == SPI_MED ) no = 9 ;	/* mediums mod */
 		pls0c_04_set( pl_w, no, 0 ) ;
 	}
 }
@@ -1763,6 +1823,7 @@ static void swing_again( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw )
 		pl_w->disp_dir ^= 1 ;
 		pl_w->pl_dir ^= 1 ;
 		com_sw_set( pl_w, &pl_w->com_w12 ) ;
+		spi_med_set( pl_w, 1 ) ;	/* mediums mod */
 		pl_w->routine_2 = 0 ;
 		pl_w->routine_3 = 0 ;
 		pl_w->pl_sp_type = pl0c_sp_swing ;
@@ -1789,6 +1850,16 @@ static void sp_webthrow( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			mediums mod: the animation by strength, from the	*/
+/*			light's; the one straight up has its own			*/
+/*==============================================================*/
+static void webthrow_char_set( PLAYER_WORK *pl_w, int no, int up )
+{
+	if( pl_w->atck_level == SPI_THROW_H ) pl_char_set( pl_w, Char_Spi_Mod, up ) ;
+	else pl_char_set( pl_w, Char_Special, pl_w->atck_level + no ) ;
+}
+
+/*==============================================================*/
 static void webthrow_init( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw )
 {
 	pl_w->routine_2 ++ ;
@@ -1801,7 +1872,7 @@ static void webthrow_init( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw )
 	pl_w->dir = webthrow_dir_tbl[pl_w->atck_level] ;
 	pl_w->atck_no = pl_w->atck_level + 66 ;
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 18 ) ;
+	webthrow_char_set( pl_w, 18, SPI_THROW_SHOT ) ;
 }
 
 static void webthrow_shot( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw );
@@ -1848,11 +1919,11 @@ static void webthrow_pull( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw )
 		pl_w->routine_3 ++ ;
 		pl_w->catch_flag = 1 ;
 		pl_w->sp_ng_timer = 3 ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 21 ) ;
+		webthrow_char_set( pl_w, 21, SPI_THROW_CATCH ) ;
 	} else if( lw->line_st < 0 ){
 		pl_w->routine_2 ++ ;
 		pl_w->routine_3 = 0 ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 25 ) ;
+		webthrow_char_set( pl_w, 25, SPI_THROW_MISS ) ;
 	}
 }
 
@@ -1865,7 +1936,7 @@ static void webthrow_catch( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw )
 		pl_w->routine_2 ++ ;
 		pl_w->routine_3 = 0 ;
 		pl_w->sp_ng_timer = 1 ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 25 ) ;
+		webthrow_char_set( pl_w, 25, SPI_THROW_MISS ) ;
 		return ;
 	}
 	pl_w->catch_flag = 1 ;
@@ -2686,6 +2757,7 @@ static void hwebthrow_jump( PLAYER_WORK *pl_w, PL0C_LOCAL_W *lw )
 		ofs.x = -DOT_X( 16.0f ) ;
 		ofs.y = DOT_Y( 88.0f ) ;
 		pl_hyper_start( pl_w, &ofs, 1 ) ;
+		pl_w->delay_flag = 0 ;	/* mediums mod: a throw, no switch out of it */
 	}
 }
 
@@ -3060,6 +3132,7 @@ void	pl0c_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	if( mod_ultimate( PL_SPIDERMAN ) ) pl_w->atck_level = SPI_MED ;	/* mediums mod: the medium ones */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3081,6 +3154,7 @@ void	pl0c_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	if( mod_ultimate( PL_SPIDERMAN ) ) pl_w->atck_level = SPI_MED ;	/* mediums mod: the medium ones */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3245,7 +3319,7 @@ PLAYER_WORK *pl0c_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
-	if( !pl_w->atck_level ) return 0 ;
+	if( !pl_w->atck_level && !( pl_w->nml_no == 1 && spi_own( pl_w ) ) ) return 0 ;	/* mediums mod: the mediums throw too */
 	if( pl_w->pl_stance == STANCE_CROUCH ) return 0 ;
 	if( pl_w->atck_pk ){
 		if( pl_w->pl_stance == STANCE_AIR ) return 0 ;

@@ -98,7 +98,7 @@ static void pls0c_04_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	PL0C_LOCAL_W *lw = ( PL0C_LOCAL_W * )pl_w->tlocal ;
 
-	if( pl_w->routine_1 || pl_w->act_st != N_SPECIAL || pl_w->char_no.b.grp != Char_Special ){
+	if( pl_w->routine_1 || pl_w->act_st != N_SPECIAL || ( pl_w->char_no.b.grp != Char_Special && pl_w->char_no.b.grp != Char_Spi_Mod ) ){	/* mediums mod: his added animations too */
 		ew->routine_0 = 2 ;
 		pls0c_04_free( ew, pl_w ) ;
 		return ;

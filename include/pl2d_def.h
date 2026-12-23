@@ -12,6 +12,7 @@
 #define	pl2d_sp_hsmash	5	/* Hyper Mystic Smash (hyper) */
 #define	pl2d_sp_chouhatsu	6	/* Taunt */
 #define	pl2d_sp_snapback	7	/* Snapback */
+#define	pl2d_sp_split	8	/* mediums mod: Chaos Split (hyper), from Marvel Super Heroes vs. Street Fighter */
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl2d_at_crouch_mp_2		0x19	/* Second hit of the crouching medium punch */
@@ -47,6 +48,8 @@ typedef struct PL2D_LOCAL_W {
 	Sint8	col_cnt;		/* the power-up's frames to the next colour; the grab's colour */
 	Sint8	col_no;			/* the power-up's colour; the grab's colour step */
 	Uint8	dive_flag;		/* the heavy kick dives */
+	Uint8	atck_new;		/* mediums mod: a normal attack began, or hits again, this frame; his clone strikes with it */
+	Sint16	split_timer;	/* mediums mod: Chaos Split's frames left; above 0 the clone is out */
 } PL2D_LOCAL_W;
 
 #define PL2D_LW( pl )	( ( PL2D_LOCAL_W * )&( pl )->tlocal[0] )

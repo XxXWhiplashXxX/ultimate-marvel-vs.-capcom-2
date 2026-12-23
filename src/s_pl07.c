@@ -836,12 +836,14 @@ static void stand_punch_move( PLAYER_WORK *pl_w )
 		if( !pl_w->cg_type ) break ;
 		if( pl_turn_ck( pl_w ) ) break ;
 		if( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & 0x0200 ){
+			int first = pl_w->cg_type == 2 ;	/* mediums mod: and back to the first swipe, for as long as it is pressed */
+
 			pl_w->pl_stop_now = 0 ;
-			pl_w->atck_no = pl07_at_stand_mp_2 ;
+			pl_w->atck_no = first ? ATCK_STAND_MP : pl07_at_stand_mp_2 ;
 			HIT_RESET( pl_w ) ;
 			pl_voice_req( pl_w, 31 ) ;
 			pl_atck_gauge_add( pl_w ) ;
-			pl_char_set( pl_w, Char_Stand_P, 4 ) ;
+			pl_char_set( pl_w, Char_Stand_P, first ? 1 : 4 ) ;
 		}
 		break ;
 	case 2:
@@ -998,13 +1000,16 @@ static void jump_punch_move( PLAYER_WORK *pl_w )
 			break ;
 		}
 		if( !pl_w->cg_type ) break ;
-		if( ( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & 0x0200 ) && pl_w->sjump_flag ){
+		/* mediums mod: in any jump, and back and forth between the two swipes, as in X-Men vs. Street Fighter */
+		if( ( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & 0x0200 ) && ( pl_w->sjump_flag || wolv_own( pl_w ) ) ){
+			int first = pl_w->cg_type == 2 ;
+
 			pl_w->pl_stop_now = 0 ;
-			pl_w->atck_no = pl07_at_sjump_mp_2 ;
+			pl_w->atck_no = first ? ATCK_JUMP_MP : pl07_at_sjump_mp_2 ;
 			HIT_RESET( pl_w ) ;
 			pl_atck_gauge_add( pl_w ) ;
 			pl_voice_req( pl_w, 31 ) ;
-			pl_char_set( pl_w, Char_Jump_P, 4 ) ;
+			pl_char_set( pl_w, Char_Jump_P, first ? 1 : 4 ) ;
 		}
 		break ;
 	}

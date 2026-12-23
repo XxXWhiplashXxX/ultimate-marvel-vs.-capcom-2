@@ -20,6 +20,7 @@ int pls0e_01_set( PLAYER_WORK *pl_w )
 	int i, n ;
 
 	n = pl_w->atck_level * 4 + 1 ;
+	if( ( ( PL0E_LOCAL_W * )pl_w->tlocal )->med_flag ) n = 3 ;	/* mediums mod: between the light and the heavy */
 	if( work_rest_cnt <= n ) return 0 ;
 	for( i = 0 ; i < n ; i ++ ){
 		if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
@@ -72,6 +73,7 @@ static void pls0e_01_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->acc.y = 0 ;
 	if( !ew->type ){
 		spd = pls0e_01_spd_tbl[pl_w->atck_level] ;
+		if( ( ( PL0E_LOCAL_W * )pl_w->tlocal )->med_flag ) spd = -DOT_X( 18.0f ) ;	/* mediums mod: that game's */
 		if( ew->disp_dir ) spd = -spd ;
 		ew->spd.x = spd ;
 		ew->acc.x = spd ;

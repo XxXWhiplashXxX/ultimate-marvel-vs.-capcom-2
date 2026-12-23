@@ -19,6 +19,8 @@
 #define	pl33_at_jdown_hp	0x13	/* Air heavy punch with down */
 #define	pl33_at_jup_hk		0x14	/* Air heavy kick with up */
 #define	pl33_at_jdown_hk	0x15	/* Air heavy kick with down, high enough: the dive */
+#define	pl33_at_stand_lp_2	0x19	/* mediums mod: standing LP pressed again */
+#define	pl33_at_crouch_lp_2	0x1a	/* mediums mod: crouching LP pressed again */
 #define	pl33_at_upper		0x1c	/* The launcher (pl33_upper) */
 #define	pl33_at_throw_k		0x20	/* Ground kick throw */
 #define	pl33_at_air_throw	0x21	/* Air punch throw */
@@ -38,6 +40,7 @@ typedef struct PL33_LOCAL_W {
 	Sint8	ready_flag;		/* set by shl33_03 when Proton Cannon is ready to fire */
 	Uint16	fly_timer;		/* frames of flight left */
 	Sint8	proton_end_flag;		/* set when Proton Cannon's beam ends */
+	Uint8	med_flag;		/* mediums mod: the special under way is the medium one */
 } PL33_LOCAL_W;
 
 #endif

@@ -79,7 +79,7 @@ static void shl25_03_init( PLAYER_WORK *ew )
 	if( ew->disp_dir ) ew->pos.x += DOT_X( 38.0f ) ;
 	else ew->pos.x -= DOT_X( 38.0f ) ;
 	if( ew->atck_level ){
-		ew->timer0 = 60 ;
+		ew->timer0 = PL25_LW( ew->master_w )->med_flag ? 40 : 60 ;	/* mediums mod: the medium one burns 40 */
 		ew->atck_no = pl25_at_brast_h ;
 		HIT_RESET( ew ) ;
 	}

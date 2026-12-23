@@ -21,12 +21,33 @@
 #define	pl0c_at_air_throw	0x22	/* The air throw, set on the opponent */
 #define	pl0c_at_webthrow	0x23	/* Web Throw: the opponent swung over, set on the opponent */
 #define	pl0c_at_hwebthrow_2	0x24	/* Ultimate Web Throw (hyper): the throw, set on the opponent */
+#define	pl0c_at_stand_lp_2	0x19	/* mediums mod: standing LP pressed again */
 #define	pl0c_at_t_kick		0x2c	/* The jump-in kick when he is tagged in (t_kick) */
 #define	pl0c_at_maximum		0x45	/* Maximum Spider (hyper): the start */
 #define	pl0c_at_crawler		0x5e	/* Crawler Assault (hyper): the start, before the animation's hits */
 #define	pl0c_at_hwebthrow	0x63	/* Ultimate Web Throw (hyper): the web's grab (sp_hwebthrow and shl0c_02) */
 #define	pl0c_at_snapback	0x67	/* Snapback (sp_snapback) */
 
+
+/* mediums mod: atck_level of a medium special, and the animations put in for them (mod_moves.c) */
+#define	SPI_MED				2
+#define	Char_Spi_Mod		28
+#define	SPI_STING_M			0
+#define	SPI_STING_LAND_M	1
+#define	SPI_BALL_M			2
+#define	SPI_BALL_AIR_M		3
+#define	SPI_SWING_AIR_M		4
+#define	SPI_MED_CNT			5
+#define	SPI_THROW_SHOT		5	/* the Web Throw straight up: him throwing it, */
+#define	SPI_THROW_CATCH		6	/* pulling in the one it caught */
+#define	SPI_THROW_MISS		7	/* and missing */
+#define	SPI_LINE			8	/* its web, */
+#define	SPI_LINE_BALL		9	/* what flies off when it misses, for each length */
+#define	SPI_LINE_END		21	/* and how that ends */
+#define	SPI_LINE_CNT		12	/* the web's lengths */
+#define	SPI_MOD_CNT			33
+
+#define	SPI_THROW_H			2	/* Web Throw's atck_level straight up (its medium one is 1, this game's heavy) */
 
 /* the character's own work, in tlocal */
 typedef struct PL0C_LOCAL_W {

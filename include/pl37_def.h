@@ -25,6 +25,8 @@
 #define	pl37_at_stand_mk_2			0x19	/* Standing MK's later hit, with the flame (cg_type bit 8) */
 #define	pl37_at_crouch_mk_2			0x1a	/* Crouching MK's later hit, with the flame */
 #define	pl37_at_jump_hk_2			0x1b	/* Jumping HK's later hit, with the flame */
+#define	pl37_at_stand_lp_2			0x1c	/* mediums mod: standing LP pressed again */
+#define	pl37_at_crouch_lp_2			0x1d	/* mediums mod: crouching LP pressed again */
 #define	pl37_at_throw_k				0x20	/* Kick throw, mashed hits and the throw (nml_k_mash, catch_no 0) */
 #define	pl37_at_throw_p				0x21	/* Punch throw, run to the screen's edge (nml_p_run) */
 #define	pl37_at_crush_throw			0x22	/* Saotome Crash's grab slam (crush_c_throw, catch_no 2) */
@@ -77,6 +79,7 @@ typedef struct PL37_LOCAL_W {
 	Sint8	burning_col;	/* Saotome Shine: its colour step */
 	Sint8	burning_timer;	/* Saotome Shine: frames to the next colour step */
 	Uint8	burning_end_flag;	/* Saotome Shine has run out; not again */
+	Uint8	med_flag;		/* mediums mod: the special under way is the medium one */
 } PL37_LOCAL_W;
 #define	PL37_LW( pl )	( ( PL37_LOCAL_W * )( pl )->tlocal )
 

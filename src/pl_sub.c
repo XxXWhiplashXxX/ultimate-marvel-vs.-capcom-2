@@ -1227,7 +1227,7 @@ void pl_hyper_start( PLAYER_WORK *pl_w, VEC3 *ofs, Sint8 no )
 	if( pl_w->team_type == 6 ){
 		hyper_wave_start( pl_w, ofs ) ;
 		pl_gauge_sub( pl_w, no ) ;
-		pl_w->delay_flag = 0xff ;
+		pl_w->delay_flag = no >= 3 ? 0 : 0xff ;	/* mediums mod: no switch out of a level 3 */
 		pl_w->delay_timer = 16 ;
 		Vib_req( pl_w->pl_no, 5 ) ;
 		hyper_se_req( pl_w, vs_sys_w->hyper_cnt[pl_w->pl_no] - 1 ) ;
@@ -1238,7 +1238,7 @@ void pl_hyper_start( PLAYER_WORK *pl_w, VEC3 *ofs, Sint8 no )
 		vs_sys_w->hyper_bg_req = vs_sys_w->hyper_cnt[pl_w->pl_no] | ( pl_w->pl_no << 4 ) ;
 		pl_w->hyper_bg_tm = 16 ;
 		pl_hyper_flash( pl_w, ofs, no ) ;
-		pl_w->delay_flag = 0xff ;
+		pl_w->delay_flag = no >= 3 ? 0 : 0xff ;	/* mediums mod: no switch out of a level 3 */
 		pl_w->delay_timer = 16 ;
 	}
 }
@@ -1255,6 +1255,7 @@ void pl_hyper_flash( PLAYER_WORK *pl_w, VEC3 *ofs, Sint8 no )
 	vs_sys_w->hyper_bg_req = ( pl_w->pl_no << 4 ) | 1 ;
 	pl_w->hyper_bg_tm = 16 ;
 	pl_gauge_sub( pl_w, no ) ;
+	if( no >= 3 ) pl_w->delay_flag = 0 ;	/* mediums mod */
 	if( !hyper_ef_set( pl_w, 0 ) ) return ;
 	pos = pl_w->pos ;
 	pos.y += ofs->y ;
@@ -1343,6 +1344,7 @@ void pl_hyper_flash3( PLAYER_WORK *pl_w, VEC3 *ofs )
 	pl_w->hyper_bg = 1 ;
 	vs_sys_w->hyper_bg_req = ( pl_w->pl_no << 4 ) | 1 ;
 	pl_w->hyper_bg_tm = 16 ;
+	pl_w->delay_flag = 0 ;	/* mediums mod: a level 3, no switch out of it */
 	if( !hyper_ef_set( pl_w, 2 ) ) return ;
 	pos = pl_w->pos ;
 	pos.y += ofs->y ;

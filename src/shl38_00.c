@@ -23,6 +23,7 @@ typedef struct SHL38_00_LOCAL_W {
 #define SHL38_00_LW( w )	( ( SHL38_00_LOCAL_W * )&( w )->obj_flag )
 
 static Float shl38_00_x_tbl[] = { -40.0f, -DOT_X( 88.0f ), -40.0f } ;
+#define SHL38_00_X_MED	( -DOT_X( 56.0f ) )	/* mediums mod: the medium Captain Corridor's, as in the first Marvel vs. Capcom */
 
 /* one step of the mark: its place from him, its draw order and animation */
 typedef struct SHL38_00_MARK_STEP {
@@ -161,6 +162,7 @@ static void shl38_00_fire_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->atck_flag = HIT_SHOT ;
 	ew->atck_flag = HIT_SHOT ;
 	atck = shl38_00_fire_atck[( ew->type >> 1 ) + ew->atck_level] ;
+	if( pl38_level( pl_w ) == 1 ) atck = ew->type ? pl38_at_jfire_m : pl38_at_fire_m ;	/* mediums mod */
 	ew->atck_no = atck ;
 	HIT_RESET( ew ) ;
 	if( ew->type ){
@@ -168,7 +170,7 @@ static void shl38_00_fire_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		if( ew->disp_dir ) ew->spd.x = -ew->spd.x ;
 		ew->spd.y = DOT_Y( 32.0f ) ;
 	} else ew->spd.x = ew->spd.y = 0.0f ;
-	pl_char_set( ew, 21, ( ew->atck_level << 1 ) + 3 ) ;
+	pl_char_set( ew, 21, pl38_level( pl_w ) + 3 ) ;
 	shl38_00_fire_move( ew, pl_w ) ;
 }
 
@@ -206,7 +208,7 @@ static Float shl38_00_corridor_y[] = { 120.0f, DOT_Y( 119.0f ), DOT_Y( 111.0f ),
 /*==============================================================*/
 static void shl38_00_corridor_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	int no ;
+	int no, lv ;
 	Sint16 x ;
 	PLAYER_WORK *w ;
 
@@ -228,21 +230,24 @@ static void shl38_00_corridor_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->col_cnt = pl_w->col_cnt ;
 	ew->scale = pl_w->scale ;
 	ew->prio = pl_w->prio ;
-	x = shl38_00_x_tbl[( pl_w->pl_sp_type == 6 ) ? 2 : ew->atck_level] ;
+	lv = pl38_level( pl_w ) ;	/* mediums mod */
+	if( lv == 1 ) x = SHL38_00_X_MED ;
+	else x = shl38_00_x_tbl[( pl_w->pl_sp_type == 6 ) ? 2 : ew->atck_level] ;
 	if( pl_w->disp_dir ) x = -x ;
 	ew->pos.x = pl_w->pos.x + x ;
 	ew->size_top = ew->size_bottom = ew->size_front = ew->size_back = 64 ;
 	ew->atck_flag = HIT_SHOT | HIT_OWNER ;
 	ew->dm_flag = 0 ;
 	if( pl_w->pl_sp_type == 6 ) x = 64 ;
+	else if( lv == 1 ) x = pl38_at_corridor_m ;
 	else if( !ew->atck_level ) x = 49 ;
 	else x = 78 ;
 	ew->atck_no = x ;
 	ew->hit_flag = ew->atck_attr = 0 ;
 	ew->unk_1c4 = 0 ;
 	vs_sys_w->atck_cnt[ew->pl_no] ++ ;
-	if( ew->sub_type == 4 ) no = ew->atck_level * 8 + 11 ;
-	else no = ew->atck_level * 8 + ew->sub_type + 9 ;
+	if( ew->sub_type == 4 ) no = lv * 4 + 11 ;
+	else no = lv * 4 + ew->sub_type + 9 ;
 	pl_char_set( ew, 22, no ) ;
 	if( !ew->sub_type ) w = pl_w ;
 	else w = ew->work_prev ;
@@ -289,7 +294,8 @@ static void shl38_00_corridor_side_main( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void shl38_00_corridor_side_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
-	Sint32 i ;
+	Float x ;
+	int lv = pl38_level( pl_w ) ;	/* mediums mod */
 	Uint8 atck ;
 
 	ew->routine_0 ++ ;
@@ -306,17 +312,18 @@ static void shl38_00_corridor_side_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->prio = pl_w->prio ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
-	if( !ew->atck_level ) atck = 72 ;
+	if( lv == 1 ) atck = pl38_at_corridor_side_m ;
+	else if( !ew->atck_level ) atck = 72 ;
 	else atck = 80 ;
 	ew->atck_no = atck ;
 	HIT_RESET( ew ) ;
 	if( ew->sub_type ) ew->disp_dir ^= 1 ;
-	if( pl_w->pl_sp_type == 6 ) i = 2 ;
-	else i = ew->atck_level ;
-	if( !pl_w->disp_dir ) ew->pos.x = pl_w->pos.x + shl38_00_x_tbl[i] ;
-	else ew->pos.x = pl_w->pos.x - shl38_00_x_tbl[i] ;
+	if( pl_w->pl_sp_type == 6 ) x = shl38_00_x_tbl[2] ;
+	else x = lv == 1 ? SHL38_00_X_MED : shl38_00_x_tbl[ew->atck_level] ;
+	if( !pl_w->disp_dir ) ew->pos.x = pl_w->pos.x + x ;
+	else ew->pos.x = pl_w->pos.x - x ;
 	ew->pos.y = pl_w->pos.y ;
-	pl_char_set( ew, 22, ( ew->atck_level << 1 ) + 21 ) ;
+	pl_char_set( ew, 22, lv + 21 ) ;
 	shl38_00_corridor_side_move( ew, pl_w ) ;
 }
 

@@ -653,6 +653,10 @@ Uint8 pl_assist_ck( PLAYER_WORK *pl_w )
 	return 0 ;
 }
 
+extern Uint8 mod_team_size[2] ;	/* mediums mod: mod_team.c */
+extern void pl_hyper_scr_flash( PLAYER_WORK *pl_w ) ;
+extern void clash_ef_set( VEC3 *pos, int dir ) ;
+
 /* the variable counter: back, down-back, down and both assist buttons while guarding */
 static Uint16 com_vcounter[] = { 3, COM_GROUND | COM_CUT, 0x007d, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_ASSIST } ;
 
@@ -673,6 +677,35 @@ static int vcounter_ck( PLAYER_WORK *pl_w, int no )
 	}
 	if( !*pl_w->gauge_level ) return 0 ;
 	if( !pl_w->guard_timer ) return 0 ;
+	/* mediums mod: a character alone (TEAM SIZE 1) does its own counter move from the guard */
+	if( mod_team_size[pl_w->pl_no] == 1 ){
+		VEC3 pos ;
+
+		*( VEC2 * )&pos = pl_w->guard_pos ;
+		pos.z = pl_w->pos.z ;
+		clash_ef_set( &pos, pl_w->disp_dir ) ;	/* the spark and sound a partner's counter has */
+		pl_se_req( pl_w, 63 ) ;
+		pl_w->hit_stop = 0 ;
+		pl_w->routine_1 = PL_NORM ;
+		pl_w->routine_2 = pl_w->routine_3 = 0 ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->spd.x = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+		/* a hop where it stands, as long as a partner takes to arrive: the flash holds until it lands, */
+		/* and the counter move starts there (act_change_zero) */
+		pl_w->spd.y = DOT_Y( 7.5f ) ;
+		pl_w->acc.y = -DOT_Y( 0.75f ) ;
+		pl_dir_set( pl_w ) ;
+		act_st_set( pl_w, N_CHANGE ) ;
+		pl_w->change_type = 5 ;
+		pl_w->team_type = 3 ;		/* safe while it starts, as the partner's is */
+		pl_w->stop_move_flag = 255 ;
+		pl_w->stop_move_timer = 16 ;
+		pl_hyper_scr_flash( pl_w ) ;	/* the pause, and the bar it costs */
+		score_add( pl_w, 0, 0x00700000 ) ;
+		return 1 ;
+	}
 	if( pl_w->cpu_flag ) tm = cpu_partner_sel( pl_w ) ;
 	else if( pl_w->vcounter_w.sw & 0x0080 ) tm = 1 ;
 	else tm = 2 ;

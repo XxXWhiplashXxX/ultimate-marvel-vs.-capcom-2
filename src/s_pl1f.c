@@ -1620,6 +1620,7 @@ static void apple_init( PLAYER_WORK *pl_w )
 			ofs.y = DOT_Y( 76.0f ) ;
 			ofs.z = 0.0f ;
 			pl_hyper_start( pl_w, &ofs, 1 ) ;
+			pl_w->delay_flag = 0 ;	/* mediums mod: a throw, no switch out of it */
 		}
 	}
 }

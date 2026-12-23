@@ -17,6 +17,47 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl25_def.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+
+/****************************************************************/
+/*			mediums mod: Dhalsim as in Marvel Super Heroes		*/
+/*			vs. Street Fighter and X-Men vs. Street Fighter		*/
+/****************************************************************/
+static int dhal_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_DHALSIM ) ;
+}
+
+/* his own moves on MP and MK */
+static int dhal_mp( PLAYER_WORK *pl_w )
+{
+	return dhal_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* was the button just pressed a medium one? */
+static int dhal_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	return dhal_own( pl_w ) && ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* a special pressed with a medium button takes the heavy one's way, marked as the medium one: kept in his own work,
+   so a rollback takes it back too */
+static void dhal_med_set( PLAYER_WORK *pl_w )
+{
+	PL25_LW( pl_w )->med_flag = !pl_w->atck_level && dhal_med_btn( pl_w ) ;
+	if( PL25_LW( pl_w )->med_flag ) pl_w->atck_level = 1 ;
+}
+
+/* an assist's or a counter's special: the medium one */
+static void dhal_partner_med( PLAYER_WORK *pl_w )
+{
+	PL25_LW( pl_w )->med_flag = mod_ultimate( PL_DHALSIM ) != 0 ;
+	if( PL25_LW( pl_w )->med_flag ) pl_w->atck_level = 1 ;
+}
 
 /* the local work of the player doing a special move, for its effects */
 static PL25_LOCAL_W *pl25_local_w;
@@ -168,6 +209,7 @@ static Uint8 fire_ck( PLAYER_WORK *pl_w )
 	}
 	if( lw->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	dhal_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl25_sp_fire ;
@@ -180,6 +222,7 @@ static Uint8 frei_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_frei, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	dhal_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl25_sp_frei ;
@@ -192,6 +235,7 @@ static Uint8 brast_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_brast, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	dhal_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl25_sp_brast ;
@@ -328,6 +372,7 @@ static Uint8 catch_com_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 	VEC3 ofs ;	/* unused */
 
+	if( dhal_mp( pl_w ) ) return 0 ;	/* mediums mod: it is on MP (nml_catch_ck) */
 	if( !com_nml_ck( pl_w, com_catch, &pl_w->com_w10 ) ) return 0 ;
 	if( !( em = pl_catch_ck( pl_w ) ) ) return 0 ;
 	pl_w->catch_no = 0xc3 ;
@@ -1624,6 +1669,7 @@ static void sp_brast_init( PLAYER_WORK *pl_w )
 	pl_gauge_add( pl_w, 10 ) ;
 	pl_dir_set( pl_w ) ;
 	pl_w->char_no.b.no = pl_w->atck_level + 3 ;
+	if( PL25_LW( pl_w )->med_flag ) pl_w->char_no.b.no = 14 ;	/* mediums mod: the medium one (mod_moves.c) */
 	pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
 }
 
@@ -2473,6 +2519,14 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
+	/* mediums mod: MP holds and headbutts, as in both older games */
+	if( pl_w->atck_pk == 0 && !pl_w->atck_level && dhal_mp( pl_w ) && dhal_med_btn( pl_w ) ){
+		if( ( em = pl_catch_ck( pl_w ) ) ){
+			pl_w->catch_no = 3 ;
+			return em ;
+		}
+		return 0 ;
+	}
 	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
@@ -2480,7 +2534,7 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && ( pl_w->atck_level == 1 || ( dhal_mp( pl_w ) && dhal_med_btn( pl_w ) ) ) ){	/* mediums mod: MK too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -2502,7 +2556,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_DOWN | KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( dhal_mp( pl_w ) && dhal_med_btn( pl_w ) ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
@@ -2591,6 +2645,11 @@ static void com_catch_set( PLAYER_WORK *pl_w )
 {
 	VEC3 ofs ;
 
+	/* mediums mod: MP with the stick back turns him around first */
+	if( pl_w->catch_no == 3 && !( pl_w->dir & 2 ) ){
+		pl_w->pl_dir ^= 1 ;
+		pl_w->disp_dir = pl_w->pl_dir ;
+	}
 	scr_excep_set( pl_w, 5, 5 ) ;
 	catch_gauge_add( pl_w ) ;
 	ofs.x = -90.0f ;
@@ -2867,6 +2926,7 @@ void	pl25_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 0 ;
 		break ;
 	}
+	dhal_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2891,6 +2951,7 @@ void	pl25_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = ATCK_H ;
 		break ;
 	}
+	dhal_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

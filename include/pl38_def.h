@@ -38,6 +38,13 @@
 #define	pl38_at_fire_h			0x4a	/* Captain Fire on the ground, heavy */
 #define	pl38_at_jfire_h			0x4c	/* Captain Fire in the air, heavy */
 #define	pl38_at_corridor_h		0x4e	/* Captain Corridor, heavy */
+#define	pl38_at_corridor_side_l	0x48	/* the sparks on each side of Captain Corridor: light, medium (0x4f) and heavy (0x50) */
+#define	pl38_at_fire_m			0x49	/* the medium ones: MvC2 keeps their rows, but nothing in it plays them */
+#define	pl38_at_jfire_m			0x4b
+#define	pl38_at_corridor_m		0x4d
+#define	pl38_at_corridor_side_m	0x4f
+#define	pl38_at_kick_rise_l		0x51	/* Captain Kick on the way up: light, medium, heavy */
+#define	pl38_at_kick_fall_l		0x54	/* and after it: the same */
 #define	pl38_at_snapback		0x57	/* Snapback */
 #define	pl38_at_upper			0x58	/* Launcher (pl38_upper) */
 
@@ -56,5 +63,8 @@ typedef struct PL38_LOCAL_W {
 } PL38_LOCAL_W;
 
 #define	PL38_LW( pl )	( ( PL38_LOCAL_W * )( pl )->tlocal )
+
+/* mediums mod: a special's strength as the first Marvel vs. Capcom counts it, 0 light, 1 medium, 2 heavy (s_pl38.c) */
+extern int pl38_level( PLAYER_WORK *pl_w ) ;
 
 #endif

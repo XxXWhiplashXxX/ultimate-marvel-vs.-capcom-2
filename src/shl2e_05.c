@@ -306,6 +306,7 @@ static void shl2e_05_shot_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos.y += 16 - rnd ;
 	if( !pl_w->atck_level ) ew->spd.x = -DOT_X( 14.0f ) ;
 	else ew->spd.x = -DOT_X( 16.0f ) ;
+	if( ( ( PL2E_LOCAL_W * )pl_w->tlocal )->med_flag ) ew->spd.x = -DOT_X( 15.0f ) ;	/* mediums mod: the medium one's, between the two */
 	ew->acc.x = -DOT_X( 0.125f ) ;
 	if( ew->disp_dir ){
 		ew->spd.x = -ew->spd.x ;

@@ -260,7 +260,7 @@ static void hit_box_ck( PLAYER_WORK *at_w, PLAYER_WORK *dm_w, Uint16 at_no, Uint
 	d0 -= d1 ;
 	if( d0 < 0.0f ) d0 = -d0 ;
 	if( ( d1 = db->h * dm_w->scale.y * 2.142857f ) == 0.0f ) return ;
-	d1 += ab->h * at_w->scale.y * 2.142857f ;
+	d1 += ab->h * ( at_w->scale.y < 0.0f ? -at_w->scale.y : at_w->scale.y ) * 2.142857f ;	/* mediums mod: upside down sparks */
 	if( !( d1 > d0 ) ) return ;
 	*len = d1 - d0 ;
 	dm_w->hit_box_no = 1 ;

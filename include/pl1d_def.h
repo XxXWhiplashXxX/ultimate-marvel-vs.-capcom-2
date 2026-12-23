@@ -71,6 +71,7 @@ typedef struct PL1D_LOCAL_W {
 	Uint8	arm_fire;			/* bit 0 or 1 while the arm for that button (shl1c_08) fires */
 	Uint8	shot_cnt;			/* her shots (shl1d_00) out */
 	Sint16	sp_time;			/* the giant and flying hyper combos' time left */
+	Uint8	flower_kind;		/* mediums mod: the Flowers thrown: 0 this game's, 1 the light, 2 the medium */
 } PL1D_LOCAL_W;
 
 #define	PL1D_LW( pl )	( ( PL1D_LOCAL_W * )( pl )->tlocal )

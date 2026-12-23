@@ -218,6 +218,36 @@ void col_set( void *col, int no, int cnt )
 }
 
 /*==============================================================*/
+/*			Mediums mod: a work's sprite and its cells. The		*/
+/*			numbers past every character's own are the ones		*/
+/*			sfa3_spr.c makes									*/
+/*==============================================================*/
+extern void *sfa3_sprite( int no, void *spr_adrs ) ;
+extern void *sfa3_cell( int no ) ;
+extern void *sfa3_tile( int no ) ;	/* their tiles, by place in the frame's list */
+extern void *sfa3_buff( void ) ;	/* and where they are unpacked */
+extern int sfa3_room( int no ) ;	/* the tiles the list keeps for a sprite, whatever it is drawn with */
+
+#define SPR_MADE( w )	( ( ( w )->spr_no & SPR_NO_MASK ) >= 0x7000 )
+
+static Uint16 *spr_data( PLAYER_WORK *w )
+{
+	Uint16 *p ;
+	int no = w->spr_no & SPR_NO_MASK ;
+
+	if( no >= 0x7000 && ( p = sfa3_sprite( no, w->spr_adrs ) ) ) return p ;
+	return ( Uint16 * )( w->spr_adrs + ( ( Sint32 * )w->spr_adrs )[no] ) ;
+}
+
+static Uint8 *cell_data( PLAYER_WORK *w, Uint16 no )
+{
+	Uint8 *p ;
+
+	if( no >= 0xc000 && ( p = sfa3_cell( no ) ) ) return p ;
+	return w->cell_adrs + ( ( Sint32 * )w->cell_adrs )[no] ;
+}
+
+/*==============================================================*/
 /*			Mediums mod: Morrigan's curtain (shl03_04.c) covers	*/
 /*			the screen with 392 tiles, more than the 384 a		*/
 /*			frame has, but only a few cells over and over. The	*/
@@ -250,13 +280,25 @@ int sprite_tex_set( PLAYER_WORK *w )
 	Sint16 cw, ch ;
 	Uint32 size ;
 	int bytes, tile_size, nx, ny, tex, col, cnt, n, i, j ;
+	int made = SPR_MADE( w ), end = 0x180 ;	/* mediums mod */
+	SPR_TILE *tp ;
 
 	if( w->spr_no == -1 ) return tile_cnt ;
 	if( w->spr_no & SPR_NO_SET ) return tile_cnt ;
 	w->tile_top = tile_cnt ;
-	dst = SPR_BUFF ;
-	cache_inv( dst, 0x20000 ) ;
-	p = ( Uint16 * )( w->spr_adrs + ( ( Sint32 * )w->spr_adrs )[w->spr_no & SPR_NO_MASK] ) ;
+	if( made ){
+		/* online, one side can have the drawings and the other not: the list is kept the same for both */
+		n = sfa3_room( w->spr_no & SPR_NO_MASK ) ;
+		if( tile_cnt + n > 0x180 ) return -1 ;
+		end = tile_cnt + n ;
+		memset( tile_p, 0, n * sizeof( SPR_TILE ) ) ;
+		dst = sfa3_buff( ) ;
+	} else {
+		dst = SPR_BUFF ;
+		cache_inv( dst, 0x20000 ) ;
+	}
+	tp = made ? sfa3_tile( tile_cnt ) : tile_p ;
+	p = spr_data( w ) ;
 	cnt = *p ;
 	p = p + 1 ;
 	i = 0 ;
@@ -268,7 +310,7 @@ int sprite_tex_set( PLAYER_WORK *w )
 		}
 		if( w->col_flag == 0 ) col = ( PART( p )->attr & 0x3ff ) >> 4 ;
 		else col = ( w->col_no * 16 + PART( p )->attr & 0x3ff ) >> 4 ;
-		cell = w->cell_adrs + ( ( Sint32 * )w->cell_adrs )[PART( p )->no] ;
+		cell = cell_data( w, PART( p )->no ) ;
 		cell += 2 ;
 		cw = *cell ++ << 3 ;
 		ch = *cell ++ << 3 ;
@@ -308,15 +350,18 @@ int sprite_tex_set( PLAYER_WORK *w )
 			n = size / bytes ;
 			pos = tile_row_tbl[ny] ;
 		}
-		if( tile_cnt + n > 0x180 ) return -1 ;
+		if( tile_cnt + n > end ){
+			if( made ) break ;
+			return -1 ;
+		}
 		for( j = 0 ; j < n ; j ++ ){
 			nlSpriteChangePalette( tex, col ) ;
 			nlCommonTextureReloadA( tex, dst ) ;
-			tile_p->size = tile_size ;
-			tile_p->cnt = n - 1 ;
-			tile_p->x = *pos ++ ;
-			tile_p->y = ny - *pos ++ ;
-			tile_p ++ ;
+			tp->size = tile_size ;
+			tp->cnt = n - 1 ;
+			tp->x = *pos ++ ;
+			tp->y = ny - *pos ++ ;
+			tp ++ ;
 			tex ++ ;
 			dst += bytes ;
 		}
@@ -324,6 +369,11 @@ int sprite_tex_set( PLAYER_WORK *w )
 		p += 4 ;
 		i ++ ;
 	}
+	if( made ){
+		tp->size = 0 ;	/* the last one */
+		tile_p += end - w->tile_top ;
+		tile_cnt = end ;
+	} else tile_p = tp ;
 	return tile_cnt ;
 }
 
@@ -609,9 +659,9 @@ static int sprite_put( PLAYER_WORK *w )
 	Sint16 part_tile[128] ;	/* mediums mod: where the parts' tiles start */
 	SPR_TILE *tile_next ;
 
-	p = ( Uint16 * )( w->spr_adrs + ( ( Sint32 * )w->spr_adrs )[w->spr_no & SPR_NO_MASK] ) ;
+	p = spr_data( w ) ;
 	cnt = *p ++ ;
-	tile = &tile_buff[w->tile_top] ;
+	tile = SPR_MADE( w ) ? sfa3_tile( w->tile_top ) : &tile_buff[w->tile_top] ;	/* mediums mod */
 	tile_next = tile ;
 	if( !w->disp_ang ){
 		x0 = nlFloor( w->disp_x ) ;
@@ -635,7 +685,7 @@ static int sprite_put( PLAYER_WORK *w )
 	spr.offset_color = 0 ;
 	i = 0, total = 0 ;
 	while( cnt > i ){
-		cell = w->cell_adrs + ( ( Sint32 * )w->cell_adrs )[PART( p )->no] ;
+		cell = cell_data( w, PART( p )->no ) ;
 		if( w->ef_no == SPR_SHARE_EF && i < 128 ){	/* mediums mod: part_share */
 			if( ( j = part_share( w, p - i * 4, i ) ) >= 0 ) part_tile[i] = part_tile[j] ;
 			else {
@@ -645,6 +695,7 @@ static int sprite_put( PLAYER_WORK *w )
 			tile = &tile_buff[part_tile[i]] ;
 			spr.sprno = part_tile[i] + tile_disp_top ;
 		}
+		if( SPR_MADE( w ) && !tile->size ) break ;	/* mediums mod: no more were loaded */
 		n = tile->cnt + 1 ;
 		uv = tile->size / 32.0f ;
 		if( n + w->tile_top > 0x180 ) return -1 ;
@@ -720,7 +771,7 @@ static int sprite_put( PLAYER_WORK *w )
 		p = p + 4 ;
 		i ++ ;
 	}
-	return total ;
+	return SPR_MADE( w ) ? sfa3_room( w->spr_no & SPR_NO_MASK ) : total ;
 }
 
 /*==============================================================*/

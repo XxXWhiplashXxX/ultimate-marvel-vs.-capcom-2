@@ -37,6 +37,9 @@ void pl_change_in_set( PLAYER_WORK *pl_w );
 void pl_change_in_set2( PLAYER_WORK *pl_w );
 void pl_assist_in_set( PLAYER_WORK *pl_w );
 
+extern Uint8 mod_team_size[2] ;	/* mediums mod: mod_team.c */
+extern void pl_hyper_lvup_flash( PLAYER_WORK *pl_w ) ;
+
 /* tables by character, kept with the character data */
 extern Uint16 cmd_atck_sw_tbl[];		/* the buttons of its down-forward attack */
 extern Sint16 change_in_ofs_tbl[][3];	/* how far in a partner lands, by pl_personal */
@@ -185,11 +188,12 @@ static int rapid_ok( PLAYER_WORK *pl_w )
 {
 	if( pl_w->cpu_flag || pl_w->pl_stance == STANCE_AIR ) return 0 ;
 	if( !mod_switch( pl_w->pl_no, MOD_SW_RAPID ) ) return 0 ;
+	/* mediums mod: Cyclops's ultimate lights have their own repeats (s_pl06.c) */
+	if( pl_w->pl_type == PL_CYCLOPS ) return !mod_ultimate( PL_CYCLOPS ) ;
 	switch( pl_w->pl_type ){
 	case PL_MORRIGAN :
 	case PL_ANAKARIS :
 	case PL_STRIDER :
-	case PL_CYCLOPS :
 	case PL_WOLVERINE :
 	case PL_PSYLOCKE :
 	case PL_ROGUE :
@@ -1523,9 +1527,11 @@ void pl_change_in_set( PLAYER_WORK *pl_w )
 /****************************************************************/
 /*			The same, one step in								*/
 /****************************************************************/
-/* mediums mod: Morrigan's third assist and counter is her command grab, so she lands in front, as for her Shadow Blade */
+/* mediums mod: Morrigan's third assist and counter is her command grab, so she lands in front, as for her Shadow Blade;
+   Shuma-Gorath's is a throw too */
 static int mori_grab_ck( PLAYER_WORK *pl_w )
 {
+	if( pl_w->pl_type == PL_SHUMA_GORATH && pl_w->pl_personal == 2 && mod_ultimate( PL_SHUMA_GORATH ) ) return 1 ;	/* Devitalization */
 	return pl_w->pl_type == PL_MORRIGAN && pl_w->pl_personal == 2 && mod_ultimate( PL_MORRIGAN ) ;
 }
 
@@ -2183,6 +2189,60 @@ void pl_wait_com_ck( PLAYER_WORK *pl_w )
 	if( !( vs_sys_work.ctrl_flag & CTRL_WALK ) && !pl_w->team_no ) mod_com_ck( pl_w ) ;	/* mediums mod */
 }
 
+/*==============================================================*/
+/*			A character alone (TEAM SIZE 1) cancels its hyper	*/
+/*			combo into another of its own, up to three in a		*/
+/*			chain as a team's									*/
+/*==============================================================*/
+static void solo_hyper_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->routine_1 != PL_NORM ) return ;
+	if( vs_sys_work.hyper_cnt[pl_w->pl_no] >= 3 ) return ;
+	{	/* asked as a waiting partner would be: standing, free to start one */
+		Uint8 act = pl_w->act_st, r1 = pl_w->routine_1, stance = pl_w->pl_stance ;
+		Uint8 sp = pl_w->sp_ng_timer, ng = pl_w->atck_ng_timer ;
+		Uint32 cg = pl_w->cg_atck_flag ;
+		Float y = pl_w->pos.y ;
+		int ok ;
+
+		pl_w->act_st = N_STAND ;
+		pl_w->routine_1 = PL_NORM ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->sp_ng_timer = pl_w->atck_ng_timer = 0 ;
+		pl_w->cg_atck_flag = 0 ;
+		pl_w->pos.y = pl_w->ground_y ;
+		ok = ( ( int (*)( PLAYER_WORK * ) )pl_w->pl_tbl[TBL_DELAY_CK] )( pl_w ) ;
+		pl_w->act_st = act ;
+		pl_w->routine_1 = r1 ;
+		pl_w->pl_stance = stance ;
+		pl_w->sp_ng_timer = sp ;
+		pl_w->atck_ng_timer = ng ;
+		pl_w->cg_atck_flag = cg ;
+		pl_w->pos.y = y ;
+		if( !ok ) return ;
+	}
+	pl_w->dm_flag = 0 ;
+	pl_w->catch_ng_timer = 3 ;
+	/* drops to the ground, where a partner would arrive, and starts it there */
+	pl_w->delay_flag = 0 ;
+	pl_w->delay_timer = 0 ;
+	pl_w->hit_stop = 0 ;
+	pl_w->fly_flag = 0 ;
+	pl_w->rot[2] = 0 ;
+	pl_w->scale = pl_w->pl_scale ;
+	pl_w->alpha = 1.0f ;
+	pl_w->spd.x = pl_w->spd.y = 0.0f ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->acc.y = -DOT_Y( 0.75f ) ;
+	pl_dir_set( pl_w ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	act_st_set( pl_w, N_CHANGE ) ;
+	pl_w->change_type = 8 ;			/* as a partner's in a hyper combo switch */
+	pl_w->team_type = 6 ;			/* counted and scaled as the chain's next */
+	pl_hyper_lvup_flash( pl_w ) ;	/* the pause, the portrait and the background */
+}
+
 /****************************************************************/
 /*			During a hyper combo, the next partner may join		*/
 /*			in with a delayed hyper combo of its own			*/
@@ -2194,6 +2254,14 @@ void pl_delay_hyper_ck( PLAYER_WORK *pl_w )
 	if( pl_w->act_st != N_SUPER ) return ;
 	if( pl_w->change_req ) return ;
 	if( vs_sys_work.ctrl_flag & CTRL_WALK ) return ;
+	if( pl_w->routine_1 == PL_CATCH ){	/* mediums mod: no hyper combo switch out of a throw, team or alone */
+		pl_w->delay_flag = 0 ;
+		return ;
+	}
+	if( mod_team_size[pl_w->pl_no] == 1 ){	/* mediums mod */
+		solo_hyper_ck( pl_w ) ;
+		return ;
+	}
 	ew = vs_sys_work.team_w[pl_w->pl_no][1] ;
 	if( !( vs_sys_w->hyper_bit[ew->pl_no] & 1 << ew->work_no / 2 ) && !ew->be_flag && ew->vital_new > 0
 	 && !ew->vital_red_wait ){

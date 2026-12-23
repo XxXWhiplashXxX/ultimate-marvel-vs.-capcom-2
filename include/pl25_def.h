@@ -13,7 +13,7 @@ typedef struct PL25_LOCAL_W {
 	Uint8	flame_cnt;	/* 04: frames to the next flame, in fours */
 	Uint8	flame_no;	/* 05: the next flame's number, 0 to 3 */
 	Uint8	shot_flag;	/* 06: a fireball is on the screen */
-	Uint8	unk_07;
+	Uint8	med_flag;		/* 07: mediums mod: the special is the medium one */
 	Sint16	float_timer;	/* 08: frames of float left */
 } PL25_LOCAL_W;
 #define PL25_LW( pl )	( ( PL25_LOCAL_W * )( pl )->tlocal )

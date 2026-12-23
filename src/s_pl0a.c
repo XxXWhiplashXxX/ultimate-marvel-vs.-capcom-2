@@ -1937,6 +1937,7 @@ static void sugah_wait( PLAYER_WORK *pl_w )
 		ofs.x = -DOT_X( 17.0f ) ;
 		ofs.y = DOT_Y( 81.0f ) ;
 		pl_hyper_start( pl_w, &ofs, 1 ) ;
+		pl_w->delay_flag = 0 ;	/* mediums mod: a throw, no switch out of it */
 	}
 }
 

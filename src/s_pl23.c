@@ -22,7 +22,41 @@
 typedef struct PL23_LOCAL_W {
 	Uint8	buraiken_hit;	/* 0: sp_buraiken has landed its first hit */
 	Uint8	kouryuu_cnt;	/* 1: counts the uppercuts; every fourth uses the other arm */
+	Uint8	med_flag;	/* 2: mediums mod: this special is the medium one */
 } PL23_LOCAL_W;
+
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+
+/* mediums mod: a player's own moves from the older games */
+static int dan_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_DAN ) ;
+}
+
+/* is the special just asked for the medium one? MP or MK without the light button (PL_SW as com_sw_set left it) */
+static void dan_med_set( PLAYER_WORK *pl_w )
+{
+	PL23_LOCAL_W *lw = ( PL23_LOCAL_W * )pl_w->tlocal ;
+	Uint16 sw ;
+
+	lw->med_flag = 0 ;
+	if( !dan_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) lw->med_flag = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else lw->med_flag = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* is this special the medium one? (shl23_00.c asks too) */
+int dan_med( PLAYER_WORK *pl_w )
+{
+	return !pl_w->atck_level && ( ( PL23_LOCAL_W * )pl_w->tlocal )->med_flag ;
+}
+
+/* the buttons that throw: the heavies, and the mediums as in the older game */
+static int dan_catch_sw( PLAYER_WORK *pl_w )
+{
+	return pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && dan_own( pl_w ) ) ;
+}
 
 void pl23_main( PLAYER_WORK *pl_w );
 void pl23_com_ck( PLAYER_WORK *pl_w );
@@ -107,6 +141,7 @@ static Uint8 otoko_ck( PLAYER_WORK *pl_w );
 static Uint8 shinkuu_ck( PLAYER_WORK *pl_w );
 static Uint8 rekka_ck( PLAYER_WORK *pl_w );
 static Uint8 buraiken_ck( PLAYER_WORK *pl_w );
+static Uint8 jburaiken_ck( PLAYER_WORK *pl_w );	/* mediums mod */
 static Uint8 kouryuu_ck( PLAYER_WORK *pl_w );
 static Uint8 gadou_ck( PLAYER_WORK *pl_w );
 static Uint8 danku_ck( PLAYER_WORK *pl_w );
@@ -144,6 +179,7 @@ void pl23_com_ck( PLAYER_WORK *pl_w )
 	if( shinkuu_ck( pl_w ) ) return ;
 	if( rekka_ck( pl_w ) ) return ;
 	if( buraiken_ck( pl_w ) ) return ;
+	if( jburaiken_ck( pl_w ) ) return ;	/* mediums mod */
 	if( kouryuu_ck( pl_w ) ) return ;
 	if( densetsu_ck( pl_w ) ) return ;
 	if( zenten_ck( pl_w ) ) return ;
@@ -216,10 +252,27 @@ static Uint8 buraiken_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			mediums mod: ULTIMATE's air Hisshou Buraiken, which	*/
+/*			the arcade has and never asks for					*/
+/*==============================================================*/
+static Uint8 jburaiken_ck( PLAYER_WORK *pl_w )
+{
+	if( !dan_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_jburaiken, &pl_w->com_w11 ) ) return 0 ;
+	if( !*pl_w->gauge_level ) return 0 ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl23_sp_jburaiken ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
 static Uint8 kouryuu_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_kouryuu, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	dan_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl23_sp_kouryuu ;
@@ -232,6 +285,7 @@ static Uint8 gadou_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_gadou, &pl_w->com_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	dan_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl23_sp_gadou ;
@@ -244,6 +298,7 @@ static Uint8 danku_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_danku, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	dan_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl23_sp_danku ;
@@ -260,6 +315,7 @@ static Uint8 jdanku_ck( PLAYER_WORK *pl_w )
 	if( pl_w->jump_com_cnt ) return 0 ;
 	pl_w->jump_com_cnt ++ ;
 	com_sw_set( pl_w, &pl_w->com_w10 ) ;
+	dan_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl23_sp_jdanku ;
@@ -309,6 +365,7 @@ static Uint8 sign_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_sign, &pl_w->com_w9 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w9 ) ;
+	dan_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl23_sp_sign ;
@@ -324,6 +381,11 @@ int pl23_delay_ck( PLAYER_WORK *pl_w )
 {
 	if( shinkuu_delay_ck( pl_w ) || rekka_delay_ck( pl_w ) || buraiken_delay_ck( pl_w )
 	 || otoko_delay_ck( pl_w ) || densetsu_delay_ck( pl_w ) ) return 1 ;
+	/* mediums mod: the air rush cancels an air normal that has hit, as the other supers do theirs */
+	if( dan_own( pl_w ) && com_nml_ck( pl_w, com_jburaiken, &pl_w->com_w11 ) && *pl_w->gauge_level ){
+		pl_w->delay_sp_type = pl23_sp_jburaiken ;
+		return 1 ;
+	}
 	return 0 ;
 }
 
@@ -1325,7 +1387,7 @@ static void gadou_init( PLAYER_WORK *pl_w )
 		pl_w->atck_no = pl23_at_gadou_h ;
 		HIT_RESET( pl_w ) ;
 	} else {
-		pl_w->atck_no = pl_w->atck_level + 48 ;
+		pl_w->atck_no = dan_med( pl_w ) ? pl23_at_gadou_m : pl_w->atck_level + 48 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 	pl_char_set( pl_w, Char_Special, 0 ) ;
@@ -1380,7 +1442,15 @@ static void kouryuu_init( PLAYER_WORK *pl_w )
 	pl_dir_set( pl_w ) ;
 	pl_gauge_add( pl_w, 13 ) ;
 	pl_sp_ef_set( pl_w ) ;
-	if( pl_w->atck_level == 0 ){
+	if( dan_med( pl_w ) ){	/* mediums mod: the older game's medium */
+		pl_w->atck_no = pl_w->team_type == 3 ? pl23_at_kouryuu_counter : pl23_at_kouryuu_m ;
+		pl_w->hit_flag = pl_w->atck_attr = 0 ;
+		pl_w->unk_1c4 = 0 ;
+		vs_sys_w->atck_cnt[pl_w->pl_no] ++ ;
+		pl_w->spd.x = -DOT_X( 4.0f ) ;
+		pl_w->acc.x = acc ;
+		pl_w->spd.y = DOT_Y( 12.0f ) ;
+	} else if( pl_w->atck_level == 0 ){
 		pl_w->atck_no = pl23_at_kouryuu_l ;
 		pl_w->hit_flag = pl_w->atck_attr = 0 ;
 		pl_w->unk_1c4 = 0 ;
@@ -1417,6 +1487,7 @@ static void kouryuu_init( PLAYER_WORK *pl_w )
 		pl_char_set( pl_w, Char_Special, kouryuu_char[pl_w->atck_level + 2] ) ;
 		pl_color_set( pl_w, 8 ) ;
 	}
+	if( dan_med( pl_w ) ) pl_char_set( pl_w, Char_Special, lw->kouryuu_cnt ? 4 : 38 ) ;	/* mediums mod */
 }
 
 /*--------------------------------------------------------------*/
@@ -1482,6 +1553,9 @@ static const Float danku_spd[2][4] = {
 	{ -DOT_X( 5.0f ), 0.0f, 7.5f, -0.3348214f },
 } ;
 
+/* mediums mod: the medium's, as in Marvel Super Heroes vs. Street Fighter */
+static const Float danku_spd_m[4] = { -DOT_X( 4.0f ), 0.0f, DOT_Y( 3.0f ), -DOT_Y( 0.171875f ) } ;
+
 static void danku_init( PLAYER_WORK *pl_w );
 static void danku_start( PLAYER_WORK *pl_w );
 static void danku_jump( PLAYER_WORK *pl_w );
@@ -1506,7 +1580,7 @@ static void danku_init( PLAYER_WORK *pl_w )
 	pl_dir_set( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
 	pl_gauge_add( pl_w, 13 ) ;
-	pl_char_set( pl_w, Char_Special, !pl_w->atck_level ? 6 : 8 ) ;
+	pl_char_set( pl_w, Char_Special, dan_med( pl_w ) ? 7 : !pl_w->atck_level ? 6 : 8 ) ;	/* mediums mod */
 }
 
 /*--------------------------------------------------------------*/
@@ -1518,7 +1592,7 @@ static void danku_start( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type >= 0 ){
 		pl_w->routine_2 ++ ;
 		pl_air_set( pl_w ) ;
-		spd = danku_spd[pl_w->atck_level] ;
+		spd = dan_med( pl_w ) ? danku_spd_m : danku_spd[pl_w->atck_level] ;	/* mediums mod */
 		pl_w->spd.x = *spd++ ;
 		pl_w->acc.x = *spd++ ;
 		pl_w->spd.y = *spd++ ;
@@ -1540,7 +1614,7 @@ static void danku_jump( PLAYER_WORK *pl_w )
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_flag1 ){
 		if( pl_w->team_type == 3 ){
-			pl_w->atck_no = pl_w->cg_flag1 + 28 ;
+			pl_w->atck_no = pl_w->cg_flag1 + ( dan_med( pl_w ) ? 30 : 28 ) ;	/* mediums mod: the counter's rows */
 			HIT_RESET( pl_w ) ;
 		} else {
 			pl_w->atck_no = pl_w->cg_flag1 ;
@@ -1552,7 +1626,7 @@ static void danku_jump( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		pl_w->pos.y = pl_w->ground_y ;
 		pl_w->pl_stance = STANCE_CROUCH ;
-		pl_char_set( pl_w, Char_Special, !pl_w->atck_level ? 40 : 42 ) ;
+		pl_char_set( pl_w, Char_Special, dan_med( pl_w ) ? 41 : !pl_w->atck_level ? 40 : 42 ) ;	/* mediums mod */
 		pl_land_ef_set( pl_w ) ;
 	}
 }
@@ -1592,7 +1666,8 @@ static void jdanku_init( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_gauge_add( pl_w, 13 ) ;
-	if( !pl_w->atck_level ) pl_char_set( pl_w, Char_Special, 44 ) ;
+	if( dan_med( pl_w ) ) pl_char_set( pl_w, Char_Special, 9 ) ;	/* mediums mod: two kicks, put there by mod_moves.c */
+	else if( !pl_w->atck_level ) pl_char_set( pl_w, Char_Special, 44 ) ;
 	else pl_char_set( pl_w, Char_Special, 45 ) ;
 	pl_w->pl_stance = STANCE_AIR ;
 }
@@ -1606,7 +1681,7 @@ static void jdanku_start( PLAYER_WORK *pl_w )
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type >= 0 ){
 		pl_w->routine_2 ++ ;
-		spd = danku_spd[pl_w->atck_level] ;
+		spd = dan_med( pl_w ) ? danku_spd_m : danku_spd[pl_w->atck_level] ;	/* mediums mod */
 		if( pl_w->jump_dir < 0 ){
 			if( pl_w->disp_dir ) rev = 1 ;
 			else rev = 0 ;
@@ -1634,7 +1709,7 @@ static void jdanku_jump( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		pl_w->pos.y = pl_w->ground_y ;
 		pl_w->pl_stance = STANCE_CROUCH ;
-		pl_char_set( pl_w, Char_Special, !pl_w->atck_level ? 40 : 42 ) ;
+		pl_char_set( pl_w, Char_Special, dan_med( pl_w ) ? 41 : !pl_w->atck_level ? 40 : 42 ) ;	/* mediums mod */
 		pl_land_ef_set( pl_w ) ;
 	} else if( pl_char_move( pl_w ) < 0 ) pl_jump_ret( pl_w ) ;
 	else if( pl_w->cg_flag1 ){
@@ -2408,9 +2483,20 @@ static void jburaiken_init( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
+	{	/* mediums mod: whoever he is already comboing in the air is held from the start, so they can't drop out before
+		   the first kick */
+		PLAYER_WORK *em = pl_w->target_w ;
+		Float dx = em->pos.x - pl_w->pos.x, dy = em->pos.y - pl_w->pos.y ;
+
+		( ( PL23_LOCAL_W * )pl_w->tlocal )->buraiken_hit =
+			em->routine_1 == PL_DAMAGE && em->pl_stance == STANCE_AIR && !em->chain_no && !em->team_no && !ABYSS_CK( em )
+			&& dx < DOT_X( 120.0f ) && dx > -DOT_X( 120.0f ) && dy < DOT_Y( 100.0f ) && dy > -DOT_Y( 100.0f ) ;
+	}
 	pl_w->atck_no = pl23_at_jburaiken ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Super, 4 ) ;
+	/* mediums mod: the air animations ask for no sounds, so the ground one's voice and Dankuukyaku's kick are played */
+	pl_voice_req( pl_w, 11 ) ;
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
@@ -2432,23 +2518,50 @@ static void jburaiken_wait( PLAYER_WORK *pl_w )
 		ofs.z = 0.0f ;
 		pl_hyper_start( pl_w, &ofs, 1 ) ;
 		pl_w->timer0 = 10 ;
+		/* mediums mod: a small leap as Dankuukyaku starts */
+		pl_w->spd.y = DOT_Y( 2.5f ) ;
+		pl_w->acc.y = -DOT_Y( 0.171875f ) ;
 	}
 }
 
 /*--------------------------------------------------------------*/
 static void jburaiken_hit( PLAYER_WORK *pl_w )
 {
+	PL23_LOCAL_W *lw = ( PL23_LOCAL_W * )pl_w->tlocal ;
+	PLAYER_WORK *em = pl_w->target_w ;
+	Float fwd = pl_w->disp_dir ? 1.0f : -1.0f ;
+
+	pl_w->delay_timer = 2 ;	/* mediums mod: the super's background for the whole rush, as the ground one */
+	pl_w->hyper_bg_tm = 5 ;
 	pl_char_move( pl_w ) ;
+	/* mediums mod: as the ground rush, he stays put and holds whoever he has hit beside him, in the air with him if
+	   they are in the air, so that it combos out of an air rave */
+	if( pl_w->hit_flag && pl_w->em_w == em && !em->chain_no && !em->team_no && !ABYSS_CK( em ) ) lw->buraiken_hit = 1 ;
+	if( lw->buraiken_hit ){
+		em->pos.x = pl_w->pos.x + fwd * DOT_X( 64.0f ) ;
+		if( em->pl_stance == STANCE_AIR ) em->pos.y = pl_w->pos.y ;
+	}
+	pl_w->pos.y += pl_w->spd.y ;	/* up to the top of the leap, then level */
+	pl_w->spd.y += pl_w->acc.y ;
+	if( pl_w->spd.y <= 0.0f ) pl_w->spd.y = pl_w->acc.y = 0.0f ;
+	/* mediums mod: the animation asks for each hit with cg_flag1, as the older game reads it; this waited on cg_prm, which
+	   is never set, and the arcade never gets here */
+	if( pl_w->cg_flag1 ){ pl_w->cg_prm = pl_w->cg_flag1 ; pl_w->cg_flag1 = 0 ; }
 	if( pl_w->cg_prm ){
 		pl_w->atck_no = pl_w->cg_prm ;
 		HIT_RESET( pl_w ) ;
 		pl_w->cg_prm = 0 ;
+		/* mediums mod: the ground rush's shout as this one starts, then a kick's sound each time */
+		pl_voice_req( pl_w, pl_w->timer0 == 10 ? 20 : 22 ) ;
 		pl_w->timer0 -- ;
 		if( pl_w->timer0 <= 0 ){
 			pl_w->routine_2 ++ ;
 			pl_w->atck_no = pl23_at_jburaiken_last ;
 			HIT_RESET( pl_w ) ;
 			pl_char_set( pl_w, Char_Super, 5 ) ;
+			pl_voice_req( pl_w, 21 ) ;	/* mediums mod: the ground one's last shout */
+			pl_w->spd.y = 0.0f ;
+			pl_w->acc.y = 0.0f ;
 		}
 	}
 }
@@ -2487,7 +2600,10 @@ static void sign_init( PLAYER_WORK *pl_w )
 	pl_w->atck_no = pl23_at_sign ;
 	HIT_RESET( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
-	if( !pl_w->atck_level ){
+	if( dan_med( pl_w ) ){	/* mediums mod */
+		pl_char_set( pl_w, Char_Special, 26 ) ;
+		pl_w->timer0 = 30 ;
+	} else if( !pl_w->atck_level ){
 		pl_char_set( pl_w, Char_Special, 25 ) ;
 		pl_w->timer0 = 10 ;
 	} else {
@@ -2503,7 +2619,9 @@ static void sign_keep( PLAYER_WORK *pl_w )
 	pl_w->timer0 -- ;
 	if( pl_w->timer0 <= 0 ){
 		pl_w->routine_2 ++ ;
-		if( pl_w->atck_level == 0 ){
+		if( dan_med( pl_w ) ){	/* mediums mod */
+			pl_char_set( pl_w, Char_Special, pl_w->disp_dir ? 32 : 29 ) ;
+		} else if( pl_w->atck_level == 0 ){
 			if( pl_w->disp_dir ) pl_char_set( pl_w, Char_Special, 31 ) ;
 			else pl_char_set( pl_w, Char_Special, 28 ) ;
 		} else {
@@ -2764,14 +2882,14 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && dan_catch_sw( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && dan_catch_sw( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
@@ -2793,7 +2911,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && dan_catch_sw( pl_w ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -3047,6 +3165,14 @@ void	pl23_sp_assist( PLAYER_WORK *pl_w )
 		break ;
 	}
 	pl_w->atck_level = 1 ;
+	if( dan_own( pl_w ) ){	/* mediums mod: medium Dankuukyaku, Kouryuuken and Premium Sign */
+		PL23_LOCAL_W *lw = ( PL23_LOCAL_W * )pl_w->tlocal ;
+
+		if( !pl_w->pl_personal ) pl_w->pl_sp_type = pl23_sp_danku ;
+		else if( pl_w->pl_personal == 2 ) pl_w->pl_sp_type = pl23_sp_sign ;
+		pl_w->atck_level = 0 ;
+		lw->med_flag = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3067,6 +3193,14 @@ void	pl23_sp_zero( PLAYER_WORK *pl_w )
 		break ;
 	}
 	pl_w->atck_level = 1 ;
+	if( dan_own( pl_w ) ){	/* mediums mod: medium Dankuukyaku, Kouryuuken and Premium Sign */
+		PL23_LOCAL_W *lw = ( PL23_LOCAL_W * )pl_w->tlocal ;
+
+		if( !pl_w->pl_personal ) pl_w->pl_sp_type = pl23_sp_danku ;
+		else if( pl_w->pl_personal == 2 ) pl_w->pl_sp_type = pl23_sp_sign ;
+		pl_w->atck_level = 0 ;
+		lw->med_flag = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

@@ -3190,6 +3190,7 @@ static void black_move( PLAYER_WORK *pl_w )
 		ofs.y = 120.0f ;
 		if( !lw->hyper_timer ) pl_hyper_start( pl_w, &ofs, 3 ) ;
 		else pl_hyper_start( pl_w, &ofs, 0 ) ;
+		pl_w->delay_flag = 0 ;	/* mediums mod: the level 3, free or not */
 		pl_w->spd.x = pl_w->pl_dir ? 20.0f : -20.0f ;
 		pl_w->acc.x = pl_w->pl_dir ? -DOT_X( 0.375f ) : DOT_X( 0.375f ) ;
 	}

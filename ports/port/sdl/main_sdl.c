@@ -1657,6 +1657,161 @@ void* host_try_calloc(size_t n, size_t size) {
     return calloc(n, size);
 }
 
+/* mediums mod: the first run asks for the two other games' sets the mod takes things from, and copies each into the
+   roms folder beside the game. Asked once (extra_roms in mvc2.cfg); not where there is no file window. */
+#if defined(MVC2_SDL3) && !defined(__ANDROID__)
+static const struct {
+    const char* file;
+    const char* game;
+    const char* gives;
+} extras[EXTRA_ROMS] = {
+    { "mvsc.zip", "the first Marvel vs. Capcom", "the piano and voice of Morrigan's Eternal Slumber" },
+    { "sfa3.zip", "Street Fighter Alpha 3", "M. Bison's psycho waves and auras, and the leap of Sakura Otoshi" },
+};
+
+static SDL_AtomicInt picked;    /* 0 the file window is open, 1 a file, 2 none, 3 no file window */
+static char picked_path[2000];
+
+static void SDLCALL file_picked(void* data, const char* const* list, int filter) {
+    (void)data;
+    (void)filter;
+    if (list == NULL) {
+        host_log("file window: %s", SDL_GetError());
+        SDL_SetAtomicInt(&picked, 3);
+        return;
+    }
+    if (list[0] == NULL) {
+        SDL_SetAtomicInt(&picked, 2);
+        return;
+    }
+    snprintf(picked_path, sizeof picked_path, "%s", list[0]);
+    SDL_SetAtomicInt(&picked, 1);
+}
+
+static void extra_page(const char* text) {
+    int i, y;
+    for (i = 0; i < RD_WIDTH * RD_HEIGHT; i++) {
+        frame[i] = 0xFF101830u;
+    }
+    y = draw_wrapped(16, 16, 100, "ULTIMATE MARVEL VS. CAPCOM 2", 0xFFFFE040u);
+    draw_wrapped(16, y + 12, 100, text, 0xFFFFFFFFu);
+    SDL_UpdateTexture(screen, NULL, frame, RD_WIDTH * 4);
+    show(screen);
+}
+
+/* the file window, until it is shut: 1 a file, 2 none, 3 no file window, 0 the game is being closed */
+static int choose_file(const char* file) {
+    static const SDL_DialogFileFilter filter[] = { { "Zip files", "zip" }, { "All files", "*" } };
+    char text[200];
+    snprintf(text, sizeof text, "CHOOSE %s IN THE FILE WINDOW.", file);
+    SDL_SetAtomicInt(&picked, 0);
+    SDL_ShowOpenFileDialog(file_picked, NULL, window, filter, 2, NULL, false);
+    while (SDL_GetAtomicInt(&picked) == 0) {
+        SDL_Event e;
+        extra_page(text);
+        diag_turn();
+        while (SDL_PollEvent(&e)) {
+            input_event(&e);
+            if (!window_key(&e) && e.type == SDL_EVENT_QUIT) {
+                return 0;
+            }
+        }
+        SDL_Delay(16);
+    }
+    return SDL_GetAtomicInt(&picked);
+}
+
+/* the chosen file copied in, if it is the set asked for. A file of that name already there is kept as .old */
+static int take_extra(int which) {
+    char name[40], to[1100], part[1110], old[1110];
+    NAOMI_ZIP* z;
+    int had;
+    snprintf(name, sizeof name, "roms/%s", extras[which].file);
+    snprintf(to, sizeof to, "%s", host_save_path(name));
+    snprintf(part, sizeof part, "%s.new", to);
+    snprintf(old, sizeof old, "%s.old", to);
+    SDL_CreateDirectory(host_save_path("roms"));
+    if (!SDL_CopyFile(picked_path, part)) {
+        host_log("%s: not copied: %s", extras[which].file, SDL_GetError());
+        SDL_RemovePath(part);
+        return 0;
+    }
+    had = SDL_GetPathInfo(to, NULL) && SDL_RenamePath(to, old);
+    if (!SDL_RenamePath(part, to)) {
+        host_log("%s: not copied: %s", extras[which].file, SDL_GetError());
+        return 0;
+    }
+    if ((z = extra_rom_open(which)) != NULL) {
+        naomi_zip_close(z);
+        host_log("%s: copied into the roms folder", extras[which].file);
+        return 1;
+    }
+    SDL_RemovePath(to);     /* not the set: the copy is not left behind */
+    if (had) {
+        SDL_RenamePath(old, to);
+    }
+    return 0;
+}
+
+/* 0 when the game was closed meanwhile */
+static int ask_extra_roms(void) {
+    int which, asked = 0;
+    if (config_get("extra_roms") != NULL) {
+        return 1;
+    }
+    for (which = 0; which < EXTRA_ROMS; which++) {
+        static const SDL_MessageBoxButtonData buttons[] = {
+            { SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, "Choose file..." },
+            { SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Skip" },
+        };
+        const char* wrong = "";
+        NAOMI_ZIP* z = extra_rom_open(which);
+        if (z != NULL) {
+            naomi_zip_close(z);
+            continue;
+        }
+        for (;;) {
+            char text[900];
+            SDL_MessageBoxData box = { SDL_MESSAGEBOX_INFORMATION, window, "Ultimate Marvel vs. Capcom 2", text,
+                                       2, buttons, NULL };
+            int chosen = 0, got;
+            snprintf(text, sizeof text,
+                     "%sDo you have %s (%s)?\n\nIt is optional. The mod takes %s from it, which MvC2 doesn't have. "
+                     "The game copies it into its roms folder.\n\nThis is only asked once. You can also put the file "
+                     "in the roms folder yourself at any time.",
+                     wrong, extras[which].file, extras[which].game, extras[which].gives);
+            extra_page("");
+            asked = 1;
+            if (!SDL_ShowMessageBox(&box, &chosen) || chosen != 1) {
+                break;
+            }
+            got = choose_file(extras[which].file);
+            if (got == 0) {
+                return 0;
+            }
+            if (got == 2) {
+                wrong = "";
+                continue;
+            }
+            if (got == 3) {
+                SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Ultimate Marvel vs. Capcom 2",
+                                         "The file window could not be opened. Put the file in the game's roms folder "
+                                         "instead.", window);
+                break;
+            }
+            if (take_extra(which)) {
+                break;
+            }
+            wrong = "That file could not be used: it isn't the set the mod reads, or it couldn't be copied.\n\n";
+        }
+    }
+    if (asked) {
+        config_set("extra_roms", "asked");
+    }
+    return 1;
+}
+#endif
+
 /* why the game stops: on stderr, and in a box where nobody would read that */
 static void stop_box(const char* text) {
     host_log("%s", text);
@@ -1758,6 +1913,11 @@ int main(int argc, char** argv) {
         stop_box(text);
         return 1;
     }
+#if defined(MVC2_SDL3) && !defined(__ANDROID__)
+    if (!test_run && !ask_extra_roms()) {
+        return 0;
+    }
+#endif
     if (frames_left < 0 || getenv("MVC2_FL_AUDIO")) {
         sdl_audio_open();
     }

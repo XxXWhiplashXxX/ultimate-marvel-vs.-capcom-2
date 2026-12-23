@@ -1,5 +1,6 @@
 /* The damage code: a player struck or guarding, the damage and stun a hit does, the gauge it
    gives, the knock-back and the reactions, the hit marks, and the vital and armour helpers. */
+#include "pl22_def.h"
 #include "player.h"
 #include "vec.h"
 #include "nl.h"
@@ -1723,6 +1724,30 @@ static void dm_blow_spd_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 		return ;
 	}
 	hd = dm_w->hit_data_adrs ;
+	/* mediums mod: Sakura Otoshi knocks them away as fast as in Street Fighter Alpha 3 */
+	if( at_w->load_type == PL_SAKURA && hd == &at_w->hit_data_tbl[pl22_at_otoshi] ){
+		blow_spd_fix( dm_w, no ) ;
+		if( PL22_LW( at_w )->oto_cnt < 3 ){	/* the first two carry them along under her, so all three strikes can combo */
+			Float x = at_w->spd.x < 0.0f ? -at_w->spd.x : at_w->spd.x ;
+			Float dx = dm_w->pos.x - at_w->pos.x, dy = at_w->pos.y - dm_w->pos.y ;
+
+			/* struck from high up, as out of a jump: they come to where the next strike reaches */
+			if( dx < 0.0f ) dx = -dx ;
+			dx = ( DOT_X( 54.0f ) - dx ) / 18.0f ;
+			dy = ( dy - DOT_Y( 40.0f ) ) / 18.0f ;
+			x += DOT_X( 2.0f ) ;
+			x += dx ;
+			dm_w->back_spd_x = dm_w->back_spd_x < 0.0f ? -x : x ;
+			dm_w->back_spd_y = DOT_Y( 5.5f ) ;
+			if( dy > 0.0f ) dm_w->back_spd_y += dy ;
+			dm_w->acc.y = -DOT_Y( 0.375f ) ;
+			return ;
+		}
+		dm_w->back_spd_x = dm_w->back_spd_x < 0.0f ? -DOT_X( 6.0f ) : DOT_X( 6.0f ) ;
+		dm_w->back_spd_y = DOT_Y( 4.0f ) ;
+		dm_w->acc.y = -DOT_Y( 0.34375f ) ;
+		return ;
+	}
 	if( hd->damage_type & NO_VEC ){
 		blow_spd_fix( dm_w, no ) ;
 		return ;

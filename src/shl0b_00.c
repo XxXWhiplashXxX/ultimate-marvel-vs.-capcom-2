@@ -27,6 +27,10 @@ static SHL0B_00_HIT shl0b_00_hit_tbl[] = {
 	{ 70, 116, 86, 9, 0 }, { 70, 96, 128, 9, 3 }, { 71, 104, 50, 7, -3 },
 } ;
 
+/* mediums mod: the rows with ULTIMATE on. The first Marvel vs. Capcom's throws in the air have their own */
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+static const Uint8 shl0b_00_mod_row[6] = { 0x46, 0x47, 0x47, pl0b_at_shield_air, pl0b_at_shield_air_h, pl0b_at_shield_air_h } ;
+
 static void shl0b_00_main( PLAYER_WORK *ew );
 
 /****************************************************************/
@@ -389,6 +393,7 @@ static void shl0b_00_hit_set( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw, Uint8 no )
 	Sint16 x, y, spd_x, spd_y ;
 
 	ew->atck_no = shl0b_00_hit_tbl[no].atck_no ;
+	if( mod_ultimate( PL_CAPTAIN_AMERICA ) ) ew->atck_no = shl0b_00_mod_row[no] ;	/* mediums mod */
 	HIT_RESET( ew ) ;
 	x = shl0b_00_hit_tbl[no].x ;
 	y = shl0b_00_hit_tbl[no].y ;
@@ -502,16 +507,6 @@ static void shl0b_00_throw_catch_end( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw )
 	shl0b_00_throw_end( ew, lw ) ;
 }
 
-/*==============================================================*/
-static void shl0b_00_throw_scr_end( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw )
-{
-	if( !shl0b_00_scr_ck( ew, lw ) ){
-		hit_work_set( ew ) ;
-		shl0b_00_disp_ck( ew, lw ) ;
-	}
-	shl0b_00_throw_end( ew, lw ) ;
-}
-
 /*--------------------------------------------------------------*/
 static void shl0b_00_throw_low_fly( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw )
 {
@@ -528,7 +523,12 @@ static void shl0b_00_throw_low_fly( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw )
 	ew->spd.x += ew->acc.x ;
 	ew->pos.y += ew->spd.y ;
 	ew->spd.y += ew->acc.y ;
-	shl0b_00_throw_scr_end( ew, lw ) ;
+	if( shl0b_00_scr_ck( ew, lw ) ){	/* mediums mod: it flies on until the screen's edge; the original always ended it here */
+		shl0b_00_throw_end( ew, lw ) ;
+		return ;
+	}
+	hit_work_set( ew ) ;
+	shl0b_00_disp_ck( ew, lw ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -549,13 +549,18 @@ static void shl0b_00_throw_low_fall( register PLAYER_WORK *ew, SHL0B_00_LOCAL_W 
 	ew->spd.x += ew->acc.x ;
 	ew->pos.y += ew->spd.y ;
 	ew->spd.y += ew->acc.y ;
-	if( pl_w->ground_y + 0.20089285f > ew->pos.y ){
-		ew->pos.y = pl_w->ground_y + 0.20089285f ;
+	if( pl_w->ground_y + DOT_Y( 24.0f ) > ew->pos.y ){
+		ew->pos.y = pl_w->ground_y + DOT_Y( 24.0f ) ;
 		ew->routine_2 ++ ;
 		ew->spd.y = 0.0f ;
 		ew->acc.y = 0.0f ;
 	}
-	shl0b_00_throw_scr_end( ew, lw ) ;
+	if( shl0b_00_scr_ck( ew, lw ) ){	/* mediums mod: it flies on until the screen's edge; the original always ended it here */
+		shl0b_00_throw_end( ew, lw ) ;
+		return ;
+	}
+	hit_work_set( ew ) ;
+	shl0b_00_disp_ck( ew, lw ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -631,13 +636,14 @@ static void shl0b_00_slash_up( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw )
 /*--------------------------------------------------------------*/
 static void shl0b_00_slash_low_move( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw )
 {
+	shl0b_00_throw( ew, lw ) ;	/* mediums mod: the original does nothing, as nothing asks for this one */
 }
 
 /*==============================================================*/
 static void shl0b_00_slash_low_init( PLAYER_WORK *ew, SHL0B_00_LOCAL_W *lw )
 {
 	ew->routine_1 ++ ;
-	ew->routine_2 = 0 ;
+	ew->routine_2 = 2 ;	/* mediums mod: the low throw's own */
 	ew->sub_prio = -2 ;
 	shl0b_00_slash_low_move( ew, lw ) ;
 }

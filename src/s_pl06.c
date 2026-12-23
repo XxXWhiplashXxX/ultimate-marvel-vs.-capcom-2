@@ -17,6 +17,54 @@
 #include "pl_color_old.h"
 #include "o_sub1.h"
 #include "pl06_def.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+
+/****************************************************************/
+/*			mediums mod: Cyclops as in Marvel Super Heroes		*/
+/*			vs. Street Fighter and X-Men vs. Street Fighter		*/
+/****************************************************************/
+static int cyc_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_CYCLOPS ) ;
+}
+
+/* his own moves on MP and MK */
+static int cyc_mp( PLAYER_WORK *pl_w )
+{
+	return cyc_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* a special pressed with a medium button: kept in his own work, so a rollback takes it back too */
+static void cyc_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	PL06_LW( pl_w )->med_flag = 0 ;
+	if( !cyc_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	PL06_LW( pl_w )->med_flag = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* a light button pressed in the frames that take it */
+static int cyc_again_ck( PLAYER_WORK *pl_w, Uint16 key )
+{
+	if( !pl_w->cg_type || !cyc_own( pl_w ) ) return 0 ;
+	if( pl_turn_ck( pl_w ) ) return 0 ;
+	if( !( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & key ) ) return 0 ;
+	pl_w->pl_stop_now = 0 ;
+	return 1 ;
+}
+
+static void cyc_again( PLAYER_WORK *pl_w, Uint8 group, Uint8 no, Uint8 atck_no )
+{
+	pl_w->atck_no = atck_no ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_L ) ;
+	pl_atck_gauge_add( pl_w ) ;
+	pl_char_set( pl_w, group, no ) ;
+}
 
 void pl06_main( PLAYER_WORK *pl_w );
 void pl06_com_ck( PLAYER_WORK *pl_w );
@@ -185,6 +233,7 @@ static Uint8 blast_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	cyc_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl06_sp_blast ;
@@ -197,6 +246,7 @@ static Uint8 gene_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_gene, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	cyc_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl06_sp_gene ;
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -212,6 +262,7 @@ static int catch_com_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em ;
 
+	if( cyc_mp( pl_w ) ) return 0 ;	/* mediums mod: it is back on MP */
 	if( !com_nml_ck( pl_w, com_catch, &pl_w->com_w7 ) ) return 0 ;
 	if( !( em = pl_catch_ck( pl_w ) ) ) return 0 ;
 	pl_w->catch_no = 0x43 ;
@@ -644,6 +695,10 @@ static void stand_punch_move( PLAYER_WORK *pl_w )
 		shl06_00_set( pl_w, 0 ) ;
 		pls06_01_set( pl_w, 0 ) ;
 	}
+	else if( pl_w->nml_no == 0 && cyc_again_ck( pl_w, KEY_LP_REAL ) ){	/* mediums mod: one jab, the other, and so on */
+		if( pl_w->cg_type == 2 ) cyc_again( pl_w, Char_Stand_P, 0, ATCK_STAND_LP ) ;
+		else cyc_again( pl_w, Char_Stand_P, 3, pl06_at_stand_lp_2 ) ;
+	}
 }
 
 /*==============================================================*/
@@ -655,6 +710,7 @@ static void crouch_punch_move( PLAYER_WORK *pl_w )
 		shl06_00_set( pl_w, 1 ) ;
 		pls06_01_set( pl_w, 1 ) ;
 	}
+	else if( pl_w->nml_no == 0 && cyc_again_ck( pl_w, KEY_LP_REAL ) ) cyc_again( pl_w, Char_Crouch_P, 0, ATCK_CROUCH_LP ) ;	/* mediums mod */
 }
 
 /*==============================================================*/
@@ -667,6 +723,10 @@ static void stand_kick_move( PLAYER_WORK *pl_w )
 	case 0:
 	case 1:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		else if( pl_w->nml_no == 0 && cyc_again_ck( pl_w, KEY_LK_REAL ) ){	/* mediums mod */
+			if( pl_w->cg_type == 2 ) cyc_again( pl_w, Char_Stand_K, 0, ATCK_STAND_LK ) ;
+			else cyc_again( pl_w, Char_Stand_K, 3, pl06_at_stand_lk_2 ) ;
+		}
 		break ;
 	case 2:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
@@ -686,6 +746,7 @@ static void stand_kick_move( PLAYER_WORK *pl_w )
 static void crouch_kick_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else if( pl_w->nml_no == 0 && cyc_again_ck( pl_w, KEY_LK_REAL ) ) cyc_again( pl_w, Char_Crouch_K, 0, ATCK_CROUCH_LK ) ;	/* mediums mod */
 }
 
 /*==============================================================*/
@@ -1162,6 +1223,18 @@ static void blast_init( PLAYER_WORK *pl_w, PL06_LOCAL_W *lw )
 			lw->beam_dir = 14 ;
 			pl_w->timer0 = 10 ;
 		}
+		if( cyc_own( pl_w ) && !pl_w->atck_level ){	/* mediums mod: LP low and crouching, MP straight and standing */
+			if( lw->med_flag ){
+				pl_char_set( pl_w, Char_Special, 1 ) ;
+			}else{
+				pl_w->pl_stance = STANCE_CROUCH ;
+				pl_w->timer0 = 14 ;
+				if( pl_w->team_type != 3 ){
+					pl_w->atck_no = 0x33 ;
+					HIT_RESET( pl_w ) ;
+				}
+			}
+		}
 	}
 }
 
@@ -1201,6 +1274,7 @@ static void blast_stop( PLAYER_WORK *pl_w, PL06_LOCAL_W *lw )
 		lw->beam_flag = 0 ;
 		pl_w->char_no.b.no = 7 ;
 		if( pl_w->pl_stance != STANCE_AIR ) pl_w->char_no.b.no = !pl_w->atck_level ? 4 : 6 ;
+		if( pl_w->pl_stance != STANCE_AIR && !pl_w->atck_level && lw->med_flag ) pl_w->char_no.b.no = 5 ;	/* mediums mod */
 		pl_color_set( pl_w, PC_DEFAULT ) ;
 		pl_char_set( pl_w, Char_Special, pl_w->char_no.b.no ) ;
 	}
@@ -1214,6 +1288,7 @@ static void blast_end( PLAYER_WORK *pl_w, PL06_LOCAL_W *lw )
 		if( pl_w->pl_stance == STANCE_AIR ){
 			pl_jump_ret( pl_w ) ;
 		}else{
+			pl_w->pl_stance = STANCE_STAND ;	/* mediums mod: the low one crouches */
 			pl_stand_ret( pl_w ) ;
 		}
 	}
@@ -1303,7 +1378,7 @@ static void super_start( PLAYER_WORK *pl_w, PL06_LOCAL_W *lw )
 		pl_w->routine_2 ++ ;
 		pl_w->timer0 = 50 ;
 		lw->beam_flag = 0xff ;
-		lw->renda_cnt = 48 ;
+		lw->renda_cnt = mod_ultimate( PL_CYCLOPS ) ? 96 : 48 ;	/* mediums mod: X-Men vs. Street Fighter's */
 		lw->beam_st = 64 ;
 		lw->beam_len = 13 ;
 		pos[0] = pl_w->pos ;
@@ -1504,7 +1579,7 @@ static void mega_start( PLAYER_WORK *pl_w, PL06_LOCAL_W *lw )
 		shl06_02_set( pl_w, 0 ) ;
 		lw->beam_flag = 0 ;
 		pl_w->timer0 = 60 ;
-		lw->renda_cnt = 48 ;
+		lw->renda_cnt = mod_ultimate( PL_CYCLOPS ) ? 96 : 48 ;	/* mediums mod: X-Men vs. Street Fighter's */
 		pl_se_req( pl_w, 72 ) ;
 	}
 }
@@ -1592,6 +1667,11 @@ static void kick_init( PLAYER_WORK *pl_w )
 	spd[1] = -DOT_X( 0.5f ) ;
 	pl_w->spd.y = kick_spd[pl_w->atck_level][1] ;
 	pl_w->acc.y = -1.2053571f ;
+	if( cyc_own( pl_w ) && !pl_w->atck_level && PL06_LW( pl_w )->med_flag ){	/* mediums mod: the medium one, two hits more */
+		pl_w->timer0 = 2 ;
+		spd[0] = DOT_X( 8.0f ) ;
+		pl_w->spd.y = DOT_Y( 8.0f ) ;
+	}
 	if( !pl_w->pl_dir ){
 		pl_w->spd.x -= spd[0] ;
 		if( pl_w->acc.x >= 0.0f ){
@@ -1731,7 +1811,7 @@ static void grab_init( PLAYER_WORK *pl_w )
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	pl_w->spd.x = DOT_X( 7.0f ) ;
+	pl_w->spd.x = mod_ultimate( PL_CYCLOPS ) ? DOT_X( 10.0f ) : DOT_X( 7.0f ) ;	/* mediums mod: X-Men vs. Street Fighter's run */
 	if( !pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
 	pl_sp_ef_set( pl_w ) ;
 	pl_char_set( pl_w, Char_Catch, 10 ) ;
@@ -2206,6 +2286,13 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
+	if( pl_w->atck_pk == 0 && pl_w->nml_no == 1 && cyc_mp( pl_w ) ){	/* mediums mod: MP's aimed beam */
+		if( ( em = pl_catch_ck( pl_w ) ) ){
+			pl_w->catch_no = 3 ;
+			return em ;
+		}
+		return 0 ;
+	}
 	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
@@ -2229,7 +2316,7 @@ static PLAYER_WORK *crouch_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && cyc_mp( pl_w ) ) ) ){	/* mediums mod: MK too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -2245,7 +2332,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > pl_w->ground_y + DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && cyc_mp( pl_w ) ) ) && pl_w->pos.y > pl_w->ground_y + DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0x84 ;
 			return em ;
@@ -2866,6 +2953,11 @@ void pl06_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	PL06_LW( pl_w )->med_flag = 0 ;
+	if( mod_ultimate( PL_CYCLOPS ) && pl_w->pl_personal < 2 ){	/* mediums mod: the medium blast and Gene Splice */
+		pl_w->atck_level = 0 ;
+		PL06_LW( pl_w )->med_flag = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2886,6 +2978,11 @@ void pl06_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl06_sp_cyclone ;
 		pl_w->atck_level = 1 ;
 		break ;
+	}
+	PL06_LW( pl_w )->med_flag = 0 ;
+	if( mod_ultimate( PL_CYCLOPS ) && pl_w->pl_personal < 2 ){	/* mediums mod: the medium blast and Gene Splice */
+		pl_w->atck_level = 0 ;
+		PL06_LW( pl_w )->med_flag = 1 ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }

@@ -55,6 +55,7 @@ static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
 
 /* commands: time or steps, kind, the special move, then the stick and buttons */
 static Uint16 com_web[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl0e_sp_web, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Venom Web */
+static Uint16 com_web_air[] = { 3, COM_HYPER | COM_ALL_SW, pl0e_sp_web, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* mediums mod: in the air too */
 static Uint16 com_bite[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl0e_sp_bite, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Death Bite */
 static Uint16 com_webthrow[] = { 5, COM_GROUND, pl0e_sp_webthrow, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Web Throw */
 static Uint16 com_fang[] = { 3, 0, pl0e_sp_fang, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Venom Fang */
@@ -109,6 +110,57 @@ static Uint8 web_delay_ck( PLAYER_WORK *pl_w );
 static Uint8 bite_delay_ck( PLAYER_WORK *pl_w );
 
 /****************************************************************/
+/*			mediums mod: the medium moves of the first			*/
+/*			Marvel vs. Capcom									*/
+/****************************************************************/
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+
+#define VENO_MED( pl )	( ( ( PL0E_LOCAL_W * )( pl )->tlocal )->med_flag )
+
+/* a player's own moves from that game */
+static int veno_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_VENOM ) ;
+}
+
+/* whether this special is the medium one: kept in his own work, so a rollback takes it back too */
+static void veno_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	VENO_MED( pl_w ) = 0 ;
+	if( !veno_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) VENO_MED( pl_w ) = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else VENO_MED( pl_w ) = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* the lengths of the medium one's frames, by the Char_Special animation it plays */
+static const struct { Uint8 no, len[11] ; } veno_len[] = {
+	{ 0, { 3, 9, 1, 5, 5, 5, 5, 5, 255 } },			/* Venom Fang: that game's */
+	{ 2, { 6, 4, 1, 3, 4, 4, 4, 255 } },			/* in the air: that game's */
+	{ 12, { 3, 6, 6, 2 } },							/* Venom Rush: that game's */
+	{ 14, { 3, 3, 6, 5, 5 } },						/* its end: that game's */
+} ;
+
+/* after an animation was set or moved: a new frame takes the medium one's length */
+static void veno_frame( PLAYER_WORK *pl_w )
+{
+	PL0E_LOCAL_W *lw = ( PL0E_LOCAL_W * )pl_w->tlocal ;
+	Uint32 *tbl ;
+	unsigned i, k ;
+
+	if( !lw->med_flag || pl_w->char_no.b.grp != Char_Special ) return ;
+	for( i = 0 ; veno_len[i].no != pl_w->char_no.b.no ; ) if( ++ i == sizeof( veno_len ) / sizeof( veno_len[0] ) ) return ;
+	tbl = ( Uint32 * )( pl_w->char_adrs + pl_w->char_ofs ) ;
+	tbl = ( Uint32 * )( pl_w->char_adrs + tbl[Char_Special] ) ;
+	k = ( unsigned )( pl_w->cg_adrs - ( Sint8 * )( tbl[veno_len[i].no] + pl_w->char_adrs ) ) / sizeof( CHAR_DATA ) ;
+	if( k >= sizeof( veno_len[0].len ) || !veno_len[i].len[k] || lw->med_frame == k + 1 ) return ;
+	lw->med_frame = k + 1 ;
+	pl_w->cg_ctr = veno_len[i].len[k] ;
+}
+
+/****************************************************************/
 void pl0e_tbl_set( PLAYER_WORK *pl_w )
 {
 	int i ;
@@ -143,6 +195,7 @@ static Uint8 fang_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_fang, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	veno_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -156,6 +209,7 @@ static Uint8 rush_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_rush, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	veno_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -169,6 +223,7 @@ static Uint8 webthrow_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_webthrow, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	veno_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -180,7 +235,7 @@ static Uint8 webthrow_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 web_ck( PLAYER_WORK *pl_w )
 {
-	if( !com_nml_ck( pl_w, com_web, &pl_w->com_w3 ) ) return 0 ;
+	if( !com_nml_ck( pl_w, veno_own( pl_w ) ? com_web_air : com_web, &pl_w->com_w3 ) ) return 0 ;
 	if( !*pl_w->gauge_level ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
 	pl_w->routine_1 = PL_NORM ;
@@ -243,7 +298,7 @@ int pl0e_delay_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 web_delay_ck( PLAYER_WORK *pl_w )
 {
-	if( !com_nml_ck( pl_w, com_web, &pl_w->com_w3 ) ) return 0 ;
+	if( !com_nml_ck( pl_w, veno_own( pl_w ) ? com_web_air : com_web, &pl_w->com_w3 ) ) return 0 ;
 	if( !*pl_w->gauge_level ) return 0 ;
 	pl_w->delay_sp_type = 3 ;
 	return 1 ;
@@ -940,6 +995,7 @@ static void fang_init( PLAYER_WORK *pl_w )
 		pl_w->pos.y = pl_w->ground_y ;
 		no = pl_w->pl_stance = STANCE_STAND ;
 		atck = 40 ;
+		if( mod_ultimate( PL_VENOM ) ) atck = pl_w->atck_level ? pl0e_at_fang_h : VENO_MED( pl_w ) ? pl0e_at_fang_m : pl0e_at_fang ;	/* mediums mod */
 		pl_sp_ef_set( pl_w ) ;
 	} else {
 		no = 2 ;
@@ -948,6 +1004,8 @@ static void fang_init( PLAYER_WORK *pl_w )
 	pl_w->atck_no = atck ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + no ) ;
+	( ( PL0E_LOCAL_W * )pl_w->tlocal )->med_frame = 0 ;	/* mediums mod */
+	veno_frame( pl_w ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -957,6 +1015,7 @@ static void fang_jump( PLAYER_WORK *pl_w )
 	Float ofs ;
 
 	pl_char_move( pl_w ) ;
+	veno_frame( pl_w ) ;	/* mediums mod */
 	if( pl_w->cg_type ){
 		pl_w->routine_2 ++ ;
 		if( pl_w->pl_stance != STANCE_AIR ) pls0e_00_set( pl_w, 1, 0 ) ;
@@ -968,6 +1027,10 @@ static void fang_jump( PLAYER_WORK *pl_w )
 		spd += pl_w->atck_level * 2 ;
 		pl_w->spd.x = *spd++ ;
 		pl_w->spd.y = *spd ;
+		if( VENO_MED( pl_w ) ){	/* mediums mod: that game's */
+			pl_w->spd.x = pl_w->pl_stance == STANCE_AIR ? -DOT_X( 5.5f ) : -DOT_X( 7.0f ) ;
+			pl_w->spd.y = pl_w->pl_stance == STANCE_AIR ? DOT_Y( 4.0f ) : DOT_Y( 8.0f ) ;
+		}
 		pl_w->acc.x = 0.0f ;
 		pl_w->acc.y = -DOT_Y( 0.75f ) ;
 		if( pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
@@ -985,6 +1048,7 @@ static void fang_move( PLAYER_WORK *pl_w )
 {
 	pl_w->push_ng_timer = 2 ;
 	pl_char_move( pl_w ) ;
+	veno_frame( pl_w ) ;	/* mediums mod */
 	if( pl_w->hit_flag && pl_w->timer0 ){
 		pl_w->timer0 = 0 ;
 		pl_w->cg_flag1 = 0 ;
@@ -994,6 +1058,7 @@ static void fang_move( PLAYER_WORK *pl_w )
 		HIT_RESET( pl_w ) ;
 		pl_w->cg_flag1 = 0 ;
 	}
+	if( veno_own( pl_w ) && !pl_w->timer0 ) pl_w->cancel_timer = 16 ;	/* mediums mod: once it touched them, in the air and just after landing, it can go into a super */
 	pl_w->pos.x += pl_w->spd.x ;
 	pl_w->spd.x += pl_w->acc.x ;
 	pl_w->pos.y += pl_w->spd.y ;
@@ -1056,12 +1121,15 @@ static void rush_init( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 	pl_w->atck_no = pl0e_at_rush ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 12 ) ;
+	lw->med_frame = 0 ;	/* mediums mod */
+	veno_frame( pl_w ) ;
 }
 
 /*--------------------------------------------------------------*/
 static void rush_shot( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 {
 	pl_char_move( pl_w ) ;
+	veno_frame( pl_w ) ;	/* mediums mod */
 	if( pl_w->cg_type ){
 		pl_w->routine_2 ++ ;
 		pl_w->cg_type = 0 ;
@@ -1074,9 +1142,12 @@ static void rush_shot( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 static void rush_wait( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 {
 	pl_char_move( pl_w ) ;
+	veno_frame( pl_w ) ;	/* mediums mod */
 	if( lw->rush_st == -1 ){
 		pl_w->routine_2 ++ ;
 		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 14 ) ;
+		lw->med_frame = 0 ;	/* mediums mod */
+		veno_frame( pl_w ) ;
 	}
 }
 
@@ -1084,6 +1155,7 @@ static void rush_wait( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 static void rush_end( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else veno_frame( pl_w ) ;	/* mediums mod */
 }
 
 static void webthrow_init( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw );
@@ -1110,6 +1182,16 @@ static void sp_webthrow( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			mediums mod: the light's or the medium's animation;	*/
+/*			the one straight up has its own (mod_moves.c)		*/
+/*==============================================================*/
+static void webthrow_char_set( PLAYER_WORK *pl_w, int no, int up )
+{
+	if( pl_w->atck_level == VENO_THROW_H ) pl_char_set( pl_w, Char_Veno_Mod, up ) ;
+	else pl_char_set( pl_w, Char_Special, no ) ;
+}
+
+/*==============================================================*/
 static void webthrow_init( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 {
 	pl_w->routine_2 ++ ;
@@ -1117,7 +1199,11 @@ static void webthrow_init( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->timer0 = 0 ;
+	/* mediums mod: the heavy one here is that game's medium; its heavy one went straight up */
+	if( lw->med_flag ) pl_w->atck_level = 1 ;
+	else if( pl_w->atck_level && veno_own( pl_w ) ) pl_w->atck_level = VENO_THROW_H ;
 	pl_w->dir = pl_w->atck_level ? 28 : 24 ;
+	if( pl_w->atck_level == VENO_THROW_H ) pl_w->dir = 0 ;	/* mediums mod */
 	lw->line_st = 0 ;
 	lw->web_line = pl_w->dir ;
 	lw->web_dir = pl_w->dir ;
@@ -1126,7 +1212,7 @@ static void webthrow_init( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 	HIT_RESET( pl_w ) ;
 	pl_dir_set( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 5 ) ;
+	webthrow_char_set( pl_w, pl_w->atck_level + 5, VENO_THROW_SHOT ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1177,7 +1263,7 @@ static void webthrow_wait( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 		hold_renda_set( em, 35 ) ;
 		catch_renda_set( pl_w, 20 ) ;
 		scr_excep_set( pl_w, 0, 5 ) ;
-		pl_char_set( pl_w, Char_Special, 9 ) ;
+		webthrow_char_set( pl_w, 9, VENO_THROW_PULL ) ;
 		webthrow_ofs_set( pl_w, lw ) ;
 		webthrow_ang_set( pl_w, lw ) ;
 		return ;
@@ -1185,7 +1271,7 @@ static void webthrow_wait( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 	if( lw->line_st < 0 || --pl_w->timer1 == 0 ){
 		pl_w->routine_2 ++ ;
 		pl_w->routine_3 = 0 ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 7 ) ;
+		webthrow_char_set( pl_w, pl_w->atck_level + 7, VENO_THROW_MISS ) ;
 	}
 }
 
@@ -1347,16 +1433,38 @@ static void web_rise( PLAYER_WORK *pl_w )
 	web_rise_jmp[pl_w->routine_3]( pl_w, ( PL0E_LOCAL_W * )pl_w->tlocal ) ;
 }
 
+/* mediums mod: a player's own flash comes first and he rises under it, so that it is quick enough to combo */
+static int web_quick( PLAYER_WORK *pl_w )
+{
+	return veno_own( pl_w ) && pl_w->team_type <= 2 ;
+}
+
+/* Venom Web's flash */
+static void web_flash_set( PLAYER_WORK *pl_w )
+{
+	VEC3 ofs ;
+
+	ofs.x = -DOT_X( 17.0f ) ;
+	ofs.y = DOT_Y( 69.0f ) ;
+	ofs.z = 0.0f ;
+	pl_hyper_start( pl_w, &ofs, 1 ) ;
+}
+
 /*==============================================================*/
 static void web_init( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 {
+	int air ;
+
 	if( pl_w->team_type == 6 ){
 		pl_w->stop_move_flag = 255 ;
 		pl_w->stop_move_timer = 16 ;
 	}
 	pl_w->routine_3 ++ ;
-	pl_w->pl_stance = STANCE_STAND ;
-	pl_w->pos.y = pl_w->ground_y ;
+	air = pl_w->pl_stance == STANCE_AIR ;	/* mediums mod: in the air too */
+	if( !air ){
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->pos.y = pl_w->ground_y ;
+	}
 	pl_dir_set( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
 	pl_w->spd.x = 0.0f ;
@@ -1370,11 +1478,22 @@ static void web_init( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 	pl_w->acc.x = 0.0f ;
 	pl_w->spd.y = DOT_Y( 6.0f ) ;
 	pl_w->acc.y = -DOT_Y( 0.375f ) ;
+	/* mediums mod: from the air he rises to where the ground one ends, and stays at his own height if higher */
+	if( air ){
+		pl_w->spd.y = ( pl_w->ground_y + DOT_Y( 51.0f ) - pl_w->pos.y ) / 16.0f ;
+		if( pl_w->spd.y < 0.0f ) pl_w->spd.y = 0.0f ;
+		pl_w->acc.y = 0.0f ;
+	}
 	pl_w->timer0 = 16 ;
 	pl_w->timer1 = 0 ;
 	lw->web_line_st = 0 ;
 	lw->hyper_col_flag = 1 ;
 	pl_char_set( pl_w, Char_Super, 0 ) ;
+	if( web_quick( pl_w ) ){
+		web_flash_set( pl_w ) ;
+		pl_w->stop_move_flag = 0xff ;	/* it stops the fight, but not him */
+		pl_w->stop_move_timer = 2 ;
+	}
 }
 
 /*==============================================================*/
@@ -1384,7 +1503,7 @@ static void web_flash( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 {
 	pl_w->delay_timer = 2 ;
 	pl_w->hyper_bg_tm = 5 ;
-	pl_w->stop_move_timer = pl_w->team_type == 6 ? 2 : 0 ;
+	pl_w->stop_move_timer = pl_w->team_type == 6 || web_quick( pl_w ) ? 2 : 0 ;
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type == 0 ){
 		pl_w->routine_3 ++ ;
@@ -1399,11 +1518,9 @@ static void web_flash( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 /*--------------------------------------------------------------*/
 static void web_fly( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 {
-	VEC3 ofs ;
-
 	pl_w->delay_timer = 2 ;
 	pl_w->hyper_bg_tm = 5 ;
-	pl_w->stop_move_timer = pl_w->team_type == 6 ? 2 : 0 ;
+	pl_w->stop_move_timer = pl_w->team_type == 6 || web_quick( pl_w ) ? 2 : 0 ;
 	pl_w->push_ng_timer = 2 ;
 	pl_char_move( pl_w ) ;
 	pl_w->pos.x += pl_w->spd.x ;
@@ -1420,9 +1537,7 @@ static void web_fly( PLAYER_WORK *pl_w, PL0E_LOCAL_W *lw )
 		pl_w->spd.y = 0.0f ;
 		pl_w->acc.x = 0.0f ;
 		pl_w->acc.y = 0.0f ;
-		ofs.x = -DOT_X( 17.0f ) ;
-		ofs.y = DOT_Y( 69.0f ) ;
-		pl_hyper_start( pl_w, &ofs, 1 ) ;
+		if( !web_quick( pl_w ) ) web_flash_set( pl_w ) ;
 	}
 }
 
@@ -1925,6 +2040,8 @@ void	pl0e_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	VENO_MED( pl_w ) = mod_ultimate( PL_VENOM ) ;	/* mediums mod: the medium ones, and Web Throw for the plain punch */
+	if( VENO_MED( pl_w ) && pl_w->pl_sp_type == pl0e_sp_gamma ) pl_w->pl_sp_type = pl0e_sp_webthrow ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -1948,6 +2065,8 @@ void	pl0e_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	VENO_MED( pl_w ) = mod_ultimate( PL_VENOM ) ;	/* mediums mod: the medium ones, and Web Throw for the plain punch */
+	if( VENO_MED( pl_w ) && pl_w->pl_sp_type == pl0e_sp_gamma ) pl_w->pl_sp_type = pl0e_sp_webthrow ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2112,7 +2231,7 @@ PLAYER_WORK *pl0e_catch_ck( PLAYER_WORK *pl_w )
 
 	if( pl_w->pl_stance == STANCE_CROUCH ) return 0 ;
 	if( !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
-	if( !pl_w->atck_level ) return 0 ;
+	if( !pl_w->atck_level && !( pl_w->nml_no == 1 && veno_own( pl_w ) ) ) return 0 ;	/* mediums mod: MP and MK too */
 	if( !pl_w->atck_pk ){
 		if( pl_w->pl_stance != STANCE_AIR ){
 			if( ( em = pl_catch_ck( pl_w ) ) ) pl_w->catch_no = 0 ;

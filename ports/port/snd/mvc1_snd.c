@@ -175,23 +175,8 @@ static void make(SOUND* s, const uint8_t* rom, const uint8_t* wave) {
     }
 }
 
-static NAOMI_ZIP* open_zip(void) {
-    static const char* const places[] = { "mvsc.zip", "../mvsc.zip", "mvsc/mvsc.zip", "../mvsc/mvsc.zip" };
-    char path[1100];
-    NAOMI_ZIP* z;
-    unsigned i;
-    for (i = 0; i < sizeof places / sizeof places[0]; i++) {
-        /* the Dreamcast's version has no set open: the usual folder, beside the game */
-        snprintf(path, sizeof path, "%s/%s", naomi_rom_dir()[0] ? naomi_rom_dir() : "roms", places[i]);
-        if ((z = naomi_zip_open(path)) != NULL) {
-            return z;
-        }
-    }
-    return NULL;
-}
-
 static void load(void) {
-    NAOMI_ZIP* z = open_zip();
+    NAOMI_ZIP* z = extra_rom_open(EXTRA_MVC1);
     uint8_t *rom, *wave, *part;
     clock_t t = clock();
     int i, made = 0;

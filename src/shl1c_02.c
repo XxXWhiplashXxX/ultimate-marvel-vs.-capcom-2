@@ -68,6 +68,9 @@ static Uint8 shl1c_02_char_tbl[] = {
 	20, 21, 21, 22, 22, 23, 23, 24, 24, 25, 25,
 } ;
 
+extern int rock_ball_hit( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl1c.c */
+extern int rock_assist( PLAYER_WORK *pl_w ) ;
+
 static void shl1c_02_chain( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 
 /*==============================================================*/
@@ -203,7 +206,7 @@ static void shl1c_02_a_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	PL1C_LOCAL_W *lw = ( PL1C_LOCAL_W * )pl_w->tlocal ;
 	VEC3 ofs ;
 
-	if( pl_w->team_no || lw->ball_end_flag || vs_sys_work.vs_st >= VS_END_WAIT ){
+	if( ( pl_w->team_no && !rock_assist( pl_w ) ) || lw->ball_end_flag || vs_sys_work.vs_st >= VS_END_WAIT ){
 		shl1c_02_burst( ew, pl_w ) ;
 		return ;
 	}
@@ -255,8 +258,8 @@ static void shl1c_02_a_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	else if( pl_w->char_no.b.grp == Char_Jump_K && shl1c_02_box_ck( ew, pl_w ) ){
 		ew->sub_type ++ ;
 		ew->timer0 = 8 ;
-		ew->spd.x = shl1c_02_hit_tbl[pl_w->atck_level][0] ;
-		ew->spd.y = shl1c_02_hit_tbl[pl_w->atck_level][1] ;
+		ew->spd.x = shl1c_02_hit_tbl[rock_ball_hit( pl_w )][0] ;
+		ew->spd.y = shl1c_02_hit_tbl[rock_ball_hit( pl_w )][1] ;
 		ew->acc.x = 0.0f ;
 		ew->acc.y = 0.0f ;
 		if( ( ew->disp_dir = pl_w->disp_dir ) ) ew->spd.x = -ew->spd.x ;

@@ -36,11 +36,25 @@
 #define	pl0d_at_crush_fall	0x57	/* Gamma Crush: the hit that rides on him as he comes down (shl0d_00) */
 #define	pl0d_at_snapback	0x58	/* Snapback */
 
+/* mediums mod: the animations of the medium specials that need their own, put together in mod_moves.c. Flying's place
+   (Char_Fly): he never flies, and his list of groups ends there */
+#define	Char_Hulk_Mod		26
+#define	HULK_CHARGE_END		0	/* Gamma Charge's end */
+#define	HULK_SLAM			1
+#define	HULK_TORNADO		2	/* Gamma Tornado, */
+#define	HULK_TORNADO_MISS	3
+#define	HULK_TORNADO_THROW	4	/* and its throw */
+#define	HULK_MOD_CNT		5
+#define	pl0d_at_tornado_m	0x24	/* the throw's attack row, a spare one of this game */
+
 /* the character's own work, in tlocal */
 typedef struct PL0D_LOCAL_W {
 	Uint8	crush_bound_flag;	/* set when Gamma Crush bounces off the ground */
 	Uint8	crush_land_flag;		/* set when Gamma Crush lands */
 	Sint8	crush_time;			/* counts down while Gamma Crush runs */
+	Uint8	med_flag;			/* mediums mod: the special under way is the medium one */
+	Uint8	med_turn;			/* mediums mod: the kick that turns the upward Gamma Charge is the medium one */
+	Uint8	lk_cnt;				/* mediums mod: the light kicks left to press again */
 } PL0D_LOCAL_W;
 
 #endif

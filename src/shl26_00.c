@@ -18,6 +18,7 @@ typedef struct SHL26_00_LOCAL_W {
 	Uint8	time;		/* 000: the psycho shot's frames before it may leave the screen */
 	Sint8	hit_cnt;	/* 001: the field's hits left */
 	Sint8	turn_timer;	/* 002: frames to the field's next step round its circle */
+	Uint8	med;		/* 003: mediums mod: the medium one */
 } SHL26_00_LOCAL_W;
 #define SHL26_00_LW( w )	( ( SHL26_00_LOCAL_W * )&( w )->obj_flag )
 
@@ -30,6 +31,7 @@ static SHL26_00_LOCAL_W *lw;	/* the running work's */
 static PL26_LOCAL_W *pl_lw;	/* M. Bison's */
 
 static void shl26_00_main( PLAYER_WORK *ew );
+extern int bis_med( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl26.c */
 
 /****************************************************************/
 void *shl26_00_set( PLAYER_WORK *pl_w, Uint8 no )
@@ -97,7 +99,9 @@ static void shl26_00_shot_init( PLAYER_WORK *ew )
 	static SHL26_00_SPD shl26_00_spd[] = {
 		{ DOT_X( 0.25f ), DOT_X( 0.375f ), DOT_Y( 6.0f ), -0.6696428f },
 		{ DOT_X( 0.25f ), DOT_X( 0.375f ), -DOT_Y( 5.0f ), DOT_Y( 0.375f ) },
+		{ DOT_X( 0.25f ), DOT_X( 0.25f ), 0.0f, 0.0f },	/* mediums mod: the medium one goes straight */
 	} ;
+	int lv ;
 
 	ew->routine_0 ++ ;
 	CHAR_PART_COPY( ew, ew->master_w ) ;
@@ -116,12 +120,13 @@ static void shl26_00_shot_init( PLAYER_WORK *ew )
 	ew->pos.x = ew->master_w->pos.x ;
 	ew->pos.y = ew->master_w->pos.y ;
 	ew->prio = 0 ;
-	ew->atck_no = ew->atck_level ? 56 : 54 ;
+	lv = bis_med( ew->master_w ) ? 2 : ew->atck_level ;	/* mediums mod */
+	ew->atck_no = lv == 2 ? pl26_at_shot_m : ew->atck_level ? 56 : 54 ;
 	HIT_RESET( ew ) ;
-	ew->spd.x = ew->master_w->pl_dir ? shl26_00_spd[ew->atck_level].spd_x : -shl26_00_spd[ew->atck_level].spd_x ;
-	ew->acc.x = ew->master_w->pl_dir ? shl26_00_spd[ew->atck_level].acc_x : -shl26_00_spd[ew->atck_level].acc_x ;
-	ew->spd.y = shl26_00_spd[ew->atck_level].spd_y ;
-	ew->acc.y = shl26_00_spd[ew->atck_level].acc_y ;
+	ew->spd.x = ew->master_w->pl_dir ? shl26_00_spd[lv].spd_x : -shl26_00_spd[lv].spd_x ;
+	ew->acc.x = ew->master_w->pl_dir ? shl26_00_spd[lv].acc_x : -shl26_00_spd[lv].acc_x ;
+	ew->spd.y = shl26_00_spd[lv].spd_y ;
+	ew->acc.y = shl26_00_spd[lv].acc_y ;
 	ew->pos.x += DOT_X( 16.0f ) ;
 	ew->pos.y += DOT_Y( 72.0f ) ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
@@ -240,6 +245,7 @@ static void shl26_00_field_head_init( PLAYER_WORK *ew )
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	ew->timer0 = 20 ;
 	lw->hit_cnt = 6 ;
+	lw->med = bis_med( ew->master_w ) ;	/* mediums mod */
 	pl_char_set( ew, Char_Effect, 2 ) ;
 }
 
@@ -266,7 +272,7 @@ static void shl26_00_field_head_wait( PLAYER_WORK *ew )
 	pl_char_move( ew ) ;
 	if( ! -- ew->timer0 ){
 		ew->routine_1 ++ ;
-		ew->timer0 = ew->atck_level ? 80 : 20 ;
+		ew->timer0 = lw->med ? 50 : ew->atck_level ? 80 : 20 ;
 		ew->atck_no = pl26_at_field ;
 		HIT_RESET( ew ) ;
 	}

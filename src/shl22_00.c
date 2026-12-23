@@ -12,6 +12,8 @@
 #include "pl22_def.h"
 
 /* frames a shot lasts, by its sort and her attack level */
+int sak_med( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl22.c's */
+
 static Uint16 shl22_00_time_tbl[] = { 10, 30, 30, 50 } ;
 
 /* the speeds a shot starts with: spd.x, acc.x, spd.y, acc.y */
@@ -37,6 +39,9 @@ static Float shl22_00_fire_spd_tbl[][4] = {
 	( w )->spd.x += ( w )->acc.x ;	\
 	( w )->pos.y += ( w )->spd.y ;	\
 	( w )->spd.y += ( w )->acc.y
+
+/* mediums mod: the air Shinkuu's: the ground one's upside down, from her hands in the air Hadouken's pose */
+#define SHL22_00_DOWN( w )	( ( w )->act_st == N_SUPER && ( w )->pl_sp_type == pl22_sp_jshinkuu )
 
 static void shl22_00_main( PLAYER_WORK *ew );
 
@@ -194,6 +199,20 @@ static void shl22_00_init_shot( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->acc.x = -ew->acc.x ;
 	}
 	ew->timer0 = shl22_00_time_tbl[( no & 2 ) + ew->atck_level] ;
+	if( sak_med( pl_w ) && ( ew->type < 2 || ew->type == 6 || ew->type == 7 ) ){	/* mediums mod: between the light's and the heavy's */
+		Float *a = ew->type == 0 ? shl22_00_hadou_spd_tbl[0] : ew->type == 1 ? shl22_00_jhadou_spd_tbl[0] : shl22_00_fire_spd_tbl[( ew->type - 6 ) * 2] ;
+
+		ew->spd.x = ( a[0] + a[4] ) / 2.0f ;
+		ew->acc.x = ( a[1] + a[5] ) / 2.0f ;
+		ew->spd.y = ( a[2] + a[6] ) / 2.0f ;
+		ew->acc.y = ( a[3] + a[7] ) / 2.0f ;
+		if( ew->disp_dir ){
+			ew->spd.x = -ew->spd.x ;
+			ew->acc.x = -ew->acc.x ;
+		}
+		ew->timer0 = ( shl22_00_time_tbl[no & 2] + shl22_00_time_tbl[( no & 2 ) + 1] ) / 2 ;
+		if( ew->type < 2 ) ew->atck_no = ew->type ? pl22_at_jhadou_m : pl22_at_hadou_m ;
+	}
 	pl_char_set( ew, Char_Effect, shl22_00_char_tbl[no] ) ;
 }
 
@@ -251,7 +270,25 @@ static void shl22_00_init_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->timer1 = 10 ;
 	ew->timer0 = 2 ;
 	ew->sub_prio = -8 ;
+	if( SHL22_00_DOWN( pl_w ) ){	/* its ball doesn't fit that pose: not shown */
+		ew->scale.y = -ew->scale.y ;
+		ew->disp_flag = 0 ;
+	}
 	pl_char_set( ew, Char_Effect, 10 ) ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: a spark of the air one, as far below	*/
+/*			her hands as the ground one's is above				*/
+/*==============================================================*/
+static void shl22_00_spark_down( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	Float y = ew->pos.y - pl_w->pos.y ;
+
+	ew->pos.y = pl_w->pos.y - y ;
+	ew->pos.y += DOT_Y( 113.0f ) ;
+	ew->spd.y = -ew->spd.y ;
+	ew->scale.y = -ew->scale.y ;
 }
 
 /*==============================================================*/
@@ -278,6 +315,7 @@ static void shl22_00_init_spark( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos.x = pl_w->pos.x - x + 1.6666666f * n ;
 	n = Rnd() & 63 ;
 	ew->pos.y = pl_w->pos.y + 2.142857f * ( 132 - n ) ;
+	if( SHL22_00_DOWN( pl_w ) ) shl22_00_spark_down( ew, pl_w ) ;	/* mediums mod */
 	ew->atck_flag = HIT_SHOT ;
 	ew->dm_flag = 0 ;
 	if( ew->sub_type == 1 ){
@@ -489,6 +527,7 @@ static void shl22_00_move_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	}
 	if( ew->cg_type & 2 ) ew->disp_flag = 0 ;
 	else ew->disp_flag = 1 ;
+	if( ew->scale.y < 0.0f ) ew->disp_flag = 0 ;	/* mediums mod: the air one only times the sparks */
 }
 
 /*==============================================================*/

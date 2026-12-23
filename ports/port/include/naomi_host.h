@@ -118,6 +118,10 @@ int naomi_zip_has(const NAOMI_ZIP* zip, const char* name, uint32_t size);
 int naomi_zip_read(NAOMI_ZIP* zip, const char* name, uint8_t* dst, uint32_t size,
                    void (*step)(uint32_t done));   /* 1 when read, CRC checked; step is called as it goes */
 void naomi_zip_close(NAOMI_ZIP* zip);
+
+/* mediums mod: the other games' sets the mod takes things from, both optional (start.c) */
+enum { EXTRA_MVC1, EXTRA_SFA3, EXTRA_ROMS };
+NAOMI_ZIP* extra_rom_open(int which);       /* the first zip found with the files the mod reads; NULL if none */
 void naomi_m1_read(uint32_t src, uint8_t* dst, uint32_t size);     /* a packed file (naomi_m1.c) */
 
 /* the board (naomi_board.c) */
@@ -152,7 +156,7 @@ extern int host_saves_off;     /* netplay: no save read or written; both sides s
 extern int host_unlock;             /* unlock = all */
 extern uint64_t host_ultimate;      /* mediums mod: the characters that play their ultimate version, a bit each */
 /* each one's switch on F1's ULTIMATE, and its key in mvc2.cfg (start.c). What each changes is in mod/CHANGES.txt */
-enum { ULT_CHARS = 14 };  /* the first ULT_RULES are rules (TEAM SIZE, RECOVERY, EASY CROSSOVER, UNFLY FIX, AIR CANCEL, HALF-STEP
+enum { ULT_CHARS = 34 };  /* the first ULT_RULES are rules (TEAM SIZE, RECOVERY, EASY CROSSOVER, UNFLY FIX, AIR CANCEL, HALF-STEP
                               CHAINS, COMMAND CANCEL), the rest characters */
 enum { ULT_RULES = 7 };
 enum { ULT_RECOVERY = 1 };  /* RECOVERY's row: OFF, EASY or FIGHTERZ, not on and off */

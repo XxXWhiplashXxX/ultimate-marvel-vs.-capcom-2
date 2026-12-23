@@ -51,6 +51,15 @@ static void shl0e_03_main( PLAYER_WORK *ew )
 }
 
 /*==============================================================*/
+/*			mediums mod: the animation the web ends with, for	*/
+/*			its length; straight up it is the straight one's	*/
+/*==============================================================*/
+static int shl0e_03_end_no( PLAYER_WORK *ew )
+{
+	return shl0e_03_char_tbl[ew->atck_level == VENO_THROW_H ? 3 : ew->atck_level + 3] + ew->cg_type ;
+}
+
+/*==============================================================*/
 static void shl0e_03_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	PL0E_LOCAL_W *lw = ( PL0E_LOCAL_W * )pl_w->tlocal ;
@@ -76,7 +85,10 @@ static void shl0e_03_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->atck_no = ew->atck_level + 50 ;
 	HIT_RESET( ew ) ;
 	hit_work_set( ew ) ;
-	pl_char_set( ew, Char_Effect, ew->atck_level + 39 ) ;
+	if( ew->atck_level == VENO_THROW_H ){	/* mediums mod: straight up, the straight one's pictures turned upright */
+		ew->rot[2] = 0xc000 ;
+		pl_char_set( ew, Char_Veno_Mod, VENO_LINE ) ;
+	} else pl_char_set( ew, Char_Effect, ew->atck_level + 39 ) ;
 }
 
 static void shl0e_03_line( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -111,7 +123,7 @@ static void shl0e_03_line( register PLAYER_WORK *ew, register PLAYER_WORK *pl_w 
 			if( ew->hit_flag ){
 				if( pl_sp_catch_ck( ew ) ){
 					em = ew->em_w ;
-					pls0e_03_set( pl_w, 10, ew->atck_level, ew->cg_type ) ;
+					pls0e_03_set( pl_w, 10, ew->atck_level ? 1 : 0, ew->cg_type ) ;	/* mediums mod: straight up swings as the medium one */
 					lw->line_st = 1 ;
 					pl_w->catch_ng_timer = 32 ;
 					pl_w->dm_flag = 0 ;
@@ -124,7 +136,7 @@ static void shl0e_03_line( register PLAYER_WORK *ew, register PLAYER_WORK *pl_w 
 				}
 				ew->routine_1 = 2 ;
 				lw->line_st = -1 ;
-				no = shl0e_03_char_tbl[ew->atck_level + 3] + ew->cg_type ;
+				no = shl0e_03_end_no( ew ) ;	/* mediums mod */
 				pl_char_set( ew, Char_Effect, no ) ;
 				return ;
 			}
@@ -146,7 +158,8 @@ static void shl0e_03_line( register PLAYER_WORK *ew, register PLAYER_WORK *pl_w 
 	ew->acc.y = 0.0f ;
 	if( ew->disp_dir ) ew->spd.x = -ew->spd.x ;
 	no = shl0e_03_char_tbl[ew->atck_level] + ew->cg_type ;
-	pl_char_set( ew, Char_Effect, no ) ;
+	if( ew->atck_level == VENO_THROW_H ) pl_char_set( ew, Char_Veno_Mod, VENO_LINE_BALL + ew->cg_type ) ;	/* mediums mod */
+	else pl_char_set( ew, Char_Effect, no ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -168,7 +181,7 @@ static void shl0e_03_ball( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( ew->hit_flag ){
 		ew->routine_1 = 2 ;
 		lw->line_st = -1 ;
-		no = shl0e_03_char_tbl[ew->atck_level + 3] + ew->cg_type ;
+		no = shl0e_03_end_no( ew ) ;	/* mediums mod */
 		pl_char_set( ew, Char_Effect, no ) ;
 		return ;
 	}

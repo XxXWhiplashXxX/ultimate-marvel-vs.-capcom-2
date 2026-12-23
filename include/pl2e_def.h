@@ -20,6 +20,7 @@
 #define	pl2e_at_jdown_hp		0x13	/* Air heavy punch with down */
 #define	pl2e_at_jup_hk			0x14	/* Air heavy kick with up */
 #define	pl2e_at_jdown_hk		0x15	/* Air heavy kick with down, high enough: the dive */
+#define	pl2e_at_stand_lp_2		0x19	/* mediums mod: standing LP pressed again */
 #define	pl2e_at_upper			0x1c	/* The launcher (pl2e_upper) */
 #define	pl2e_at_throw_k			0x20	/* Ground kick throw */
 #define	pl2e_at_air_throw		0x21	/* Air punch throw */
@@ -48,6 +49,7 @@ typedef struct PL2E_LOCAL_W {
 	Uint8	proton_end_flag;	/* set when Proton Cannon's beam ends */
 	Uint8	unk_07;
 	Uint8	shot_cnt;		/* shots left to fire */
+	Uint8	med_flag;		/* mediums mod: the special under way is the medium one */
 } PL2E_LOCAL_W;
 
 #endif

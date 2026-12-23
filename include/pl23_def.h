@@ -32,6 +32,7 @@
 #define	pl23_at_gadou_m			0x31	/* Gadouken, medium: his punch, and the shot of medium and heavy */
 #define	pl23_at_gadou_h			0x32	/* Gadouken, heavy punch, also the variable counter's */
 #define	pl23_at_kouryuu_l		0x33	/* Kouryuuken, light */
+#define	pl23_at_kouryuu_m		0x35	/* mediums mod: Kouryuuken, medium */
 #define	pl23_at_kouryuu_h		0x37	/* Kouryuuken, medium and heavy */
 #define	pl23_at_shinkuu			0x3f	/* Shinkuu Gadouken hyper: his record and the many-hit shot (shl23_00 type 1) */
 #define	pl23_at_rekka			0x40	/* Kouryuu Rekka hyper, the rush */

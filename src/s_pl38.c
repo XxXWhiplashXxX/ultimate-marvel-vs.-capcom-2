@@ -19,6 +19,9 @@
 #include "pl_color.h"
 #include "pl38_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
+
 void pl38_main( PLAYER_WORK *pl_w );
 void pl38_com_ck( PLAYER_WORK *pl_w );
 void pl38_atck_set( PLAYER_WORK *pl_w );
@@ -141,6 +144,39 @@ void pl38_com_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/* mediums mod: whether each player's special is the medium one, as the first Marvel vs. Capcom has them */
+static Uint8 comm_med_flag[6] ;
+
+/* a player's own moves from that game */
+static int comm_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_CAPTAIN_COMMANDO ) ;
+}
+
+/* his own buttons from that game; with the medium buttons off, MvC2's commands */
+static int comm_btn( PLAYER_WORK *pl_w )
+{
+	return comm_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+static void comm_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	comm_med_flag[pl_w->work_no] = 0 ;
+	if( !comm_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) comm_med_flag[pl_w->work_no] = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else comm_med_flag[pl_w->work_no] = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+int pl38_level( PLAYER_WORK *pl_w )
+{
+	if( pl_w->atck_level ) return 2 ;
+	return comm_med_flag[pl_w->work_no] && pl_w->pl_sp_type != pl38_sp_storm ;
+}
+
+/*==============================================================*/
 /*			Not again until shot_timer runs out					*/
 /*==============================================================*/
 static Uint8 sword_ck( PLAYER_WORK *pl_w )
@@ -161,6 +197,7 @@ static Uint8 fire_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_fire, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	comm_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl38_sp_fire ;
@@ -179,6 +216,7 @@ static Uint8 jfire_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	comm_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl38_sp_jfire ;
@@ -191,6 +229,7 @@ static Uint8 corridor_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_corridor, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	comm_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl38_sp_corridor ;
@@ -221,11 +260,13 @@ static Uint8 strike_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_strike, &pl_w->com_w4 ) ) return 0 ;
 	if( PL38_LW( pl_w )->shot_timer ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w4 ) ;
+	comm_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl38_sp_strike ;
 	act_st_set( pl_w, N_SPECIAL ) ;
-	if( !pl_w->cpu_flag ) PL38_LW( pl_w )->strike_level = pl_w->atck_level ;
+	if( comm_btn( pl_w ) ) PL38_LW( pl_w )->strike_level = pl38_level( pl_w ) ;	/* mediums mod: LK, MK and HK have a helper each */
+	else if( !pl_w->cpu_flag ) PL38_LW( pl_w )->strike_level = pl_w->atck_level ;
 	else PL38_LW( pl_w )->strike_level = pl_w->atck_pk ;
 	return 1 ;
 }
@@ -233,6 +274,7 @@ static Uint8 strike_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 strike_pk_ck( PLAYER_WORK *pl_w )
 {
+	if( comm_btn( pl_w ) ) return 0 ;	/* mediums mod: that helper is on HK instead (strike_ck) */
 	if( !com_nml_ck( pl_w, com_strike_pk, &pl_w->com_w6 ) ) return 0 ;
 	if( PL38_LW( pl_w )->shot_timer ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w6 ) ;
@@ -250,6 +292,7 @@ static Uint8 kick_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_kick, &pl_w->com_w5 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	comm_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl38_sp_kick ;
@@ -917,7 +960,10 @@ static void fire_init( PLAYER_WORK *pl_w )
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	if( pl_w->pl_stance == STANCE_AIR ){
 		pl_dir_set( pl_w ) ;
-		if( !pl_w->atck_level ){
+		if( pl38_level( pl_w ) == 1 ){	/* mediums mod */
+			pl_w->atck_no = pl38_at_jfire_m ;
+			HIT_RESET( pl_w ) ;
+		} else if( !pl_w->atck_level ){
 			pl_w->atck_no = pl38_at_jfire_l ;
 			HIT_RESET( pl_w ) ;
 		} else {
@@ -928,17 +974,20 @@ static void fire_init( PLAYER_WORK *pl_w )
 		pl_w->spd.y /= 8.0f ;
 		pl_w->acc.y /= 64.0f ;
 		pl_w->acc.x = 0.0f ;
-		pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 6 ) ;
+		pl_char_set( pl_w, Char_Special, pl38_level( pl_w ) + 6 ) ;
 	} else {
 		sp_stand_set( pl_w ) ;
-		if( !pl_w->atck_level ){
+		if( pl38_level( pl_w ) == 1 ){	/* mediums mod */
+			pl_w->atck_no = pl38_at_fire_m ;
+			HIT_RESET( pl_w ) ;
+		} else if( !pl_w->atck_level ){
 			pl_w->atck_no = pl38_at_fire_l ;
 			HIT_RESET( pl_w ) ;
 		} else {
 			pl_w->atck_no = pl38_at_fire_h ;
 			HIT_RESET( pl_w ) ;
 		}
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level << 1 ) ;
+		pl_char_set( pl_w, Char_Special, pl38_level( pl_w ) ) ;
 		pl_sp_ef_set( pl_w ) ;
 	}
 	pl_gauge_add( pl_w, 5 ) ;
@@ -990,14 +1039,17 @@ static void corridor_init( PLAYER_WORK *pl_w )
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	sp_stand_set( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
-	if( !pl_w->atck_level ){
+	if( pl38_level( pl_w ) == 1 ){	/* mediums mod */
+		pl_w->atck_no = pl38_at_corridor_m ;
+		HIT_RESET( pl_w ) ;
+	} else if( !pl_w->atck_level ){
 		pl_w->atck_no = pl38_at_corridor_l ;
 		HIT_RESET( pl_w ) ;
 	} else {
 		pl_w->atck_no = pl38_at_corridor_h ;
 		HIT_RESET( pl_w ) ;
 	}
-	pl_char_set( pl_w, Char_Super, ( pl_w->atck_level << 1 ) + 6 ) ;
+	pl_char_set( pl_w, Char_Super, pl38_level( pl_w ) + 6 ) ;
 	pl_sp_ef_set( pl_w ) ;
 }
 
@@ -1474,18 +1526,19 @@ static void kick_init( PLAYER_WORK *pl_w )
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	sp_stand_set( pl_w ) ;
 	pl_gauge_add( pl_w, 10 ) ;
-	no = !pl_w->atck_level ? 81 : 83 ;
+	no = pl38_at_kick_rise_l + pl38_level( pl_w ) ;
 	pl_w->atck_no = no ;
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 32 ) ;
+	pl_char_set( pl_w, Char_Special, pl38_level( pl_w ) + 32 ) ;
 	pl_sp_ef_set( pl_w ) ;
 }
 
 /*--------------------------------------------------------------*/
 static void kick_wait( PLAYER_WORK *pl_w )
 {
-	static float kick_spd[8] = {
+	static float kick_spd[12] = {
 		-DOT_X( 10.0f ), DOT_X( 0.5f ), DOT_Y( 1.5f ), -0.20089285f,
+		-DOT_X( 10.0f ), DOT_X( 0.5f ), DOT_Y( 2.0f ), -0.20089285f,	/* mediums mod: the first Marvel vs. Capcom's */
 		-DOT_X( 10.0f ), DOT_X( 0.5f ), DOT_Y( 2.5f ), -0.20089285f,
 	} ;
 	int i ;
@@ -1494,7 +1547,7 @@ static void kick_wait( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		pl_w->routine_2 ++ ;
-		i = pl_w->atck_level * 4 ;
+		i = pl38_level( pl_w ) * 4 ;
 		spd_set( pl_w, &kick_spd[i] ) ;
 	}
 }
@@ -1519,8 +1572,9 @@ static void spd_set( PLAYER_WORK *pl_w, float *spd )
 /*--------------------------------------------------------------*/
 static void kick_rise( PLAYER_WORK *pl_w )
 {
-	static float kick_fall_spd[8] = {
+	static float kick_fall_spd[12] = {
 		-DOT_X( 11.0f ), DOT_X( 0.25f ), DOT_Y( 1.0f ), -0.13392857f,
+		-DOT_X( 12.0f ), DOT_X( 0.25f ), DOT_Y( 1.5f ), -0.16741071f,	/* mediums mod: the first Marvel vs. Capcom's */
 		-DOT_X( 14.0f ), DOT_X( 0.25f ), DOT_Y( 2.0f ), -0.20089285f,
 	} ;
 	int i, no ;
@@ -1533,10 +1587,10 @@ static void kick_rise( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		pl_w->routine_2 ++ ;
-		no = !pl_w->atck_level ? 84 : 86 ;
+		no = pl38_at_kick_fall_l + pl38_level( pl_w ) ;
 		pl_w->atck_no = no ;
 		HIT_RESET( pl_w ) ;
-		i = pl_w->atck_level * 4 ;
+		i = pl38_level( pl_w ) * 4 ;
 		spd_set( pl_w, &kick_fall_spd[i] ) ;
 	}
 }
@@ -1570,7 +1624,7 @@ static void kick_land( PLAYER_WORK *pl_w )
 		pl_w->acc.x = 0.0f ;
 		pl_w->acc.y = 0.0f ;
 		pl_land_ef_set( pl_w ) ;
-		pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 35 ) ;
+		pl_char_set( pl_w, Char_Special, pl38_level( pl_w ) + 35 ) ;
 	}
 }
 
@@ -1696,7 +1750,8 @@ PLAYER_WORK *pl38_catch_ck( PLAYER_WORK *pl_w )
 
 	stance = pl_w->pl_stance ;
 	if( ( !stance || stance == 2 )
-	 && ( PL38_LW( pl_w )->catch_lever = pl_w->atck_lever ) & 0x0c00 && pl_w->atck_level ){
+	 && ( PL38_LW( pl_w )->catch_lever = pl_w->atck_lever ) & 0x0c00
+	 && ( pl_w->atck_level || ( pl_w->nml_no == 1 && comm_own( pl_w ) ) ) ){	/* mediums mod: the mediums throw too, as in the first Marvel vs. Capcom */
 		if( !( em = pl_catch_ck( pl_w ) ) ) return 0 ;
 		if( pl_w->atck_pk == 1 ){
 			if( pl_w->pl_stance == STANCE_AIR ) em = 0 ;
@@ -2138,6 +2193,11 @@ void pl38_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	comm_med_flag[pl_w->work_no] = 0 ;
+	if( mod_ultimate( PL_CAPTAIN_COMMANDO ) ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		comm_med_flag[pl_w->work_no] = 1 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2158,6 +2218,11 @@ void pl38_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl38_sp_kick ;
 		pl_w->atck_level = 1 ;
 		break ;
+	}
+	comm_med_flag[pl_w->work_no] = 0 ;
+	if( mod_ultimate( PL_CAPTAIN_COMMANDO ) ){	/* mediums mod: the medium ones */
+		pl_w->atck_level = 0 ;
+		comm_med_flag[pl_w->work_no] = 1 ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }

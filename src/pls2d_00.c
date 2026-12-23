@@ -530,6 +530,202 @@ static void pls2d_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	Push_work( ew ) ;
 }
 
+/****************************************************************/
+/*			mediums mod: Chaos Split's clone, as in Marvel		*/
+/*			Super Heroes vs. Street Fighter. It stands in		*/
+/*			front of him, does what he did 12 frames before,	*/
+/*			and its normal attacks strike. When he turns it		*/
+/*			slides to his other side.							*/
+/****************************************************************/
+/* a frame of his: where he was, his animation's frame, and his normal attack */
+typedef struct SPLIT_REC {
+	Float	x;
+	Float	y;
+	CHAR_ANIM	anim;
+	Uint16	box_no;		/* the frame's boxes, in frame_box_tbl */
+	Uint16	char_no;
+	Uint8	disp_flag;
+	Uint8	stance;
+	Uint8	atck_no;
+	Uint8	atck_new;	/* the attack begins, or hits again */
+	Uint8	atck_on;	/* in a normal attack */
+} SPLIT_REC;
+
+#define SPLIT_REC_MAX	16
+static SPLIT_REC split_rec[6][SPLIT_REC_MAX] ;	/* by his work_no; type is the next to play and sub_type the next to write */
+
+static void pls2d_01_main( PLAYER_WORK *ew );
+
+PLAYER_WORK *pls2d_01_set( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *ew ;
+
+	if( ( ew = work_get( 0, CHAIN_SHL, LIST_END ) ) ){
+		ew->ef_no = 0x2d03 ;
+		ew->jmp_addr = pls2d_01_main ;
+		ew->master_w = pl_w ;
+	}
+	return ew ;
+}
+
+/* his frame now, into the record */
+static void split_rec_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	SPLIT_REC *rec = &split_rec[pl_w->work_no][ew->sub_type] ;
+
+	rec->x = pl_w->pos.x ;
+	rec->y = pl_w->pos.y ;
+	rec->anim = *( CHAR_ANIM * )&pl_w->cg_prm ;
+	rec->box_no = pl_w->frame_box - pl_w->frame_box_tbl ;
+	rec->char_no = pl_w->char_no.w ;
+	rec->disp_flag = pl_w->disp_flag ;
+	rec->stance = pl_w->pl_stance ;
+	rec->atck_no = pl_w->atck_no ;
+	rec->atck_new = PL2D_LW( pl_w )->atck_new ;
+	rec->atck_on = pl_w->routine_1 == PL_NORM && ( pl_w->act_st == N_NML_ATCK || pl_w->act_st == N_CMD_ATCK ) ;
+	ew->sub_type = ( ew->sub_type + 1 ) & ( SPLIT_REC_MAX - 1 ) ;
+}
+
+/* how far from him it stands: before him, by the way it faces */
+static Float split_ofs( PLAYER_WORK *ew )
+{
+	return ew->disp_dir ? DOT_X( 64.0f ) : -DOT_X( 64.0f ) ;
+}
+
+/* the oldest frame of the record, onto the clone */
+static SPLIT_REC *split_rec_get( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	SPLIT_REC *rec = &split_rec[pl_w->work_no][( Uint8 )ew->type] ;
+
+	ew->pos.x = rec->x + split_ofs( ew ) ;
+	ew->pos.y = rec->y ;
+	*( CHAR_ANIM * )&ew->cg_prm = rec->anim ;
+	ew->frame_box = &ew->frame_box_tbl[rec->box_no] ;
+	ew->char_no.w = rec->char_no ;
+	ew->disp_flag = rec->disp_flag ;
+	ew->timer1 = rec->stance ;
+	ew->type = ( ew->type + 1 ) & ( SPLIT_REC_MAX - 1 ) ;
+	return rec ;
+}
+
+static void split_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	PLS2D_00_COPY( ew, pl_w ) ;
+	ew->routine_0 ++ ;
+	ew->routine_1 = 0 ;
+	ew->pos = pl_w->pos ;
+	ew->disp_dir = pl_w->disp_dir ;
+	ew->sub_prio = 1 ;
+	ew->atck_flag = HIT_ON | HIT_OWNER ;
+	ew->dm_flag = 0 ;
+	ew->type = 0 ;
+	ew->sub_type = 0 ;
+	pl_char_set( ew, Char_Effect, 31 ) ;
+}
+
+/* it steps out of him */
+static void split_appear( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	if( pl_char_move( ew ) < 0 ){
+		ew->routine_1 ++ ;
+		ew->timer0 = 12 ;
+	}
+	if( ew->cg_type & 1 ){
+		ew->cg_type ^= 1 ;
+		ew->pos.x += ew->disp_dir ? DOT_X( 32.0f ) : -DOT_X( 32.0f ) ;
+	}
+}
+
+/* the 12 frames it stays behind */
+static void split_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	if( !-- ew->timer0 ) ew->routine_1 ++ ;
+	split_rec_set( ew, pl_w ) ;
+}
+
+static void split_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	SPLIT_REC *rec ;	/* timer1 keeps the stance it shows, and routine_3 its attack */
+
+	ew->hit_stop = 0 ;	/* it keeps his */
+	if( pl_w->disp_dir != ew->disp_dir && ew->timer1 != STANCE_AIR ){
+		ew->routine_1 ++ ;
+		ew->disp_dir = pl_w->disp_dir ;
+		ew->spd.x = ( pl_w->pos.x + split_ofs( ew ) - ew->pos.x ) / 16.0f ;
+		ew->timer0 = 16 ;
+		ew->routine_3 = 0 ;
+		ew->disp_flag = 1 ;
+		pl_char_set( ew, Char_Dash, 0 ) ;
+		return ;
+	}
+	if( !pl_w->hit_stop ){
+		split_rec_set( ew, pl_w ) ;
+		rec = split_rec_get( ew, pl_w ) ;
+		ew->routine_3 = rec->atck_on ;
+		if( rec->atck_new ){
+			ew->atck_no = rec->atck_no ;
+			HIT_RESET( ew ) ;
+		}
+	}
+	if( ew->routine_3 ) hit_work_set( ew ) ;
+}
+
+/* he turned: it slides to his other side */
+static void split_slide( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	ew->pos.x += ew->spd.x ;
+	pl_char_move( ew ) ;
+	split_rec_set( ew, pl_w ) ;
+	ew->type = ( ew->sub_type + 1 ) & ( SPLIT_REC_MAX - 1 ) ;
+	if( !-- ew->timer0 ){
+		ew->routine_1 -- ;
+		split_rec_get( ew, pl_w ) ;
+	}
+}
+
+static void split_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	static void ( *split_jmp[] )( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) = {
+		split_appear, split_wait, split_follow, split_slide,
+	} ;
+	PL2D_LOCAL_W *lw = PL2D_LW( pl_w ) ;
+
+	ew->prio = pl_w->prio ;
+	ew->sub_prio = 1 ;
+	if( !lw->split_timer ){
+		ew->routine_0 ++ ;
+		ew->timer0 = 60 ;
+		return ;
+	}
+	split_jmp[ew->routine_1]( ew, pl_w ) ;
+}
+
+/* its time is up: it flickers away */
+static void split_end( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	ew->disp_flag = Sys->game_timer0 & 1 ;
+	if( !-- ew->timer0 ){
+		ew->routine_0 ++ ;
+		ew->disp_flag = 0 ;
+	}
+}
+
+static void pls2d_01_main( PLAYER_WORK *ew )
+{
+	static void ( *pls2d_01_jmp[] )( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) = {
+		split_init, split_move, split_end, pls2d_00_free,
+	} ;
+	PLAYER_WORK *pl_w = ew->master_w ;
+
+	/* he left, fell, or powered up: it is gone at once */
+	if( ew->routine_0 < 3 && ( pl_w->act_st == N_CHANGE || !pl_w->vital_new || PL2D_LW( pl_w )->power_step ) ){
+		ew->routine_0 = 3 ;
+		ew->disp_flag = 0 ;
+		return ;
+	}
+	pls2d_01_jmp[ew->routine_0]( ew, pl_w ) ;
+}
+
 /*==============================================================*/
 /*	End of File.												*/
 /*==============================================================*/

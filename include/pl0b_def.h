@@ -21,7 +21,7 @@
 #define	pl0b_at_shield_clp		0x14	/* Crouching LP with the shield in hand */
 #define	pl0b_at_shield_cmp		0x15	/* Crouching M punch with the shield in hand */
 #define	pl0b_at_shield_chp		0x16	/* Crouching HP with the shield in hand */
-#define	pl0b_at_shield_jmp		0x17	/* Jumping M punch with the shield in hand (never used: overwritten by ATCK_JUMP_MP) */
+#define	pl0b_at_shield_jmp		0x17	/* Jumping M punch with the shield in hand (the original overwrites it with ATCK_JUMP_MP; mediums mod: used) */
 #define	pl0b_at_shield_jhp		0x18	/* Jumping HP with the shield in hand */
 #define	pl0b_at_stand_mk_2		0x19	/* Standing M kick's second kick, with the button pressed again */
 #define	pl0b_at_jdown_hk		0x1e	/* Jumping HK with the stick down */
@@ -43,6 +43,31 @@
 #define	pl0b_at_snapback		0x56	/* Snapback (sp_snapback) */
 #define	pl0b_at_upper_noshield	0x57	/* The launcher, crouching punch, with the shield away */
 #define	pl0b_at_upper			0x58	/* The launcher, crouching punch, with the shield in hand */
+
+/* mediums mod: the light normals pressed again, the shield's rows in the air (left here unused), and the rows put in after
+   this game's (mod_moves.c) */
+#define	pl0b_at_stand_lp_2		0x1a
+#define	pl0b_at_stand_lk_2		0x1b
+#define	pl0b_at_crouch_lp_2		0x1c
+#define	pl0b_at_crouch_lk_2		0x1d
+#define	pl0b_at_shield_air_h	0x4a	/* down and up */
+#define	pl0b_at_shield_air		0x4b	/* straight */
+#define	pl0b_at_stars_m			0x60	/* the medium Stars & Stripes with the shield, four */
+#define	pl0b_at_stars_m_no		0x64	/* and without it */
+#define	pl0b_at_charge_m		0x68	/* the medium Charging Star: the start, */
+#define	pl0b_at_charge_dash_m	0x69	/* and the dash */
+#define	PL0B_ROW_CNT			0x6a
+
+/* mediums mod: atck_level for a medium special, and the animations put in for them and for the two Shield Slashes this
+   game left out: a group the data has no use for */
+#define	CAP_MED				2
+#define	Char_Cap_Mod		29
+#define	CAP_SLASH_LOW		0
+#define	CAP_SLASH_AIR_UP	1
+#define	CAP_STARS			2	/* without the shield, */
+#define	CAP_STARS_SHIELD	3	/* and with it */
+#define	CAP_CHARGE			4
+#define	CAP_MOD_CNT			5
 
 /* the character's own work, in tlocal */
 typedef struct PL0B_LOCAL_W {

@@ -38,6 +38,17 @@ void *shl0c_01_set( PLAYER_WORK *pl_w )
 	return ew ;
 }
 
+/*==============================================================*/
+/*			mediums mod: the line's animation (a frame for each	*/
+/*			length), then the ball's and the end's, by length;	*/
+/*			straight up has its own								*/
+/*==============================================================*/
+static void shl0c_01_char_set( PLAYER_WORK *ew, int no, int up )
+{
+	if( ew->atck_level == SPI_THROW_H ) pl_char_set( ew, Char_Spi_Mod, up ) ;
+	else pl_char_set( ew, Char_Effect, no ) ;
+}
+
 static void shl0c_01_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 static void shl0c_01_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 static void shl0c_01_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -77,7 +88,7 @@ static void shl0c_01_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	HIT_RESET( ew ) ;
 	ew->atck_attr |= ATR_SHOT_HOLD ;
 	hit_work_set( ew ) ;
-	pl_char_set( ew, Char_Effect, ew->atck_level + 36 ) ;
+	shl0c_01_char_set( ew, ew->atck_level + 36, SPI_LINE ) ;
 	ew->atck_attr |= ATR_SHOT_HOLD ;
 }
 
@@ -126,7 +137,7 @@ static void shl0c_01_line( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 				ew->routine_1 = 2 ;
 				lw->line_st = -1 ;
 				no = shl0c_01_char_tbl[ew->atck_level + 3] + ew->cg_type ;
-				pl_char_set( ew, Char_Effect, no ) ;
+				shl0c_01_char_set( ew, no, SPI_LINE_END + ew->cg_type ) ;
 				return ;
 			}
 			hit_work_set( ew ) ;
@@ -147,7 +158,7 @@ static void shl0c_01_line( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->acc.y = 0.0f ;
 	if( ew->disp_dir ) ew->spd.x = -ew->spd.x ;
 	no = shl0c_01_char_tbl[ew->atck_level] + ew->cg_type ;
-	pl_char_set( ew, Char_Effect, no ) ;
+	shl0c_01_char_set( ew, no, SPI_LINE_BALL + ew->cg_type ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -170,7 +181,7 @@ static void shl0c_01_ball( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->routine_1 = 2 ;
 		lw->line_st = -1 ;
 		no = shl0c_01_char_tbl[ew->atck_level + 3] + ew->cg_type ;
-		pl_char_set( ew, Char_Effect, no ) ;
+		shl0c_01_char_set( ew, no, SPI_LINE_END + ew->cg_type ) ;
 		return ;
 	}
 	hit_work_set( ew ) ;

@@ -1692,7 +1692,7 @@ static void metamor_throw_move( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw );
 /*==============================================================*/
 static void metamor_throw_init( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw )
 {
-	pl_w->delay_flag = 0xff ;
+	pl_w->delay_flag = 0 ;	/* mediums mod: a throw, no switch out of it */
 	pl_w->delay_timer = 16 ;
 	pl_w->hyper_bg = 1 ;
 	vs_sys_w->hyper_bg_req = ( pl_w->pl_no << 4 ) | 1 ;

@@ -26,7 +26,11 @@ static Float shl23_00_spd_tbl[2][4] = {
 	{ -DOT_X( 8.0f ), 0.104166664f, -DOT_Y( 4.0f ), 0.6696428f },
 } ;
 
+/* mediums mod: the medium piece's, as in Marvel Super Heroes vs. Street Fighter */
+static Float shl23_00_spd_m[4] = { -DOT_X( 6.0f ), 0.104166664f, 0.0f, -DOT_Y( 0.015625f ) } ;
+
 static void shl23_00_main( PLAYER_WORK *ew );
+extern int dan_med( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl23.c */
 
 /****************************************************************/
 PLAYER_WORK *shl23_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
@@ -128,7 +132,11 @@ static void shl23_00_gadou_init( PLAYER_WORK *ew )
 		ew->pos.x -= DOT_X( 98.0f ) ;
 		ew->spd.x = -DOT_X( 0.5f ) ;
 	}
-	if( !ew->atck_level ){
+	if( dan_med( ew->master_w ) ){	/* mediums mod: between the two ranges, as in the older game */
+		ew->timer0 = 10 ;
+		ew->atck_no = pl23_at_gadou_m ;
+		HIT_RESET( ew ) ;
+	} else if( !ew->atck_level ){
 		ew->timer0 = 4 ;
 		ew->atck_no = pl23_at_gadou_l ;
 		HIT_RESET( ew ) ;
@@ -315,6 +323,7 @@ static void shl23_00_sign_init( PLAYER_WORK *ew )
 	ew->scale = ew->master_w->scale ;
 	ew->prio = ew->master_w->prio ;
 	spd = shl23_00_spd_tbl[ew->master_w->atck_level] ;
+	if( dan_med( ew->master_w ) ) spd = shl23_00_spd_m ;	/* mediums mod */
 	ew->spd.x = *spd ++ ;
 	ew->acc.x = *spd ++ ;
 	ew->spd.y = *spd ++ ;
@@ -328,7 +337,11 @@ static void shl23_00_sign_init( PLAYER_WORK *ew )
 		ew->pos.x -= DOT_X( 82.0f ) ;
 	}
 	ew->pos.y += DOT_Y( 72.0f ) ;
-	if( ew->master_w->atck_level == 0 ){
+	if( dan_med( ew->master_w ) ){	/* mediums mod: the record and effect the arcade never uses */
+		ew->atck_no = pl23_at_sign_hit + 1 ;
+		HIT_RESET( ew ) ;
+		pl_char_set( ew, Char_Effect, 7 ) ;
+	} else if( ew->master_w->atck_level == 0 ){
 		ew->atck_no = pl23_at_sign_hit ;
 		HIT_RESET( ew ) ;
 		pl_char_set( ew, Char_Effect, 6 ) ;

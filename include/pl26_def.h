@@ -13,6 +13,7 @@
 #define	pl26_sp_nightmare	5	/* Knee Press Nightmare (hyper) */
 #define	pl26_sp_crusher	6	/* Psycho Crusher (hyper) */
 #define	pl26_sp_field	7	/* Psycho Field */
+#define	pl26_sp_crush	8	/* mediums mod: Psycho Crusher, the special of the older games */
 #define	pl26_sp_fly		9	/* Flight */
 #define	pl26_sp_chouhatsu	11	/* Taunt */
 #define	pl26_sp_snapback	14	/* Snapback */
@@ -23,6 +24,13 @@
 #define	pl26_at_throw			0x20	/* Ground throw */
 #define	pl26_at_air_throw		0x21	/* Air throw */
 #define	pl26_at_field_hit		0x26	/* Psycho Field: each hit of the turning ring (shl26_00 type 1) */
+#define	pl26_at_knee_air_m		0x2a	/* mediums mod: the medium air Knee Press's second kick */
+#define	pl26_at_crush			0x2c	/* mediums mod: Psycho Crusher (special), its hits but the last */
+#define	pl26_at_crush_last		0x2d	/* and the last */
+#define	pl26_at_final			0x2e	/* mediums mod: Final Psycho Crusher (hyper), its hits but the last */
+#define	pl26_at_final_last		0x2f	/* and the last */
+#define	pl26_at_knee_m			0x32	/* mediums mod: the medium Double Knee Press, two kicks */
+#define	pl26_at_shot_m			0x37	/* mediums mod: the medium Psycho Shot */
 #define	pl26_at_knee_l_1		0x30	/* Double Knee Press first kick (also the air version, knee_air) */
 #define	pl26_at_head			0x39	/* Head Press stomp (pl26_main follows up when it hits) */
 #define	pl26_at_head_dive		0x3a	/* Head Press: the dive after the bounce */
@@ -41,6 +49,25 @@
 #define	pl26_at_explosion_2		0x48	/* Psycho Explosion flame: the hit that catches and its even repeat hits */
 #define	pl26_at_explosion_3		0x49	/* Psycho Explosion flame: the last hit */
 
+/* mediums mod: his animations from Street Fighter Alpha 3 (mod_moves.c), after Char_Special's */
+#define	pl26_ch_crush_start		49	/* Psycho Crusher: the ground version's start */
+#define	pl26_ch_crush_air		50	/* the air version's */
+#define	pl26_ch_crush_fly		51
+#define	pl26_ch_crush_end		52
+#define	pl26_ch_final_fly		53	/* Final Psycho Crusher */
+#define	pl26_ch_final_start		54	/* and its start: he glides back, his arms crossed */
+#define	pl26_ch_specials		55
+#define	pl26_ch_wave_stand		17	/* the standing HP's psycho wave, in the effects' group 27 */
+#define	pl26_ch_wave_jump		18	/* and the jumping HP's */
+
+/* and their sprites (sfa3_spr.c) */
+#define	PL26_SPR_WAVE_S		0x7000	/* 9 */
+#define	PL26_SPR_WAVE_J		0x7009	/* 8 */
+#define	PL26_SPR_CRUSH		0x7011	/* 8 */
+#define	PL26_SPR_FINAL		0x7019	/* 4, then 4 for each step farther back along the aura's tail */
+#define	PL26_TAIL_STEP		160		/* that step, in dots */
+#define	PL26_TAIL_STEPS		10
+
 /* the character's own work, in tlocal */
 typedef struct PL26_LOCAL_W {
 	Uint8	shot_flag;	/* the psycho shot (shl26_00 type 0) is out */
@@ -56,6 +83,7 @@ typedef struct PL26_LOCAL_W {
 	Sint16	fly_timer;		/* frames of flight left */
 	Uint8	start_flag;		/* Knee Press Nightmare: set when shl26_01 may set off */
 	Uint8	ef_end_flag;		/* set when the Psycho Explosion's flame is done */
+	Uint8	med_flag;		/* mediums mod: the special is the medium one */
 } PL26_LOCAL_W;
 
 #endif

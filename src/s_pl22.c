@@ -90,6 +90,10 @@ static Uint16 com_dmidare[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl22_sp_
 static Uint16 com_dshinkuu[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl22_sp_dshinkuu, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Shinkuu Hadouken, dark form (hyper) */
 static Uint16 com_ashura_f[] = { 3, COM_GROUND, pl22_sp_ashura_f, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_ATCK } ;	/* Ashura Senkuu forward */
 static Uint16 com_ashura_b[] = { 3, COM_GROUND, pl22_sp_ashura_b, 0, KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_ATCK } ;	/* Ashura Senkuu back */
+/* mediums mod */
+static Uint16 com_otoshi[] = { 3, 0, pl22_sp_otoshi, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_KICK } ;	/* Sakura Otoshi */
+static Uint16 com_jshinkuu[] = { 3, COM_AIR | COM_HYPER | COM_ALL_SW, pl22_sp_jshinkuu, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* mediums mod: Shinkuu Hadouken in the air (hyper) */
+static Uint16 com_djshinkuu[] = { 3, COM_AIR | COM_HYPER | COM_ALL_SW, pl22_sp_jshinkuu, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* the same, dark form (hyper) */
 static Uint16 com_shungoku[] = { 4, COM_GROUND | COM_HYPER, pl22_sp_shungoku, 0, KEY_LP, KEY_LP, KEY_FORWARD, KEY_LK } ;	/* Shun Goku Satsu (level 3 hyper) */
 
 static Uint8 unk_tbl_00[] = { 0, 1 } ;	/* nothing here reads it */
@@ -103,6 +107,69 @@ static Sint16 jhadou_time[][2] = { { 40, 54 }, { 40, 40 } } ;
 static Float shunpu_spd[] = { DOT_X( 4.0f ), DOT_Y( 4.0f ), 10.0f, 18.75f, DOT_X( 5.0f ), DOT_Y( 6.0f ) } ;
 static Float jshunpu_spd[] = { -2.5f, -DOT_X( 2.5f ) } ;
 static Sint16 jshunpu_time[] = { 1, 3 } ;
+
+/*==============================================================*/
+/*			In the air: once a jump, unless super jumping		*/
+/*==============================================================*/
+static Uint8 jump_com_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->pl_stance != STANCE_AIR ) return 1 ;
+	if( !pl_w->sjump_flag ){
+		if( pl_w->jump_com_cnt ) return 0 ;
+		pl_w->jump_com_cnt ++ ;
+	}
+	return 1 ;
+}
+
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+
+/* mediums mod: a player's own moves from the older games */
+static int sak_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_SAKURA ) ;
+}
+
+/* is the special just asked for the medium one? MP or MK without the light button (PL_SW as com_sw_set left it) */
+static void sak_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	PL22_LW( pl_w )->med_flag = 0 ;
+	if( !sak_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) PL22_LW( pl_w )->med_flag = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else PL22_LW( pl_w )->med_flag = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* is this special the medium one? (shl22_00.c asks too) */
+int sak_med( PLAYER_WORK *pl_w )
+{
+	return !pl_w->atck_level && PL22_LW( pl_w )->med_flag ;
+}
+
+/* mediums mod: the assist and the counter are the medium move */
+static void sak_med_assist( PLAYER_WORK *pl_w )
+{
+	PL22_LW( pl_w )->med_flag = 0 ;
+	if( !sak_own( pl_w ) ) return ;
+	pl_w->atck_level = 0 ;
+	PL22_LW( pl_w )->med_flag = 1 ;
+}
+
+/* mediums mod: forward, down, down-forward and a kick; in the air once a jump */
+static Uint8 otoshi_ck( PLAYER_WORK *pl_w )
+{
+	if( !sak_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_otoshi, &pl_w->com_w9 ) ) return 0 ;
+	if( !jump_com_ck( pl_w ) ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w9 ) ;
+	sak_med_set( pl_w ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl22_sp_otoshi ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
 
 static void ( *pl22_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl22_main,
@@ -141,19 +208,6 @@ void pl22_tbl_set( PLAYER_WORK *pl_w )
 	void ( **tbl )( PLAYER_WORK *pl_w ) = pl_w->pl_tbl ;
 
 	for( i = 0 ; i < 28 ; i++ ) tbl[i] = pl22_tbl[i] ;
-}
-
-/*==============================================================*/
-/*			In the air: once a jump, unless super jumping		*/
-/*==============================================================*/
-static Uint8 jump_com_ck( PLAYER_WORK *pl_w )
-{
-	if( pl_w->pl_stance != STANCE_AIR ) return 1 ;
-	if( !pl_w->sjump_flag ){
-		if( pl_w->jump_com_cnt ) return 0 ;
-		pl_w->jump_com_cnt ++ ;
-	}
-	return 1 ;
 }
 
 /*==============================================================*/
@@ -205,6 +259,7 @@ static Uint8 shinkuu_ck( PLAYER_WORK *pl_w )
 
 	if( !pl_w->obj_flag ) com = com_shinkuu ;
 	else com = com_dshinkuu ;
+	if( pl_w->pl_stance == STANCE_AIR && sak_own( pl_w ) ) com = pl_w->obj_flag ? com_djshinkuu : com_jshinkuu ;	/* mediums mod */
 	if( !com_nml_ck( pl_w, com, &pl_w->com_w0 ) ) return 0 ;
 	if( !*pl_w->gauge_level ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
@@ -245,6 +300,7 @@ static Uint8 shouou_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com, &pl_w->com_w2 ) ) return 0 ;
 	if( !jump_com_ck( pl_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	sak_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	if( pl_w->pl_stance != STANCE_AIR ) pl_w->pl_sp_type = pl22_sp_shouou ;
@@ -268,6 +324,7 @@ static Uint8 hadou_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com, &pl_w->com_w3 ) ) return 0 ;
 	if( !jump_com_ck( pl_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	sak_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	if( pl_w->pl_stance != STANCE_AIR ) pl_w->pl_sp_type = pl22_sp_hadou ;
@@ -289,6 +346,7 @@ static Uint8 shunpu_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w4 ) ;
+	sak_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	if( pl_w->pl_stance != STANCE_AIR ) pl_w->pl_sp_type = pl22_sp_shunpu ;
@@ -421,6 +479,7 @@ void pl22_com_ck( PLAYER_WORK *pl_w )
 		if( midare_ck( pl_w ) ) return ;
 		if( shinkuu_ck( pl_w ) ) return ;
 		if( haru_ck( pl_w ) ) return ;
+		if( otoshi_ck( pl_w ) ) return ;	/* mediums mod */
 		if( shouou_ck( pl_w ) ) return ;
 		if( hadou_ck( pl_w ) ) return ;
 		if( shunpu_ck( pl_w ) ) return ;
@@ -429,6 +488,7 @@ void pl22_com_ck( PLAYER_WORK *pl_w )
 		if( midare_ck( pl_w ) ) return ;
 		if( shinkuu_ck( pl_w ) ) return ;
 		if( haru_ck( pl_w ) ) return ;
+		if( otoshi_ck( pl_w ) ) return ;	/* mediums mod */
 		if( shouou_ck( pl_w ) ) return ;
 		if( hadou_ck( pl_w ) ) return ;
 		if( shunpu_ck( pl_w ) ) return ;
@@ -1048,6 +1108,8 @@ static void sp_ashura_f( PLAYER_WORK *pl_w );
 static void sp_shungoku( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
 static void sp_dark( PLAYER_WORK *pl_w );
+static void sp_otoshi( PLAYER_WORK *pl_w );
+static void sp_jshinkuu( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 void pl22_sp_atck( PLAYER_WORK *pl_w )
@@ -1058,6 +1120,8 @@ void pl22_sp_atck( PLAYER_WORK *pl_w )
 		pl_stand_ret, sp_dshinkuu, sp_jshunpu, sp_jshouou, sp_haru,
 		pl_stand_ret, sp_ashura_f, sp_ashura_f, sp_shungoku, sp_snapback,
 		sp_dark,					/* 20 the change to and from the dark form */
+		sp_otoshi,					/* 21 mediums mod: Sakura Otoshi */
+		sp_jshinkuu,				/* 22 mediums mod: Shinkuu Hadouken in the air */
 	} ;
 
 	pl_sp_tbl[pl_w->pl_sp_type]( pl_w ) ;
@@ -1096,6 +1160,115 @@ static void sp_chouhatsu( PLAYER_WORK *pl_w )
 		HIT_RESET( pl_w ) ;
 		pl_char_set( pl_w, Char_Extra, 0 ) ;
 	} else if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: Sakura Otoshi (Street Fighter Alpha	*/
+/*			3). A leap; a punch brings the hammer down, and one	*/
+/*			that connects bounces her up for another, to three.	*/
+/*			The speeds are that game's							*/
+/*==============================================================*/
+static Float otoshi_spd_x[] = { DOT_X( 1.5f ), DOT_X( 2.0f ), DOT_X( 2.5f ) } ;	/* LK, MK, HK */
+static Float otoshi_spd_y[] = { DOT_Y( 6.0f ), DOT_Y( 7.0f ), DOT_Y( 8.0f ) } ;
+
+enum { OTO_INIT, OTO_START, OTO_LEAP, OTO_HAMMER, OTO_END } ;
+
+static int otoshi_no( PLAYER_WORK *pl_w )
+{
+	return pl_w->atck_level ? 2 : PL22_LW( pl_w )->med_flag ? 1 : 0 ;
+}
+
+static void otoshi_leap( PLAYER_WORK *pl_w )
+{
+	Float x = otoshi_spd_x[otoshi_no( pl_w )] ;
+
+	pl_w->routine_2 = OTO_LEAP ;
+	pl_w->timer0 = 0 ;
+	pl_w->spd.x = pl_w->pl_dir ? x : -x ;
+	pl_w->spd.y = otoshi_spd_y[otoshi_no( pl_w )] ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->acc.y = -DOT_Y( 0.375f ) ;
+	pl_air_set( pl_w ) ;
+	pl_char_set( pl_w, Char_Special, SAK_CH_OTO_LEAP ) ;
+}
+
+static void sp_otoshi( PLAYER_WORK *pl_w )
+{
+	PL22_LOCAL_W *lw = PL22_LW( pl_w ) ;
+	int punch = ( pl_w->pl_sw_now | ( pl_w->pl_sw_new & ~pl_w->pl_sw_old ) ) & KEY_PUNCH ;
+
+	switch( pl_w->routine_2 ){
+	case OTO_INIT:
+		lw->oto_cnt = 0 ;
+		lw->oto_next = 0 ;
+		pl_dir_set( pl_w ) ;
+		pl_color_set( pl_w, 0 ) ;
+		pl_gauge_add( pl_w, 8 ) ;
+		pl_voice_req( pl_w, 10 ) ;
+		if( pl_w->pl_stance == STANCE_AIR ){
+			otoshi_leap( pl_w ) ;
+			return ;
+		}
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_w->routine_2 = OTO_START ;
+		pl_char_set( pl_w, Char_Special, SAK_CH_OTO_START ) ;
+		return ;
+	case OTO_START:
+		if( pl_char_move( pl_w ) < 0 ) otoshi_leap( pl_w ) ;
+		return ;
+	case OTO_END:	/* landed */
+		pl_w->pos.x += pl_w->spd.x ;
+		pl_w->spd.x += pl_w->acc.x ;
+		if( pl_w->spd.x * pl_w->acc.x >= 0.0f ) pl_w->spd.x = pl_w->acc.x = 0.0f ;
+		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	pl_char_move( pl_w ) ;
+	pl_w->pos.x += pl_w->spd.x ;
+	pl_w->spd.x += pl_w->acc.x ;
+	pl_w->pos.y += pl_w->spd.y ;
+	pl_w->spd.y += pl_w->acc.y ;
+	if( pl_w->routine_2 == OTO_LEAP ){
+		if( pl_w->timer0 && punch ) lw->oto_next = 1 ;
+		if( pl_w->timer0 ){	/* just bounced: the swing plays out first, as in that game */
+			if( !-- pl_w->timer0 ) pl_char_set( pl_w, Char_Special, SAK_CH_OTO_LEAP ) ;
+		} else if( ( punch || lw->oto_next ) && lw->oto_cnt < 3 ){
+			lw->oto_next = 0 ;
+			lw->oto_cnt ++ ;
+			pl_w->routine_2 = OTO_HAMMER ;
+			pl_w->timer0 = 0 ;
+			pl_w->atck_no = pl22_at_otoshi ;
+			HIT_RESET( pl_w ) ;
+			pl_se_req( pl_w, SE_SWING_H ) ;
+			pl_voice_req( pl_w, 2 + lw->oto_cnt ) ;	/* 3, 4, 5 */
+			pl_char_set( pl_w, Char_Special, SAK_CH_OTO_HAMMER ) ;
+		}
+	} else {
+		pl_w->timer0 ++ ;
+		if( pl_w->hit_flag ) pl_w->cancel_timer = 16 ;	/* a strike that connects can go into a hyper */
+		if( pl_w->hit_flag && !( pl_w->hit_flag & HR_GUARD ) && lw->oto_cnt < 3 && pl_w->timer0 < 16 ){	/* bounces up off them */
+			pl_w->routine_2 = OTO_LEAP ;
+			pl_w->spd.x += pl_w->pl_dir ? DOT_X( 2.0f ) : -DOT_X( 2.0f ) ;	/* each one carries her on faster */
+			pl_w->spd.y = DOT_Y( 5.5f ) ;
+			pl_w->timer0 = 13 ;
+			pl_w->cancel_timer = 16 ;
+		} else if( pl_w->timer0 == 22 ) pl_char_set( pl_w, Char_Special, SAK_CH_OTO_FALL ) ;
+	}
+	if( pl_w->pos.y <= pl_w->ground_y && pl_w->spd.y < 0.0f ){
+		pl_w->routine_2 = OTO_END ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.y = pl_w->acc.y = 0.0f ;
+		if( lw->oto_cnt ){
+			pl_w->spd.x = pl_w->acc.x = 0.0f ;
+			pl_char_set( pl_w, Char_Special, SAK_CH_OTO_LAND ) ;
+		} else {	/* never swung: slides to a stop */
+			pl_w->acc.x = pl_w->spd.x > 0.0f ? -DOT_X( 0.125f ) : DOT_X( 0.125f ) ;
+			pl_char_set( pl_w, Char_Special, SAK_CH_OTO_MISS ) ;
+		}
+		pl_land_ef_set( pl_w ) ;
+	}
 }
 
 /*==============================================================*/
@@ -1438,7 +1611,7 @@ static void shouou_init( PLAYER_WORK *pl_w )
 	PL22_LW( pl_w )->armor_end = 0 ;
 	PL22_LW( pl_w )->armor_flag = 0 ;
 	pl_w->pl_stance = STANCE_STAND ;
-	pl_w->atck_no = shouou_atck_tbl[pl_w->atck_level] ;
+	pl_w->atck_no = sak_med( pl_w ) ? pl22_at_shouou_m : shouou_atck_tbl[pl_w->atck_level] ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 10 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1447,12 +1620,12 @@ static void shouou_init( PLAYER_WORK *pl_w )
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	pl_w->timer0 = shouou_time[pl_w->atck_level] ;
+	pl_w->timer0 = sak_med( pl_w ) ? 28 : shouou_time[pl_w->atck_level] ;	/* mediums mod */
 	pl_w->spd.x = DOT_X( 7.0f ) ;
 	if( !pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
 	pl_sp_ef_set( pl_w ) ;
 	pl_voice_req( pl_w, 20 ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
+	pl_char_set( pl_w, Char_Special, sak_med( pl_w ) ? SAK_CH_SHOUOU : pl_w->atck_level ) ;	/* mediums mod */
 }
 
 /*--------------------------------------------------------------*/
@@ -1487,13 +1660,13 @@ rise :
 		pl_w->routine_2 = 5 ;
 		PL22_LW( pl_w )->armor_end = 1 ;
 		PL22_LW( pl_w )->armor_flag = 0 ;
-		pl_w->spd.y = shouou_spd_y[pl_w->atck_level] ;
-		pl_w->acc.y = -DOT_Y( 0.375f ) ;
+		pl_w->spd.y = sak_med( pl_w ) ? DOT_Y( 10.0f ) : shouou_spd_y[pl_w->atck_level] ;	/* mediums mod */
+		pl_w->acc.y = sak_med( pl_w ) ? -DOT_Y( 0.36f ) : -DOT_Y( 0.375f ) ;	/* mediums mod: as high as between the two */
 		if( pl_w->obj_flag ){
 			pl_w->acc.x = DOT_X( 0.25f ) ;
 			if( pl_w->disp_dir ) pl_w->acc.x = -pl_w->acc.x ;
 		}
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 6 ) ;
+		pl_char_set( pl_w, Char_Special, sak_med( pl_w ) ? SAK_CH_RISE : pl_w->atck_level + 6 ) ;	/* mediums mod */
 	} else {
 		pl_char_move( pl_w ) ;
 		pl_w->pos.x += pl_w->spd.x ;
@@ -1588,7 +1761,7 @@ static void shouou_fall( PLAYER_WORK *pl_w )
 		pl_w->acc.y = 0.0f ;
 		pl_w->pos.y = pl_w->ground_y ;
 		pl_w->pl_stance = STANCE_CROUCH ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 10 ) ;
+		pl_char_set( pl_w, Char_Special, sak_med( pl_w ) ? SAK_CH_LAND : pl_w->atck_level + 10 ) ;	/* mediums mod */
 		pl_land_ef_set( pl_w ) ;
 	}
 }
@@ -1634,7 +1807,7 @@ static void jshouou_init( PLAYER_WORK *pl_w )
 	PL22_LW( pl_w )->armor_end = 0 ;
 	PL22_LW( pl_w )->armor_flag = 0 ;
 	pl_color_set( pl_w, 0 ) ;
-	pl_w->atck_no = jshouou_atck_tbl[pl_w->atck_level] ;
+	pl_w->atck_no = sak_med( pl_w ) ? pl22_at_jshouou_m : jshouou_atck_tbl[pl_w->atck_level] ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 4 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1642,11 +1815,11 @@ static void jshouou_init( PLAYER_WORK *pl_w )
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	pl_w->timer0 = jshouou_time[pl_w->atck_level] ;
-	pl_w->spd.x = jshouou_spd_x[pl_w->atck_level] ;
+	pl_w->timer0 = sak_med( pl_w ) ? 20 : jshouou_time[pl_w->atck_level] ;	/* mediums mod */
+	pl_w->spd.x = sak_med( pl_w ) ? ( jshouou_spd_x[0] + jshouou_spd_x[1] ) / 2.0f : jshouou_spd_x[pl_w->atck_level] ;
 	if( !pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
 	pl_voice_req( pl_w, 20 ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 29 ) ;
+	pl_char_set( pl_w, Char_Special, sak_med( pl_w ) ? SAK_CH_JSHOUOU : pl_w->atck_level + 29 ) ;	/* mediums mod */
 	if( pl_w->obj_flag ){
 		PL22_LW( pl_w )->armor_flag = 0 ;
 		pls22_00_set( pl_w, 6 ) ;
@@ -1686,7 +1859,7 @@ static void jshouou_run( PLAYER_WORK *pl_w )
 		PL22_LW( pl_w )->armor_end = 1 ;
 		PL22_LW( pl_w )->armor_flag = 0 ;
 		pl_w->spd.y = DOT_Y( 1.0f ) ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 32 ) ;
+		pl_char_set( pl_w, Char_Special, sak_med( pl_w ) ? SAK_CH_JRISE : pl_w->atck_level + 32 ) ;	/* mediums mod */
 	} else {
 		pl_w->pos.x += pl_w->spd.x ;
 		pl_w->spd.x += pl_w->acc.x ;
@@ -1743,8 +1916,8 @@ static void jshouou_up( PLAYER_WORK *pl_w )
 	}
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
-		pl_w->spd.y = jshouou_spd_y[pl_w->atck_level] ;
-		pl_w->acc.y = -DOT_Y( 0.375f ) ;
+		pl_w->spd.y = sak_med( pl_w ) ? ( jshouou_spd_y[0] + jshouou_spd_y[1] ) / 2.0f : jshouou_spd_y[pl_w->atck_level] ;	/* mediums mod */
+		pl_w->acc.y = sak_med( pl_w ) ? -DOT_Y( 0.37f ) : -DOT_Y( 0.375f ) ;	/* mediums mod */
 		pl_w->spd.x /= 2.0f ;
 		pl_w->pos.y += 10.0f ;
 	}
@@ -1776,7 +1949,7 @@ static void jshouou_fall( PLAYER_WORK *pl_w )
 		pl_w->acc.x = 0.0f ;
 		pl_w->acc.y = 0.0f ;
 		pl_w->pos.y = pl_w->ground_y ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 10 ) ;
+		pl_char_set( pl_w, Char_Special, sak_med( pl_w ) ? SAK_CH_JLAND : pl_w->atck_level + 10 ) ;	/* mediums mod */
 		pl_land_ef_set( pl_w ) ;
 	}
 }
@@ -1820,6 +1993,10 @@ static void hadou_init( PLAYER_WORK *pl_w )
 	no += pl_w->atck_level ;
 	pl_w->timer0 = hadou_time[pl_w->obj_flag][pl_w->atck_level] ;
 	pl_w->atck_no = hadou_atck_tbl[no] ;
+	if( sak_med( pl_w ) ){	/* mediums mod */
+		pl_w->timer0 = ( hadou_time[pl_w->obj_flag][0] + hadou_time[pl_w->obj_flag][1] ) / 2 ;
+		if( !pl_w->obj_flag ) pl_w->atck_no = pl22_at_hadou_m ;
+	}
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, hadou_char_tbl[no] ) ;
 }
@@ -1883,8 +2060,12 @@ static void jhadou_init( PLAYER_WORK *pl_w )
 	pl_w->acc.y /= 64.0f ;
 	pl_w->timer0 = jhadou_time[pl_w->obj_flag][pl_w->atck_level] ;
 	pl_w->atck_no = jhadou_atck_tbl[pl_w->obj_flag][pl_w->atck_level] ;
+	if( sak_med( pl_w ) ){	/* mediums mod */
+		pl_w->timer0 = ( jhadou_time[pl_w->obj_flag][0] + jhadou_time[pl_w->obj_flag][1] ) / 2 ;
+		if( !pl_w->obj_flag ) pl_w->atck_no = pl22_at_jhadou_m ;
+	}
 	HIT_RESET( pl_w ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 21 ) ;
+	pl_char_set( pl_w, Char_Special, sak_med( pl_w ) ? SAK_CH_JHADOU : pl_w->atck_level + 21 ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1951,13 +2132,18 @@ static void shunpu_init( PLAYER_WORK *pl_w )
 		pl_w->spd.x = shunpu_spd[pl_w->atck_level * 2] ;
 		pl_w->spd.y = shunpu_spd[pl_w->atck_level * 2 + 1] ;
 		pl_w->atck_no = ( pl_w->atck_level << 1 ) + 75 ;
+		if( sak_med( pl_w ) ){	/* mediums mod */
+			pl_w->spd.x = shunpu_spd[4] ;
+			pl_w->spd.y = shunpu_spd[5] ;
+			pl_w->atck_no = pl22_at_shunpu_assist ;
+		}
 		HIT_RESET( pl_w ) ;
 	}
 	pl_w->acc.y = -DOT_Y( 0.375f ) ;
 	pl_w->spd.x = pl_w->pl_dir ? pl_w->spd.x : -pl_w->spd.x ;
 	pl_w->acc.x = 0.0f ;
 	pl_gauge_add( pl_w, 8 ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 12 ) ;
+	pl_char_set( pl_w, Char_Special, sak_med( pl_w ) ? SAK_CH_SHUNPU : pl_w->atck_level + 12 ) ;	/* mediums mod */
 }
 
 /*--------------------------------------------------------------*/
@@ -2033,13 +2219,18 @@ static void jshunpu_init( PLAYER_WORK *pl_w )
 	pl_dir_set( pl_w ) ;
 	pl_w->timer0 = jshunpu_time[pl_w->atck_level] ;
 	spd = jshunpu_spd[pl_w->atck_level] ;
+	if( sak_med( pl_w ) ){	/* mediums mod */
+		pl_w->atck_no = 91 ;
+		pl_w->timer0 = 2 ;
+		spd = ( jshunpu_spd[0] + jshunpu_spd[1] ) / 2.0f ;
+	}
 	if( pl_w->pl_dir ){
 		spd = -spd ;
 		if( pl_w->spd.x < 0.0f ) spd = -spd ;
 	} else if( pl_w->spd.x > 0.0f ) spd = -spd ;
 	pl_w->spd.x += spd ;
 	pl_w->acc.x = 0.0f ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 25 ) ;
+	pl_char_set( pl_w, Char_Special, sak_med( pl_w ) ? SAK_CH_JSHUNPU : pl_w->atck_level + 25 ) ;	/* mediums mod */
 }
 
 /*--------------------------------------------------------------*/
@@ -2451,6 +2642,108 @@ static void shinkuu_end_init( PLAYER_WORK *pl_w )
 static void shinkuu_end( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: Shinkuu Hadouken in the air. The		*/
+/*			ground one's sparks and voices, thrown down from	*/
+/*			her air Hadouken's pose while she hangs there		*/
+/*==============================================================*/
+static int oto_reel( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->target_w ;
+
+	return em->routine_1 == PL_DAMAGE && em->pl_stance == STANCE_AIR && em->hit_data_adrs == &pl_w->hit_data_tbl[pl22_at_otoshi] ;
+}
+
+/*==============================================================*/
+/*			Someone an Otoshi strike sent up hangs there until	*/
+/*			the first spark, and she rises back over them	*/
+/*==============================================================*/
+static void jshinkuu_hold( PLAYER_WORK *pl_w )
+{
+	PL22_LOCAL_W *lw = PL22_LW( pl_w ) ;
+	Float x, y ;
+
+	if( !lw->hold_timer ) return ;
+	if( !oto_reel( pl_w ) ){
+		lw->hold_timer = 0 ;
+		return ;
+	}
+	lw->hold_timer -- ;
+	if( pl_w->target_w->hit_stop < 2 ) pl_w->target_w->hit_stop = 2 ;
+	y = pl_w->target_w->pos.y + DOT_Y( 70.0f ) - pl_w->pos.y ;
+	if( y > DOT_Y( 10.0f ) ) y = DOT_Y( 10.0f ) ;
+	if( y > 0.0f ) pl_w->pos.y += y ;
+	x = pl_w->target_w->pos.x - pl_w->pos.x ;	/* and back, so they are down the way the sparks fly */
+	if( x < 0.0f ) x = -x ;
+	x = DOT_X( 85.0f ) - x ;
+	if( x > DOT_X( 4.0f ) ) x = DOT_X( 4.0f ) ;
+	if( x > 0.0f ) pl_w->pos.x += pl_w->pl_dir ? -x : x ;
+}
+
+/*==============================================================*/
+static void sp_jshinkuu( PLAYER_WORK *pl_w )
+{
+	VEC3 ofs ;
+
+	switch( pl_w->routine_2 ){
+	case 0:
+		if( pl_w->team_type == 6 ){
+			pl_w->stop_move_flag = 0xff ;
+			pl_w->stop_move_timer = 16 ;
+		}
+		pl_w->routine_2 ++ ;
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_dir_set( pl_w ) ;
+		pl_color_set( pl_w, 0 ) ;
+		pl_sp_ef_set( pl_w ) ;
+		pl_w->timer0 = 0 ;
+		pl_w->atck_no = pl22_at_shinkuu ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, Char_Special, 21 ) ;
+		pl_w->hyper_bg_tm = 5 ;
+		PL22_LW( pl_w )->hold_timer = oto_reel( pl_w ) ? 40 : 0 ;
+		jshinkuu_hold( pl_w ) ;
+		return ;
+	case 1:
+		jshinkuu_hold( pl_w ) ;
+		pl_w->routine_2 ++ ;
+		pl_voice_req( pl_w, 23 ) ;
+		shl22_00_set2( pl_w, 4 ) ;
+		pl_w->stop_move_flag = 0 ;
+		pl_w->stop_move_timer = 0 ;
+		ofs.x = DOT_X( 8.0f ) ;
+		ofs.y = DOT_Y( 57.0f ) ;
+		ofs.z = 0.0f ;
+		pl_hyper_start( pl_w, &ofs, 1 ) ;
+		return ;
+	case 2:		/* until the last sparks are out (shl22_00_move_follow) */
+		pl_w->delay_timer = 2 ;
+		pl_w->hyper_bg_tm = 5 ;
+		pl_w->timer0 ++ ;
+		if( !( pl_w->timer0 &= 15 ) ) pl_sp_ef_set( pl_w ) ;
+		pl_char_move( pl_w ) ;
+		pl_w->cg_type = 0 ;
+		jshinkuu_hold( pl_w ) ;
+		return ;
+	case 3:
+		pl_w->routine_2 ++ ;
+		pl_w->delay_flag = 0 ;
+		pl_w->delay_timer = 0 ;
+		pl_w->acc.y = -DOT_Y( 0.375f ) ;
+		pl_char_set( pl_w, Char_Special, 23 ) ;
+		return ;
+	}
+	pl_w->hyper_bg_tm = 5 ;
+	pl_w->pos.y += pl_w->spd.y ;
+	pl_w->spd.y += pl_w->acc.y ;
+	if( pl_w->ground_y > pl_w->pos.y ) pl_w->pos.y = pl_w->ground_y ;
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_w->hyper_bg = 0 ;
+		pl_w->hyper_bg_tm = 0 ;
+		pl_jump_ret( pl_w ) ;
+	}
 }
 
 static void haru_init( PLAYER_WORK *pl_w );
@@ -3054,6 +3347,7 @@ void	pl22_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	sak_med_assist( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3075,6 +3369,7 @@ void	pl22_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	sak_med_assist( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

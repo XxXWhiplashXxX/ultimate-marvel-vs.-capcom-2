@@ -151,10 +151,21 @@ static void shl1c_03_a_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 }
 
 /* its speed by the strength of the attack: x, the change in x, y and the change in y */
+extern int rock_med( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl1c.c */
+
 static Float shl1c_03_spd_tbl[][4] = {
 	{ -10.0f, 0.0f, -DOT_Y( 4.0f ), 0.0f },
 	{ -DOT_X( 10.0f ), 0.0f, DOT_Y( 4.0f ), -DOT_Y( 0.75f ) },
+	{ -DOT_X( 8.0f ), 0.0f, 0.0f, -DOT_Y( 0.375f ) },	/* mediums mod: the medium one, the first Marvel vs. Capcom's */
+	{ -10.0f, 0.0f, -DOT_Y( 4.0f ), -DOT_Y( 0.375f ) },	/* mediums mod: the light one from the air, with the medium's gravity */
 } ;
+
+static int shl1c_03_spd_no( PLAYER_WORK *pl_w )
+{
+	if( rock_med( pl_w ) ) return 2 ;
+	if( !pl_w->atck_level && pl_w->pl_stance == STANCE_AIR ) return 3 ;
+	return pl_w->atck_level ;
+}
 
 /* the time to set it and the pieces: the hits, the time to the first piece, between pieces and after the last */
 static Sint16 shl1c_03_tbl[4] = { 4, 1, 4, 16 } ;
@@ -165,6 +176,7 @@ static Sint16 shl1c_03_tbl[4] = { 4, 1, 4, 16 } ;
 static void shl1c_03_a_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	VEC2 ofs ;
+	Float *spd = shl1c_03_spd_tbl[shl1c_03_spd_no( pl_w )] ;
 
 	ew->routine_1 ++ ;
 	ew->work2 = 0 ;
@@ -177,16 +189,16 @@ static void shl1c_03_a_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	}
 	if( !pl_w->pl_dir ){
 		ew->pos.x = pl_w->pos.x + ofs.x ;
-		ew->spd.x = shl1c_03_spd_tbl[pl_w->atck_level][0] ;
-		ew->acc.x = shl1c_03_spd_tbl[pl_w->atck_level][1] ;
+		ew->spd.x = spd[0] ;
+		ew->acc.x = spd[1] ;
 	} else {
 		ew->pos.x = pl_w->pos.x - ofs.x ;
-		ew->spd.x = -shl1c_03_spd_tbl[pl_w->atck_level][0] ;
-		ew->acc.x = -shl1c_03_spd_tbl[pl_w->atck_level][1] ;
+		ew->spd.x = -spd[0] ;
+		ew->acc.x = -spd[1] ;
 	}
 	ew->pos.y = pl_w->pos.y + ofs.y ;
-	ew->spd.y = shl1c_03_spd_tbl[pl_w->atck_level][2] ;
-	ew->acc.y = shl1c_03_spd_tbl[pl_w->atck_level][3] ;
+	ew->spd.y = spd[2] ;
+	ew->acc.y = spd[3] ;
 	ew->obj_flag = shl1c_03_tbl[0] ;
 	ew->work1 = 1 ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;

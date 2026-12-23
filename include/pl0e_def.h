@@ -24,6 +24,9 @@
 #define	pl0e_at_webthrow_end	0x23	/* Web Throw's last hit, the release (webthrow_release) */
 #define	pl0e_at_t_kick			0x25	/* T_kick, the jump-in attack (t_kick_init) */
 #define	pl0e_at_assist			0x26	/* The attack on the spot of the gamma assist and counter (Char_Special 16) */
+#define	pl0e_at_fang			0x28	/* Venom Fang's first hit, on the ground */
+#define	pl0e_at_fang_m			0x24	/* mediums mod: the medium's and heavy's, in rows this game left empty */
+#define	pl0e_at_fang_h			0x27
 #define	pl0e_at_webthrow		0x35	/* Web Throw's slam on the caught opponent (webthrow_throw) */
 #define	pl0e_at_webthrow_renda	0x36	/* Web Throw's slam after button mashing (webthrow_throw, timer0 set) */
 #define	pl0e_at_web				0x37	/* Venom Web (hyper): the start and the web that catches (web_init, shl0e_01) */
@@ -31,6 +34,17 @@
 #define	pl0e_at_bite			0x3e	/* Death Bite (hyper): each hit of the chain (shl0e_02) */
 #define	pl0e_at_rush			0x41	/* Venom Rush: Venom and the symbiote hit along the ground (rush_init, shl0e_00) */
 #define	pl0e_at_snapback		0x48	/* Snapback (sp_snapback) */
+
+/* mediums mod: the animations put in for Web Throw straight up (mod_moves.c), and its atck_level */
+#define	VENO_THROW_H		2
+#define	Char_Veno_Mod		27
+#define	VENO_THROW_SHOT		0	/* him throwing it, */
+#define	VENO_THROW_PULL		1	/* pulling in the one it caught */
+#define	VENO_THROW_MISS		2	/* and missing */
+#define	VENO_LINE			3	/* its web, */
+#define	VENO_LINE_BALL		4	/* what flies off when it misses, for each length */
+#define	VENO_LINE_CNT		10	/* the web's lengths */
+#define	VENO_MOD_CNT		14
 
 /* the character's own work, in tlocal */
 typedef struct PL0E_LOCAL_W {
@@ -41,7 +55,7 @@ typedef struct PL0E_LOCAL_W {
 	Sint8	bite_st;		/* Death Bite's effect: below 0 once it is over */
 	Sint8	bite_hit_cnt;	/* Death Bite's hits left */
 	Sint8	line_st;		/* Web Throw's web: above 0 caught, below 0 missed */
-	Uint8	unk_7;
+	Uint8	med_flag;		/* mediums mod: the special under way is the medium one */
 	struct PLAYER_WORK *web_em_w;	/* Venom Web's web: the enemy it caught */
 	Float	hand_x;			/* where the web leaves the hand */
 	Float	hand_y;
@@ -49,6 +63,7 @@ typedef struct PL0E_LOCAL_W {
 	Float	web_line;		/* the web's angle now */
 	Float	web_turn;		/* how far it turns each frame */
 	Sint8	swing_st;		/* the swing's web: -1 once he lets go */
+	Uint8	med_frame;		/* mediums mod: the frame whose length was last set, from 1 */
 } PL0E_LOCAL_W;
 
 #endif

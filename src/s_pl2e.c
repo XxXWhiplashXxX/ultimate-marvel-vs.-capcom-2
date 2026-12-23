@@ -16,6 +16,9 @@
 #include "pl_color.h"
 #include "pl2e_def.h"
 
+extern int mod_switch( int side, int which ) ;	/* mediums mod: the port's (nl_am.c) */
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+
 void pl2e_main( PLAYER_WORK *pl_w );
 void pl2e_com_ck( PLAYER_WORK *pl_w );
 void pl2e_atck_set( PLAYER_WORK *pl_w );
@@ -102,6 +105,58 @@ static int destroyer_delay_ck( PLAYER_WORK *pl_w );
 static void fly_end( PLAYER_WORK *pl_w );
 
 /****************************************************************/
+/*			mediums mod: the medium moves and the repeated		*/
+/*			light attacks of the first Marvel vs. Capcom        */
+/****************************************************************/
+/* a player's own moves from that game */
+static int warm_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_WAR_MACHINE ) ;
+}
+
+/* whether this special is the medium one: kept in the character's own work, so a rollback takes it back too */
+static void warm_med_set( PLAYER_WORK *pl_w )
+{
+	PL2E_LOCAL_W *lw = ( PL2E_LOCAL_W * )pl_w->tlocal ;
+	Uint16 sw ;
+
+	lw->med_flag = 0 ;
+	if( !warm_own( pl_w ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	lw->med_flag = ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* an assist's or a counter's special: the medium one */
+static void warm_partner_med( PLAYER_WORK *pl_w )
+{
+	PL2E_LOCAL_W *lw = ( PL2E_LOCAL_W * )pl_w->tlocal ;
+
+	lw->med_flag = 0 ;
+	if( !mod_ultimate( PL_WAR_MACHINE ) ) return ;
+	pl_w->atck_level = pl_w->pl_sp_type == pl2e_sp_bomb ;	/* Smart Bomb's middle distance */
+	lw->med_flag = 1 ;
+}
+
+/* the light button pressed again as it ends, hit or not */
+static int warm_again_ck( PLAYER_WORK *pl_w, Uint16 key )
+{
+	if( !pl_w->cg_type || !warm_own( pl_w ) ) return 0 ;
+	if( pl_turn_ck( pl_w ) ) return 0 ;
+	if( !( ( pl_w->pl_sw_now | pl_w->pl_stop_now ) & key ) ) return 0 ;
+	pl_w->pl_stop_now = 0 ;
+	return 1 ;
+}
+
+static void warm_again( PLAYER_WORK *pl_w, Uint8 group, Uint8 no, Uint8 atck_no )
+{
+	pl_w->atck_no = atck_no ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_L ) ;
+	pl_atck_gauge_add( pl_w ) ;
+	pl_char_set( pl_w, group, no ) ;
+}
+
+/****************************************************************/
 void pl2e_tbl_set( PLAYER_WORK *pl_w )
 {
 	int i ;
@@ -144,6 +199,7 @@ static Uint8 cannon_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	warm_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl2e_sp_cannon ;
@@ -156,6 +212,7 @@ static Uint8 ccannon_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_ccannon, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	warm_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl2e_sp_ccannon ;
@@ -168,6 +225,7 @@ static Uint8 repulsor_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_repulsor, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	warm_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl2e_sp_repulsor ;
@@ -179,13 +237,24 @@ static Uint8 repulsor_ck( PLAYER_WORK *pl_w )
 /*			Its strength comes from the stick: forward, back	*/
 /*			or neither											*/
 /*==============================================================*/
+/* mediums mod: any punch and any kick of different strengths, as Wolverine's Drill Claw. The computer's is as before */
+static int bomb_sw_ck( PLAYER_WORK *pl_w, Uint16 *sw )
+{
+	Uint16 w = pl_w->pl_now_lvbt ;
+
+	if( !warm_own( pl_w ) || mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ) return sw_now_ck( pl_w, 0x0140, sw, 3 ) ;
+	if( ( w & KEY_LP_REAL ) && ( w & ( KEY_MK | KEY_HK ) ) ) return 1 ;
+	if( ( w & KEY_MP ) && ( w & ( KEY_LK_REAL | KEY_HK ) ) ) return 1 ;
+	return ( w & KEY_HP ) && ( w & ( KEY_LK_REAL | KEY_MK ) ) ;
+}
+
 static Uint8 bomb_ck( PLAYER_WORK *pl_w )
 {
 	PL2E_LOCAL_W *lw = ( PL2E_LOCAL_W * )pl_w->tlocal ;
 	Uint16 sw ;
 
 	if( lw->bomb_cnt ) return 0 ;
-	if( !sw_now_ck( pl_w, 0x0140, &sw, 3 ) ) return 0 ;
+	if( !bomb_sw_ck( pl_w, &sw ) ) return 0 ;	/* mediums mod */
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
@@ -654,6 +723,7 @@ static void stand_punch_move( PLAYER_WORK *pl_w )
 static void stand_lp_move( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else if( warm_again_ck( pl_w, KEY_LP_REAL ) ) warm_again( pl_w, Char_Extra, 7, pl2e_at_stand_lp_2 ) ;	/* mediums mod: his second jab */
 }
 
 /*==============================================================*/
@@ -1422,10 +1492,15 @@ static void cannon_init( PLAYER_WORK *pl_w, PL2E_LOCAL_W *lw )
 	pl_w->pos.y = pl_w->ground_y ;
 	if( !pl_w->atck_level ) lw->shot_cnt = 3 ;
 	else lw->shot_cnt = 5 ;
+	if( lw->med_flag ) lw->shot_cnt = 4 ;	/* mediums mod */
 	pl_w->atck_no = pl2e_at_cannon ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
 	pl_w->timer1 = pl_w->cg_type ;
+	if( lw->med_flag ){	/* mediums mod: the medium one's wait and firing time */
+		pl_w->cg_ctr += 4 ;
+		pl_w->timer1 = 24 ;
+	}
 	pl_w->cg_type = 0 ;
 	cannon_move( pl_w, lw ) ;
 }
@@ -1456,6 +1531,7 @@ static void cannon_shot( PLAYER_WORK *pl_w, PL2E_LOCAL_W *lw )
 	if( !-- pl_w->timer1 ){
 		pl_w->routine_3 ++ ;
 		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 2 ) ;
+		if( lw->med_flag ) pl_w->cg_ctr += 2 ;	/* mediums mod */
 	}
 }
 
@@ -1493,10 +1569,15 @@ static void cannon_air_init( PLAYER_WORK *pl_w, PL2E_LOCAL_W *lw )
 	pl_w->spd.y = -2.142857f ;
 	if( !pl_w->atck_level ) lw->shot_cnt = 3 ;
 	else lw->shot_cnt = 5 ;
+	if( lw->med_flag ) lw->shot_cnt = 4 ;	/* mediums mod */
 	pl_w->atck_no = pl2e_at_cannon ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 4 ) ;
 	pl_w->timer1 = pl_w->cg_type ;
+	if( lw->med_flag ){	/* mediums mod: the medium one's wait and firing time */
+		pl_w->cg_ctr += 5 ;
+		pl_w->timer1 = 24 ;
+	}
 	pl_w->cg_type = 0 ;
 	cannon_air_move( pl_w, lw ) ;
 }
@@ -1590,10 +1671,15 @@ static void ccannon_init( PLAYER_WORK *pl_w, PL2E_LOCAL_W *lw )
 	pl_w->pos.y = pl_w->ground_y ;
 	if( !pl_w->atck_level ) lw->shot_cnt = 3 ;
 	else lw->shot_cnt = 5 ;
+	if( lw->med_flag ) lw->shot_cnt = 4 ;	/* mediums mod */
 	pl_w->atck_no = pl2e_at_cannon ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 8 ) ;
 	pl_w->timer1 = pl_w->cg_type ;
+	if( lw->med_flag ){	/* mediums mod: the medium one's wait and firing time */
+		pl_w->cg_ctr += 2 ;
+		pl_w->timer1 = 24 ;
+	}
 	pl_w->cg_type = 0 ;
 	ccannon_move( pl_w, lw ) ;
 }
@@ -1661,8 +1747,10 @@ static void repulsor_init( PLAYER_WORK *pl_w, PL2E_LOCAL_W *lw )
 	pl_w->atck_no = pl2e_at_repulsor ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 12 ) ;
+	if( lw->med_flag ) pl_w->cg_ctr += 2 ;	/* mediums mod */
 	pl_w->timer0 = 4 ;
 	pl_w->timer1 = !pl_w->atck_level ? 8 : 12 ;
+	if( lw->med_flag ) pl_w->timer1 = 10 ;	/* mediums mod */
 	pl_w->sub_type = 0 ;
 	repulsor_move( pl_w, lw ) ;
 }
@@ -1683,6 +1771,7 @@ static void repulsor_shot( PLAYER_WORK *pl_w, PL2E_LOCAL_W *lw )
 	if( !-- pl_w->timer1 ){
 		shl2e_01_set( pl_w, 0, pl_w->sub_type ++ ) ;
 		pl_w->timer1 = !pl_w->atck_level ? 8 : 12 ;
+		if( lw->med_flag ) pl_w->timer1 = 10 ;	/* mediums mod */
 		if( !-- pl_w->timer0 ){
 			pl_w->routine_2 ++ ;
 			pl_w->timer0 = 40 ;
@@ -2257,14 +2346,14 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && warm_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && warm_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -2280,7 +2369,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && warm_own( pl_w ) ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -2583,6 +2672,7 @@ void pl2e_sp_assist( PLAYER_WORK *pl_w )
 		break ;
 	}
 	pl_w->atck_level = 0 ;
+	warm_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2602,6 +2692,7 @@ void pl2e_sp_zero( PLAYER_WORK *pl_w )
 		break ;
 	}
 	pl_w->atck_level = 0 ;
+	warm_partner_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

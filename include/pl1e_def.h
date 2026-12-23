@@ -44,12 +44,27 @@
 #define	pl1e_at_tenma			0x57	/* Tenma Gou Zankuu (air fireball hyper) */
 #define	pl1e_at_snapback		0x59	/* Snapback (sp_snapback) */
 
+/* mediums mod: the rows put in after this game's for the medium specials (mod_moves.c), and the animations */
+#define	pl1e_at_shouryuu_m		0x60	/* the medium Gou Shoryuken's first hit, */
+#define	pl1e_at_shouryuu_m2		0x61	/* and its second */
+#define	pl1e_at_tatsu_m			0x62
+#define	pl1e_at_jtatsu_m		0x63
+#define	pl1e_at_hadou_m			0x64
+#define	pl1e_at_zankuu_m		0x65
+#define	PL1E_ROW_CNT			0x66
+#define	Char_Aku_Mod			26		/* a group the data leaves empty */
+#define	AKU_SHOURYUU_M			0
+#define	AKU_HADOU_M				1
+#define	AKU_ZANKUU_M			2
+#define	AKU_KUUJIN_M			3
+
 /* the character's own work, in tlocal */
 typedef struct PL1E_LOCAL_W {
 	Uint8	hit_cnt;		/* Gou Shouryuuken: hits left that land */
 	Uint8	guard_cnt;	/* Gou Shouryuuken: hits left that are guarded */
 	Uint8	shot_flag;	/* the hadouken (shl1e_00 type 0) is out */
 	Sint8	renda_cnt;	/* Messatsu Gou Hadou: presses left that hold the beam longer */
+	Uint8	med_flag;	/* mediums mod: the special under way is the medium one */
 } PL1E_LOCAL_W;
 
 #define	PL1E_LW( pl )	( ( PL1E_LOCAL_W * )( pl )->tlocal )

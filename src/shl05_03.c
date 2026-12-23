@@ -118,7 +118,7 @@ static void shl05_03_bird_init( PLAYER_WORK *ew )
 	ew->size_bottom = 16 ;
 	ew->size_front = 96 ;
 	ew->size_back = 96 ;
-	ew->timer0 = ew->atck_level ? 64 : 32 ;
+	ew->timer0 = ew->atck_level ? 64 : pl_lw->med_flag ? 48 : 32 ;	/* mediums mod: 48 is the medium one */
 	pl_char_set( ew, Char_Effect, 0 ) ;
 }
 

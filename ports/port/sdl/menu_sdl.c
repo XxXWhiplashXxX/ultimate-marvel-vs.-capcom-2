@@ -114,10 +114,42 @@ static const char* group(int a) {
                                  : NULL;
 }
 
+/* ULTIMATE's rules and characters stand two to a line (mediums mod). Of the characters' lines only CHAR_LINES show at
+   once; they scroll to keep the chosen row in sight, so more characters don't squeeze every tab's lines */
+enum { RULE_LINES = (ULT_RULES + 1) / 2, CHAR_LINES = 9, GRID_COL = 27, GRID_VALUE = 17 };
+static int char_top; /* the first characters' line shown */
+
+static int all_char_lines(void) {
+    return (ULT_CHARS - ULT_RULES + 1) / 2;
+}
+
+static int grid_row(int a) {
+    return a >= ROW_CHARS;
+}
+
+static int grid_col(int a) {
+    int k = a - ROW_CHARS;
+    return grid_row(a) && (k < ULT_RULES ? k : k - ULT_RULES) % 2 ? GRID_COL : 0;
+}
+
+/* the column of a grid row's value v: further left when it would run off the screen (RECOVERY's longest) */
+static int grid_value(int a, const char* v) {
+    int col = grid_col(a) + GRID_VALUE, last = 47 - (int)strlen(v);
+    return col < last ? col : last;
+}
+
 /* the line each row is on: CONTROLS' keys, then DEFAULT CONTROLS; DISPLAY's and SETTINGS' rows in groups, each after a
    gap and its name. A hidden row takes no line */
 static int row_line(int a) {
     int i, line = 1;
+    if (grid_row(a)) {
+        int k = a - ROW_CHARS;
+        if (k < ULT_RULES) {
+            return row_line(ROW_NAMES) + 1 + k / 2;
+        }
+        k = (k - ULT_RULES) / 2 - char_top;
+        return k < 0 || k >= CHAR_LINES ? -1 : row_line(ROW_NAMES) + 1 + RULE_LINES + 2 + k;
+    }
     if (a < ACTIONS) {
         return 4 + a;
     }
@@ -738,7 +770,9 @@ void menu_open_update(int now) {
 /* a group's box, from its name's line to the gap after its last row */
 static void group_box(int first, int last_line) {
     if (first >= 0 && last_line >= 0 && group(first)[0] != 0) {
-        look_box(dst, dst_w, dst_h, BOX_LEFT, line_mid(row_line(first) - 1), box_right(), line_mid(last_line + 1),
+        /* the characters' first row may be scrolled out of sight: their box starts on the same line regardless */
+        int top = first == ROW_CHARS + ULT_RULES ? row_line(ROW_NAMES) + RULE_LINES + 3 : row_line(first);
+        look_box(dst, dst_w, dst_h, BOX_LEFT, line_mid(top - 1), box_right(), line_mid(last_line + 1),
                  group_accent(first), group(first));
     }
 }
@@ -754,8 +788,31 @@ static void draw_settings(int n) {
         if (row_hidden(a)) {
             continue;
         }
+        if (row_line(a) < 0) {
+            continue;
+        }
         last = row_line(a);
         star |= row_star(a);
+        if (grid_row(a)) {
+            int col = grid_col(a), chosen = a == row && !news_on;
+            const char* v = row_off(a) ? host_word(a - ROW_CHARS) : setting(a, one, sizeof one);
+            if (chosen) {
+                int left = col ? LEFT + col * CW - 4 : BOX_LEFT + 4;
+                int right = col ? box_right() - 4 : LEFT + GRID_COL * CW - 8;
+                int top = line_y(last) - (line_h - 14) / 2;
+                look_fill(dst, dst_w, dst_h, left, top, right, top + line_h - 1, group_accent(first) & 0xFFFFFFu, 96);
+            }
+            draw_text(col + 1, last, row_name(a), row_off(a) ? LOOK_OFF : chosen ? LOOK_VALUE : LOOK_LABEL);
+            if (row_off(a)) {
+                draw_text(col + GRID_VALUE + 1, last, v, LOOK_OFF);
+            } else {
+                int at = grid_value(a, v);
+                draw_text(at, last, "<", LOOK_ARROW);
+                draw_text(at + 1, last, v, chosen ? LOOK_PICK : LOOK_VALUE);
+                draw_text(at + 1 + (int)strlen(v), last, ">", LOOK_ARROW);
+            }
+            continue;
+        }
         if (a == row && !news_on) {
             row_bar(last, group(first)[0] != 0 ? group_accent(first) : LOOK_PICK);
         }
@@ -786,7 +843,8 @@ static void draw_settings(int n) {
         draw_text(0, n - 2, "* NEEDS A RESTART", LOOK_WORD);
     }
     if (page == PAGE_ULTIMATE) {
-        draw_text(0, n - 2, "CHANGES.TXT LISTS WHAT EACH ONE CHANGES", LOOK_WORD);
+        draw_text(0, n - 2, char_top + CHAR_LINES < all_char_lines() ? "MORE CHARACTERS BELOW" : char_top ? "MORE CHARACTERS ABOVE"
+                  : "CHANGES.TXT LISTS WHAT EACH ONE CHANGES", LOOK_WORD);
     }
     look_hint(dst, dst_w, dst_h, LEFT, line_y(n - 1), "UP/DOWN CHOOSE  LEFT/RIGHT CHANGE  TAB/LB/RB PAGE", SCALE);
     look_hint(dst, dst_w, dst_h, LEFT, line_y(n), "ENTER/A SELECT   ESC/B DONE", SCALE);
@@ -838,11 +896,19 @@ static void draw_controls(int n) {
 }
 
 void menu_draw(uint32_t* frame, int w, int h) {
-    int p, x, n;
+    int p, x, n, a;
     dst = frame, dst_w = w, dst_h = h;
     n = row_line(ROW_EXIT) + 5; /* the last line, the help's second, after the footnote: the same on every tab */
-    if (n < row_line(ROWS - 1) + 4) {
-        n = row_line(ROWS - 1) + 4;
+    a = row_line(ROW_NAMES) + RULE_LINES + 2 + (all_char_lines() < CHAR_LINES ? all_char_lines() : CHAR_LINES);
+    if (n < a + 4) {
+        n = a + 4;
+    }
+    /* the chosen character's line in sight */
+    if (row >= ROW_CHARS + ULT_RULES) {
+        a = (row - ROW_CHARS - ULT_RULES) / 2;
+        char_top = a < char_top ? a : a >= char_top + CHAR_LINES ? a - CHAR_LINES + 1 : char_top;
+    } else if (page == PAGE_ULTIMATE && row < ROW_CHARS) {
+        char_top = 0;
     }
     line_h = (h - TOP - 7 * SCALE) / n < CH ? (h - TOP - 7 * SCALE) / n : CH;
     look_back(frame, w, h);     /* so the menu reads over anything */
@@ -1063,7 +1129,7 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
    the chosen row. A click while a key is awaited stops the wait ---- */
 
 /* the row on line, on this page, that can be chosen: -1 none */
-static int row_at(int line) {
+static int row_at(int line, int x) {
     int a;
     if (page == PAGE_CONTROLS) {
         for (a = 0; a <= ROW_DEFAULTS; a++) {
@@ -1074,7 +1140,7 @@ static int row_at(int line) {
         return -1;
     }
     for (a = page_first(page); a < page_end(page); a++) {
-        if (!row_hidden(a) && row_line(a) == line) {
+        if (!row_hidden(a) && row_line(a) == line && (!grid_row(a) || (x >= LEFT + GRID_COL * CW) == (grid_col(a) != 0))) {
             return row_off(a) ? -1 : a;
         }
     }
@@ -1087,6 +1153,10 @@ static int value_end(int a) {
     if (page == PAGE_CONTROLS || !row_value(a)) {
         return -1;
     }
+    if (grid_row(a)) {
+        const char* v = setting(a, one, sizeof one);
+        return grid_value(a, v) + 2 + (int)strlen(v);
+    }
     return VALUE + 3 + (int)strlen(setting(a, one, sizeof one)) + 1;
 }
 
@@ -1096,7 +1166,7 @@ static void mouse(SDL_Event* e) {
     int x, y, line, a, p, col, end, click;
     menu_mouse_event(e);
     if (e->type == SDL_EVENT_MOUSE_WHEEL) {
-        if (page_rows(page) && e->wheel.y != 0 && row_at(row_line(row)) == row &&
+        if (page_rows(page) && e->wheel.y != 0 && row_at(row_line(row), LEFT + grid_col(row) * CW) == row &&
             box == BOX_NONE && !news_on) {
             act(0, 0, e->wheel.y < 0, e->wheel.y > 0, 0, 0, 0);
         }
@@ -1155,7 +1225,7 @@ static void mouse(SDL_Event* e) {
         }
         return;
     }
-    if ((a = row_at(line)) < 0 || x < BOX_LEFT || x > box_right()) {
+    if ((a = row_at(line, x)) < 0 || x < BOX_LEFT || x > box_right()) {
         return;
     }
     row = a, news_on = 0;
@@ -1164,7 +1234,9 @@ static void mouse(SDL_Event* e) {
     if (click == SDL_BUTTON_RIGHT) {
         act(0, 0, page != PAGE_CONTROLS, 0, 0, page == PAGE_CONTROLS && a < ACTIONS, 0);
     } else if (click == SDL_BUTTON_LEFT) {
-        if (end > 0 && col >= VALUE && col <= VALUE + 1) {
+        char one[60];
+        int value = grid_row(a) ? grid_value(a, setting(a, one, sizeof one)) : VALUE;
+        if (end > 0 && col >= value && col <= value + 1) {
             act(0, 0, 1, 0, 0, 0, 0);
         } else if (end > 0) {
             act(0, 0, 0, 1, 0, 0, 0);

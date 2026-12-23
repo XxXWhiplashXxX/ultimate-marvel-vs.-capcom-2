@@ -259,7 +259,7 @@ static void sel_mask_set( Sint8 side )
 		sel_w.char_free[side][1] = sel_w.char_open[side][1] ;
 		sel_w.char_ex[side][0] |= net_w.char_ex[0] ;
 		sel_w.char_ex[side][1] |= net_w.char_ex[1] ;
-		sel_w.same_flag = net_w.rule[14] ;
+		sel_w.same_flag = 0 ;	/* mediums mod: no character twice on a team */
 	} else {
 		sel_w.char_open[side][0] = on[0] | 0x00ffff77 ;
 		sel_w.char_free[side][0] = sel_w.char_open[side][0] ;
@@ -274,7 +274,7 @@ static void sel_mask_set( Sint8 side )
 	if( sel_w.char_open[side][0] == full0 ){
 		if( sel_w.char_open[side][1] == full1 ){
 			if( sel_w.char_ex[side][0] == full0 ){
-				if( sel_w.char_ex[side][1] == full1 ) sel_w.same_flag = 1 ;
+				if( sel_w.char_ex[side][1] == full1 ) sel_w.same_flag = 0 ;	/* mediums mod: no character twice on a team */
 			}
 		}
 	}
@@ -1021,6 +1021,12 @@ decide :
 #endif
 static const char *const gambit_assist_name[2] = { "Trick Card", "" } ;	/* his ultimate version's third */
 static const char *const mori_assist_name[2] = { "Vector Drain", "" } ;	/* and hers */
+static const char *const veno_assist_name[2] = { "Web Throw", "" } ;	/* and Venom's */
+static const char *const mega_assist_name[2] = { "Equipped", "Weapon" } ;	/* and Mega Man's and Roll's */
+static const char *const jin_assist_name[2] = { "Saotome", "Crash" } ;	/* and Jin's */
+static const char *const iron_assist_name[2] = { "Smart Bomb", "" } ;	/* and Iron Man's */
+static const char *const shu_assist_name[2] = { "Devitalization", "" } ;
+static const char *const dan_assist_name[2] = { "Dankuukyaku", "" } ;	/* and Dan's first */
 static const char *const assist_name_tbl[0x3b][3][2] = {
 	{ { "Shoryuken", "" }, { "Hadouken", "" }, { "Tatsumaki", "Senpuukyaku" } },	/* 00 */
 	{ { "Double", "Lariat" }, { "Flying", "Powerbomb" }, { "Aerial", "Russian Slam" } },	/* 01 */
@@ -1078,7 +1084,7 @@ static const char *const assist_name_tbl[0x3b][3][2] = {
 	{ { "Dark Thunder", "" }, { "Inferno", "" }, { "Demons", "" } },	/* 35 */
 	{ { "Death Sphere", "" }, { "Titan Crush", "" }, { "Uppercut", "" } },	/* 36 */
 	{ { "Saotome", "Typhoon" }, { "Saotome", "Dynamite" }, { "Standing MP", "" } },	/* 37 */
-	{ { "Captain Fire", "" }, { "Captain", "Corridor" }, { "Captain Kick", "" } },	/* 38 */
+	{ { "Captain Fire", "" }, { "Captain", "Collider" }, { "Captain Kick", "" } },	/* 38 */
 	{ { "Standing HP", "" }, { "Standing HK", "" }, { "Sliding Claw", "" } },	/* 39 */
 	{ { "Engo Kougeki", "" }, { "Kobun Fire", "(Heavy)" }, { "Kobun Fire", "(Light)" } },	/* 3a */
 } ;
@@ -1094,6 +1100,13 @@ static const char *const *assist_name_get( PLAYER_WORK *tw, int i )
 	if( tw->load_type == PL_BONE_WOLVERINE && i < 2 && mod_ultimate( PL_BONE_WOLVERINE ) ) return assist_name_tbl[PL_WOLVERINE][i] ;	/* his ultimate version's are the other's */
 	if( tw->load_type == PL_GAMBIT && i == 2 && mod_ultimate( PL_GAMBIT ) ) return gambit_assist_name ;
 	if( tw->load_type == PL_MORRIGAN && i == 2 && mod_ultimate( PL_MORRIGAN ) ) return mori_assist_name ;
+	if( tw->load_type == PL_VENOM && i == 2 && mod_ultimate( PL_VENOM ) ) return veno_assist_name ;
+	if( tw->load_type == PL_MEGAMAN && i == 2 && mod_ultimate( PL_MEGAMAN ) ) return mega_assist_name ;
+	if( tw->load_type == PL_ROLL && i == 2 && mod_ultimate( PL_ROLL ) ) return mega_assist_name ;
+	if( tw->load_type == PL_JIN && i == 2 && mod_ultimate( PL_JIN ) ) return jin_assist_name ;
+	if( tw->load_type == PL_DAN && i == 0 && mod_ultimate( PL_DAN ) ) return dan_assist_name ;
+	if( tw->load_type == PL_SHUMA_GORATH && i == 2 && mod_ultimate( PL_SHUMA_GORATH ) ) return shu_assist_name ;
+	if( tw->load_type == PL_IRON_MAN && i == 2 && mod_ultimate( PL_IRON_MAN ) ) return iron_assist_name ;
 	return assist_name_tbl[( Uint8 )tw->load_type][i] ;
 }
 
@@ -2339,7 +2352,7 @@ static void sel_pl_mask_set( PLAYER_WORK *pl_w )
 	if( sel_w.char_open[pl_w->pl_index][1] != full1 ) goto team ;
 	if( sel_w.char_ex[pl_w->pl_index][0] != full0 ) goto team ;
 	if( sel_w.char_ex[pl_w->pl_index][1] != full1 ) goto team ;
-	sel_w.same_flag = 1 ;
+	sel_w.same_flag = 0 ;	/* mediums mod: no character twice on a team */
 team :	/* then the team's own characters */
 #else
 	sel_w.char_open[pl_w->pl_index][0] = on[0] | 0xc0fcfaff ;

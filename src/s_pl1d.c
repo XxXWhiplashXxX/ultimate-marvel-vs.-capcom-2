@@ -18,6 +18,19 @@
 #include "o_sub1.h"
 #include "pl1d_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
+/* mediums mod: Mega Man's (s_pl1c.c), for the weapons they share: whether the Tornado Hold is the medium one, and whether
+   she is out as the assist that uses her equipped weapon */
+extern Uint8 rock_med_flag[6] ;
+extern Uint8 rock_weapon_flag[6] ;
+extern void rock_med_set( PLAYER_WORK *pl_w ) ;
+extern int rock_sel_btn( PLAYER_WORK *pl_w ) ;
+extern Uint8 rock_sel_kind( PLAYER_WORK *pl_w ) ;
+extern int rock_air_ck( PLAYER_WORK *pl_w ) ;
+extern void rock_air_start( PLAYER_WORK *pl_w ) ;
+extern int rock_air_move( PLAYER_WORK *pl_w, int after ) ;
+
 void pl1d_main( PLAYER_WORK *pl_w );
 void pl1d_com_ck( PLAYER_WORK *pl_w );
 void pl1d_atck_set( PLAYER_WORK *pl_w );
@@ -469,6 +482,26 @@ void pl1d_com_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/* mediums mod: a player's own moves as the first Marvel vs. Capcom has them */
+static int roll_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_ROLL ) ;
+}
+
+/* mediums mod: that game's Flowers have three strengths. LP throws its short ones (this game dropped them) and MP
+   its medium ones; HP is the same in both. With the medium buttons off, MvC2's two */
+static void roll_flower_set( PLAYER_WORK *pl_w )
+{
+	PL1D_LOCAL_W *lw = ( PL1D_LOCAL_W * )pl_w->tlocal ;
+	Uint16 sw ;
+
+	lw->flower_kind = 0 ;
+	if( !roll_own( pl_w ) || mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) || pl_w->atck_level ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	lw->flower_kind = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ? 2 : 1 ;
+}
+
+/*==============================================================*/
 /*			Once a jump in the air								*/
 /*==============================================================*/
 static Uint8 buster_ck( PLAYER_WORK *pl_w )
@@ -506,6 +539,7 @@ static Uint8 flower_ck( PLAYER_WORK *pl_w )
 		}
 	}
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	roll_flower_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1d_sp_flower ;
@@ -563,13 +597,16 @@ static Uint8 item_ck( PLAYER_WORK *pl_w )
 
 	if( lw->shield_flag == 0 ){
 		if( !com_nml_ck( pl_w, com_item, &pl_w->com_w3 ) ) return 0 ;
-		if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
+		if( pl_w->pl_stance == STANCE_AIR && !rock_air_ck( pl_w ) ) return 0 ;	/* mediums mod */
 		if( lw->ball_flag ) return 0 ;
 		if( lw->tornado_flag ) return 0 ;
 		if( lw->shield_st ) return 0 ;
 		com_sw_set( pl_w, &pl_w->com_w3 ) ;
+		if( pl_w->pl_stance == STANCE_AIR ) pl_w->jump_com_cnt ++ ;	/* mediums mod */
 		pl_w->routine_1 = PL_NORM ;
 		pl_w->routine_2 = pl_w->routine_3 = 0 ;
+		rock_med_set( pl_w ) ;	/* mediums mod */
+		rock_weapon_flag[pl_w->work_no] = 0 ;
 		pl_w->pl_sp_type = pl1d_sp_item ;
 		act_st_set( pl_w, N_SPECIAL ) ;
 		return 1 ;
@@ -580,12 +617,16 @@ static Uint8 item_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 		pl_w->routine_1 = PL_NORM ;
 		pl_w->routine_2 = pl_w->routine_3 = 0 ;
+		rock_med_set( pl_w ) ;	/* mediums mod */
+		rock_weapon_flag[pl_w->work_no] = 0 ;
 		pl_w->pl_sp_type = pl1d_sp_item ;
 		act_st_set( pl_w, N_SPECIAL ) ;
 		return 1 ;
 	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	rock_med_set( pl_w ) ;	/* mediums mod */
+	rock_weapon_flag[pl_w->work_no] = 0 ;
 	pl_w->pl_sp_type = pl1d_sp_item ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
@@ -600,6 +641,7 @@ static Uint8 item_sel_ball_ck( PLAYER_WORK *pl_w )
 	PL1D_LOCAL_W *lw = ( PL1D_LOCAL_W * )pl_w->tlocal ;
 
 	if( lw->item_ef_flag != 0 ) return 0 ;
+	if( rock_sel_btn( pl_w ) ) return 0 ;	/* mediums mod: item_sel_shield_ck has all three */
 	if( !com_nml_ck( pl_w, com_item_sel_ball, &pl_w->com_w5 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
 	pl_w->routine_1 = PL_NORM ;
@@ -617,6 +659,7 @@ static Uint8 item_sel_tornado_ck( PLAYER_WORK *pl_w )
 	PL1D_LOCAL_W *lw = ( PL1D_LOCAL_W * )pl_w->tlocal ;
 
 	if( lw->item_ef_flag != 0 ) return 0 ;
+	if( rock_sel_btn( pl_w ) ) return 0 ;	/* mediums mod: item_sel_shield_ck has all three */
 	if( !com_nml_ck( pl_w, com_item_sel_tornado, &pl_w->com_w6 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w6 ) ;
 	pl_w->routine_1 = PL_NORM ;
@@ -640,7 +683,7 @@ static Uint8 item_sel_shield_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1d_sp_item_sel ;
 	act_st_set( pl_w, N_SPECIAL ) ;
-	if( pl_w->cpu_flag == 0 ) lw->item_sel = 2 ;
+	if( pl_w->cpu_flag == 0 ) lw->item_sel = rock_sel_btn( pl_w ) ? rock_sel_kind( pl_w ) : 2 ;	/* mediums mod: by the kick */
 	else lw->item_sel = pl_w->atck_pk ;
 	return 1 ;
 }
@@ -2237,7 +2280,7 @@ static void flower_shot( PLAYER_WORK *pl_w )
 	if( !pl_w->cg_type ){
 		pl_w->routine_3 ++ ;
 		pl_w->cg_type = 0 ;
-		shl1d_00_set( pl_w, pl_w->atck_level ) ;
+		shl1d_00_set( pl_w, PL1D_LW( pl_w )->flower_kind ? 3 + PL1D_LW( pl_w )->flower_kind : pl_w->atck_level ) ;	/* mediums mod: kinds 4 and 5 */
 	}
 }
 
@@ -2285,7 +2328,7 @@ static void flower_air_shot( PLAYER_WORK *pl_w )
 	if( !pl_w->cg_type ){
 		pl_w->routine_3 ++ ;
 		pl_w->cg_type = 0 ;
-		shl1d_00_set( pl_w, pl_w->atck_level + 2 ) ;
+		shl1d_00_set( pl_w, PL1D_LW( pl_w )->flower_kind ? 5 + PL1D_LW( pl_w )->flower_kind : pl_w->atck_level + 2 ) ;	/* mediums mod: kinds 6 and 7 */
 	}
 }
 
@@ -3355,6 +3398,7 @@ static void item_ball( PLAYER_WORK *pl_w );
 static void item_ball_init( PLAYER_WORK *pl_w );
 static void item_ball_move( PLAYER_WORK *pl_w );
 static void item_ball_end( PLAYER_WORK *pl_w );
+static void item_ball_kick( PLAYER_WORK *pl_w );
 static void item_tornado( PLAYER_WORK *pl_w );
 static void item_tornado_init( PLAYER_WORK *pl_w );
 static void item_tornado_move( PLAYER_WORK *pl_w );
@@ -3372,6 +3416,7 @@ static void item_air_throw( PLAYER_WORK *pl_w );
 static void item_air_throw_init( PLAYER_WORK *pl_w );
 static void item_air_throw_move( PLAYER_WORK *pl_w );
 static void item_air_throw_end( PLAYER_WORK *pl_w );
+static void item_air_fire( PLAYER_WORK *pl_w );
 
 /*==============================================================*/
 /*			Uses the item Roll has chosen						*/
@@ -3390,9 +3435,14 @@ static void sp_item( PLAYER_WORK *pl_w )
 static void item_ball( PLAYER_WORK *pl_w )
 {
 	static void ( *item_ball_jmp[])( PLAYER_WORK *pl_w ) = {
-		item_ball_init, item_ball_move, item_ball_end,
+		item_ball_init, item_ball_move, item_ball_end, item_ball_kick,	/* mediums mod: the assist's kick */
 	} ;
 
+	if( !pl_w->routine_3 && pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;	/* mediums mod */
+	if( pl_w->routine_2 ){
+		item_air_fire( pl_w ) ;
+		return ;
+	}
 	item_ball_jmp[pl_w->routine_3]( pl_w ) ;
 }
 
@@ -3434,6 +3484,21 @@ static void item_ball_move( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void item_ball_end( PLAYER_WORK *pl_w )
 {
+	if( pl_char_move( pl_w ) < 0 ){
+		if( rock_weapon_flag[pl_w->work_no] ){	/* mediums mod: as the assist she kicks it too */
+			pl_w->routine_3 ++ ;
+			pl_w->atck_no = ATCK_CROUCH_MK ;
+			HIT_RESET( pl_w ) ;
+			pl_char_set( pl_w, Char_Crouch_K, 1 ) ;
+			return ;
+		}
+		pl_stand_ret( pl_w ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+static void item_ball_kick( PLAYER_WORK *pl_w )
+{
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
 }
 
@@ -3444,6 +3509,11 @@ static void item_tornado( PLAYER_WORK *pl_w )
 		item_tornado_init, item_tornado_move, item_tornado_end,
 	} ;
 
+	if( !pl_w->routine_3 && pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;	/* mediums mod */
+	if( pl_w->routine_2 ){
+		item_air_fire( pl_w ) ;
+		return ;
+	}
 	item_tornado_jmp[pl_w->routine_3]( pl_w ) ;
 }
 
@@ -3492,7 +3562,7 @@ static void item_tornado_end( PLAYER_WORK *pl_w )
 static void item_shield( PLAYER_WORK *pl_w )
 {
 	static void ( *item_shield_jmp[])( PLAYER_WORK *pl_w ) = {
-		item_shield_set, item_throw, item_air_throw,
+		item_shield_set, item_throw, item_air_throw, item_air_fire,	/* mediums mod: called in the air */
 	} ;
 
 	item_shield_jmp[pl_w->routine_2]( pl_w ) ;
@@ -3522,6 +3592,11 @@ static void item_shield_init( PLAYER_WORK *pl_w )
 		}
 		pl_w->routine_2 = 1 ;
 		item_throw( pl_w ) ;
+		return ;
+	}
+	if( pl_w->pl_stance == STANCE_AIR ){	/* mediums mod */
+		pl_w->routine_2 = 3 ;
+		item_air_fire( pl_w ) ;
 		return ;
 	}
 	pl_w->routine_3 ++ ;
@@ -3556,6 +3631,11 @@ static void item_shield_move( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void item_shield_end( PLAYER_WORK *pl_w )
 {
+	if( rock_weapon_flag[pl_w->work_no] ){	/* mediums mod: as the assist she throws it as soon as it is up */
+		pl_w->routine_2 = 1 ;
+		pl_w->routine_3 = 0 ;
+		return ;
+	}
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
 }
 
@@ -3653,6 +3733,71 @@ static void item_air_throw_end( PLAYER_WORK *pl_w )
 {
 	air_move( pl_w ) ;
 	if( pl_char_move( pl_w ) < 0 ){
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.y = 0.0f ;
+		pl_jump_ret( pl_w ) ;
+	}
+}
+
+static void item_air_fire_init( PLAYER_WORK *pl_w );
+static void item_air_fire_move( PLAYER_WORK *pl_w );
+static void item_air_fire_end( PLAYER_WORK *pl_w );
+
+/*==============================================================*/
+/*			mediums mod: a weapon in the air, with the		*/
+/*			animation of the Leaf Shield's throw				*/
+/*==============================================================*/
+static void item_air_fire( PLAYER_WORK *pl_w )
+{
+	static void ( *item_air_fire_jmp[])( PLAYER_WORK *pl_w ) = {
+		item_air_fire_init, item_air_fire_move, item_air_fire_end,
+	} ;
+
+	item_air_fire_jmp[pl_w->routine_3]( pl_w ) ;
+}
+
+/*==============================================================*/
+static void item_air_fire_init( PLAYER_WORK *pl_w )
+{
+	PL1D_LOCAL_W *lw = ( PL1D_LOCAL_W * )pl_w->tlocal ;
+
+	pl_w->routine_3 ++ ;
+	if( !lw->item ) lw->ball_end_flag = 0xff ;
+	pl_dir_set( pl_w ) ;
+	pl_color_set( pl_w, 1 ) ;
+	pl_w->spd.x /= 8.0f ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->spd.y /= 8.0f ;
+	pl_w->acc.y /= 64.0f ;
+	pl_gauge_add( pl_w, 5 ) ;
+	pl_w->atck_no = lw->item ? pl1d_at_item : pl1d_at_rockball ;
+	HIT_RESET( pl_w ) ;
+	pl_char_set( pl_w, Char_Special, 14 ) ;
+	rock_air_start( pl_w ) ;
+	item_air_fire_move( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void item_air_fire_move( PLAYER_WORK *pl_w )
+{
+	PL1D_LOCAL_W *lw = ( PL1D_LOCAL_W * )pl_w->tlocal ;
+
+	air_move( pl_w ) ;
+	rock_air_move( pl_w, 0 ) ;
+	if( pl_w->cg_type ){
+		pl_w->routine_3 ++ ;
+		pl_w->cg_type = 0 ;
+		if( !lw->item ) shl1c_02_set( pl_w ) ;
+		else if( lw->item == 1 ) shl1c_03_set( pl_w ) ;
+		else shl1c_04_set( pl_w ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+static void item_air_fire_end( PLAYER_WORK *pl_w )
+{
+	air_move( pl_w ) ;
+	if( rock_air_move( pl_w, 1 ) < 0 ){
 		pl_w->spd.y = 0.0f ;
 		pl_w->acc.y = 0.0f ;
 		pl_jump_ret( pl_w ) ;
@@ -4141,7 +4286,7 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && roll_own( pl_w ) ) ) ){	/* mediums mod: MP throws too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
@@ -4163,7 +4308,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_DOWN | KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ( pl_w->nml_no == 1 && roll_own( pl_w ) ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){	/* mediums mod */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -4401,6 +4546,19 @@ void	pl1d_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	/* mediums mod: the Flowers are the medium ones, and the third is her equipped weapon (the Flowers while one is out) */
+	lw->flower_kind = 0 ;
+	rock_weapon_flag[pl_w->work_no] = 0 ;
+	if( pl_w->pl_personal && mod_ultimate( PL_ROLL ) ){
+		pl_w->atck_level = 0 ;
+		lw->flower_kind = 2 ;
+		if( pl_w->pl_personal == 2 && !lw->ball_flag && !lw->tornado_flag && ( lw->shield_flag || !lw->shield_st ) ){
+			pl_w->pl_sp_type = pl1d_sp_item ;
+			pl_w->pl_stance = STANCE_STAND ;
+			rock_med_flag[pl_w->work_no] = 1 ;
+			rock_weapon_flag[pl_w->work_no] = 1 ;
+		}
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -4408,6 +4566,13 @@ void	pl1d_sp_assist( PLAYER_WORK *pl_w )
 void	pl1d_sp_zero( PLAYER_WORK *pl_w )
 {
 	PL1D_LOCAL_W *lw = ( PL1D_LOCAL_W * )pl_w->tlocal ;
+
+	/* mediums mod: the same move as the assist */
+	if( mod_ultimate( PL_ROLL ) ){
+		pl1d_sp_assist( pl_w ) ;
+		return ;
+	}
+	lw->flower_kind = 0 ;
 
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
