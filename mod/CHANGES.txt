@@ -7,6 +7,12 @@ Contents: New in 1.13, Extra game files, Controls and inputs, Rules and fixes,
 Characters, Versions.
 
 
+==================== NEXT VERSION ====================
+
+- Dreamcast mode: fixed a random freeze on a white screen with no sound
+  while loading a fight (seen going into Training).
+
+
 ==================== NEW IN 1.13 ====================
 
 27 more characters have their new versions, so 54 are done. Only Sentinel and

@@ -554,6 +554,8 @@ void load_init( void )
 	int i ;
 
 	unk_8C1F8E40 = 0 ;
+	/* mediums mod: a file still open is closed, or its handle and its read on the way are never let go */
+	if( dma_ctrl.gdfs ) gdFsClose( dma_ctrl.gdfs ) ;
 	dma_ctrl.gdfs = NULL ;
 	p = &dma_ctrl.dst ;
 	for( i = 0 ; i < 7 ; i ++ ) *p++ = 0 ;
@@ -588,6 +590,7 @@ void load_init2( void )
 	Uint32 *p ;
 	int i ;
 
+	if( dma_ctrl2.gdfs ) gdFsClose( dma_ctrl2.gdfs ) ;	/* mediums mod: as load_init */
 	dma_ctrl2.gdfs = NULL ;
 	p = &dma_ctrl2.dst ;
 	for( i = 0 ; i < 7 ; i ++ ) *p++ = 0 ;

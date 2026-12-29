@@ -1239,6 +1239,13 @@ Sint32 gdFsReqRd32(GDFS gd, Sint32 nsct, void* buf) {
     if (gd >= files && gd < &files[GD_MAX_OPEN] && gd->pos < gd->size) {
         uint32_t want = (uint32_t)nsct * GDD_SCT_SIZE, left = (uint32_t)(gd->size - gd->pos);
         uint32_t bytes = left < want ? left : want;
+        /* mediums mod: a drive finishes a read by itself. Here it landed only when its own handle was asked about, and
+           the loader's second queue is not asked while the first has work: the first then waited for the drive for
+           ever (a white screen with no sound after character select) */
+        if (req.handle >= 0 && (int32_t)(host_frame() - req.due) >= 0) {
+            host_log("gd: %s's read finished unasked, another is wanted (frame %u)", state_name[req.handle], host_frame());
+            req_land();
+        }
         if (req.handle >= 0) {
             return 0;                   /* the drive busy: asked again */
         }
