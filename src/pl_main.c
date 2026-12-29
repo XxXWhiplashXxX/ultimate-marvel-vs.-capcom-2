@@ -298,7 +298,7 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 	if( pl_w->load_type == PL_FELICIA ){	/* mediums mod: her head ride */
 		extern void fel_ride_ck( PLAYER_WORK *pl_w ) ;
 
-		if( 0 ) fel_ride_ck( pl_w ) ;	/* head ride is off until it is redone from Vampire Savior's code (joseph) */
+		fel_ride_ck( pl_w ) ;
 	}
 	if( pl_w->delay_flag ) pl_delay_hyper_ck( pl_w ) ;
 	if( pl_w->unk_23f ) pl_w->unk_23f -- ;

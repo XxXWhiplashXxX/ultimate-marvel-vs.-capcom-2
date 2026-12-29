@@ -23,9 +23,27 @@ JUMP off in F1 > ULTIMATE. The mod works with both the Dreamcast and arcade vers
 **Options:** F1 > ULTIMATE has a switch for each changed character and for most of the rules above. Everything is
 unlocked at first; UNLOCK ALL in F1 > SETTINGS turns that off.
 
-**Extra games (optional):** some added moves use drawings or sounds from your own copies of older games. Put them in the
-`roms` folder: `mvsc.zip`, `sfa3.zip`, `mshvsf.zip`, `xmvsf.zip`, `msh.zip`, `xmcota.zip` and `vsav.zip`.
-[CHANGES.txt](mod/CHANGES.txt) says what each one is for.
+## What you'll need
+
+No game files are included, so use your own copies.
+
+**The game (one of these):**
+
+- Dreamcast: your USA disc image in the `disc` folder.
+- Arcade: `mvsc2.zip` in `roms/mvsc2`.
+
+**Older games (optional):** put these MAME zips in the `roms` folder. Without one, its moves may use stand-in drawings,
+play without sound or leave out part of the effect.
+
+| File | Game | Used for |
+|---|---|---|
+| `mvsc.zip` | Marvel vs. Capcom | the piano and voice of Morrigan's Eternal Slumber |
+| `sfa3.zip` | Street Fighter Alpha 3 | drawings, effects and shouts of the Alpha 3 moves |
+| `mshvsf.zip` | Marvel Super Heroes vs. Street Fighter | Blackheart's Mephisto grab and fire and lightning Inferno, Akuma's dive kick drawings |
+| `xmvsf.zip` | X-Men vs. Street Fighter | the drawings of Juggernaut's grab |
+| `msh.zip` | Marvel Super Heroes | Thanos's rocks, fire and Time Gem |
+| `xmcota.zip` | X-Men: Children of the Atom | Iceman's Ice Beam sound, Spiral's Switch sounds |
+| `vsav.zip` | Vampire Savior | Felicia's new moves |
 
 **Default controller layout:** X = LP, Y = MP, RT = HP, A = LK, B = MK, LT = HK, RB = assist 1, LB = assist 2. You can
 change it in F1 > CONTROLS.
@@ -34,8 +52,6 @@ change it in F1 > CONTROLS.
 saves and game files stay as they are. `mod_update_check = off` in `mvc2.cfg` turns the check off.
 
 **Online:** both players need the same build of this mod. It can't connect to the regular version.
-
-You need your own copy of the game. No game files are included.
 
 Made with Claude. Modified from the original in December 2026, under the same AGPL-3.0 license. With these changes, the
 source no longer builds byte-for-byte copies of the original game. The original README is below.

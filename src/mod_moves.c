@@ -5036,7 +5036,7 @@ static void haya_set( PLAYER_WORK *pl_w, int no )
 }
 
 /*==============================================================*/
-/*			Mediums mod: the three Darkstalkers' normals where	*/
+/*			Mediums mod: the Darkstalkers' normals where		*/
 /*			Vampire Savior's are better (its wiki, 2026-12-29):	*/
 /*			its startup and recovery, and half its damage		*/
 /*==============================================================*/
@@ -5045,6 +5045,10 @@ static void dark_best_set( PLAYER_WORK *pl_w )
 	static const struct { Uint8 type, group, no, startup, recovery ; } tm[] = {
 		{ PL_FELICIA, 7, 1, 6, 0 }, { PL_FELICIA, 7, 2, 7, 0 }, { PL_FELICIA, 8, 0, 0, 7 }, { PL_FELICIA, 11, 0, 0, 4 },
 		{ PL_FELICIA, 12, 0, 0, 7 }, { PL_FELICIA, 11, 2, 0, 8 }, { PL_FELICIA, 12, 1, 0, 8 },
+		/* Morrigan: standing MK, crouching LK and HK, jumping HP; then the air normals' recovery */
+		{ PL_MORRIGAN, 8, 1, 0, 16 }, { PL_MORRIGAN, 10, 0, 0, 7 }, { PL_MORRIGAN, 10, 2, 8, 0 }, { PL_MORRIGAN, 11, 2, 8, 15 },
+		{ PL_MORRIGAN, 11, 0, 0, 5 }, { PL_MORRIGAN, 12, 0, 0, 5 }, { PL_MORRIGAN, 11, 1, 0, 12 }, { PL_MORRIGAN, 12, 1, 0, 7 },
+		{ PL_MORRIGAN, 12, 2, 0, 13 },
 		{ PL_BB_HOOD, 7, 1, 6, 0 }, { PL_BB_HOOD, 11, 0, 0, 3 }, { PL_BB_HOOD, 12, 0, 0, 3 }, { PL_BB_HOOD, 11, 2, 0, 9 },
 		{ PL_ANAKARIS, 7, 0, 0, 8 }, { PL_ANAKARIS, 7, 2, 0, 21 }, { PL_ANAKARIS, 8, 2, 0, 37 }, { PL_ANAKARIS, 9, 0, 0, 9 },
 		{ PL_ANAKARIS, 9, 2, 0, 32 }, { PL_ANAKARIS, 10, 2, 0, 25 }, { PL_ANAKARIS, 11, 1, 0, 13 }, { PL_ANAKARIS, 11, 2, 0, 23 },
@@ -5078,7 +5082,8 @@ void mod_moves_set( PLAYER_WORK *pl_w, int no )
 	if( pl_w->load_type == PL_FELICIA ) fel_sfa_set( pl_w, no ) ;
 	if( pl_w->load_type == 0x16 ) marrow_set( pl_w ) ;
 	if( pl_w->load_type == PL_ANAKARIS ) ana_set( pl_w, no ) ;
-	if( pl_w->load_type == PL_FELICIA || pl_w->load_type == PL_BB_HOOD || pl_w->load_type == PL_ANAKARIS ){
+	if( pl_w->load_type == PL_FELICIA || pl_w->load_type == PL_BB_HOOD || pl_w->load_type == PL_ANAKARIS
+			|| pl_w->load_type == PL_MORRIGAN ){
 		dark_best_set( pl_w ) ;
 	}
 	if( pl_w->load_type == PL_SILVER_SAMURAI ) sam_set( pl_w ) ;

@@ -153,13 +153,33 @@ void fel_ride_ck( PLAYER_WORK *pl_w )
 	if( pl_w->pl_stance != STANCE_AIR ) FEL_LW( pl_w )->ride = 0 ;	/* on the ground again: she may ride again */
 	if( pl_w->team_no || pl_w->routine_1 != PL_NORM ) return ;
 	if( pl_w->act_st != N_JUMP_AIR && pl_w->act_st != N_SJUMP_AIR && pl_w->act_st != N_FALL ) return ;
+	if( FEL_LW( pl_w )->ride ){	/* Vampire Savior waits 8 frames after she gets off before she can again */
+		FEL_LW( pl_w )->ride -- ;
+		return ;
+	}
 	ride_ck( pl_w ) ;
 }
 
+/* how high the top of the opponent's body boxes is over their feet */
+static Float head_top( PLAYER_WORK *em )
+{
+	const Sint16 box[4] = { em->frame_box->body_box0, em->frame_box->body_box1, em->frame_box->body_box2, em->frame_box->body_box3 } ;
+	Float top = 0.0f, t ;
+	int i ;
+
+	for( i = 0 ; i < 4 ; i ++ ){
+		if( !( box[i] & BOX_MASK ) || ( i == 3 && box[i] < 0 ) ) continue ;	/* as hit.c reads them */
+		t = DOT_Y( ( Float )( em->hit_box_tbl[box[i] & BOX_MASK].h - em->hit_box_tbl[box[i] & BOX_MASK].y ) ) ;
+		if( t > top ) top = t ;
+	}
+	return top > 0.0f ? top : DOT_Y( 90.0f ) ;
+}
+
+/*==============================================================*/
 static Uint8 ride_ck( PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *em = pl_w->em_w ;
-	Float top = DOT_Y( 90.0f ) ;
+	PLAYER_WORK *em = pl_w->target_w ;	/* (em_w is only set in a fight's clinch) */
+	Float top ;
 
 	if( pl_w->pl_stance != STANCE_AIR ){
 		FEL_LW( pl_w )->ride = 0 ;
@@ -170,15 +190,10 @@ static Uint8 ride_ck( PLAYER_WORK *pl_w )
 	if( em->pl_stance != STANCE_STAND || em->routine_1 == PL_CAUGHT || em->routine_1 == PL_DAMAGE ) return 0 ;
 	if( em->act_st == N_DOWN || em->act_st == N_GET_UP || em->act_st == N_CHANGE || em->act_st == N_SUPER
 	 || em->act_st == N_CATCH || em->act_st == N_CAUGHT || em->act_st == N_DAMAGE || em->pos.y > em->ground_y ) return 0 ;
-	if( em->frame_box->body_box0 ){
-		const HIT_BOX *b = &em->hit_box_tbl[em->frame_box->body_box0] ;
-
-		top = DOT_Y( ( Float )( b->h - b->y ) ) ;
-	}
-	top += em->pos.y ;
-	if( fabs( pl_w->pos.x - em->pos.x ) > DOT_X( 72.0f ) ) return 0 ;
-	if( pl_w->pos.y > top + DOT_Y( 48.0f ) || pl_w->pos.y < em->pos.y + ( top - em->pos.y ) * 0.25f ) return 0 ;
-	FEL_LW( pl_w )->ride = 1 ;
+	top = em->pos.y + head_top( em ) ;
+	if( fabs( pl_w->pos.x - em->pos.x ) > DOT_X( 24.0f ) ) return 0 ;	/* that game's width, 24 each way */
+	if( pl_w->pos.y > top + DOT_Y( 16.0f ) || pl_w->pos.y < top - DOT_Y( 32.0f ) ) return 0 ;
+	FEL_LW( pl_w )->ride = 0 ;	/* in the sit: the frames the opponent has been busy */
 	FEL_LW( pl_w )->ride_y = top - em->pos.y ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -2528,13 +2543,16 @@ static void sit_off( PLAYER_WORK *pl_w )
 	pl_w->acc.x = 0.0f ;
 	pl_w->spd.y = DOT_Y( 7.0f ) ;
 	pl_w->acc.y = -DOT_Y( 0.5f ) ;
+	FEL_LW( pl_w )->ride = 8 ;
+	/* attacking out of it she does not hop: she falls from where she is */
+	if( pl_w->pl_sw_new & ~pl_w->pl_sw_old & ( KEY_PUNCH | KEY_KICK ) ) pl_w->spd.x = pl_w->spd.y = 0.0f ;
 	pl_jump_ret( pl_w ) ;
 	pl_nml_atck_ck( pl_w ) ;	/* what was pressed to get off comes out */
 }
 
 static void sp_sit( PLAYER_WORK *pl_w )
 {
-	PLAYER_WORK *em = pl_w->em_w ;
+	PLAYER_WORK *em = pl_w->target_w ;
 	Uint16 press ;
 
 	if( !pl_w->routine_2 ){
@@ -2548,14 +2566,19 @@ static void sp_sit( PLAYER_WORK *pl_w )
 		if( em->act_st == N_NML_ATCK || em->act_st == N_SPECIAL || em->act_st == N_CMD_ATCK ) pl_stand_ret( em ) ;
 	}
 	pl_char_move( pl_w ) ;
+	pl_w->cg_atck_flag &= ~CG_ATCK_ALL ;	/* sitting is no attack: nobody starts a guard at it */
+	/* she stays on the head as they are when standing, not where a raised fist was as she landed */
+	if( em->act_st == N_STAND ) FEL_LW( pl_w )->ride_y = head_top( em ) ;
 	pl_w->pos.x = em->pos.x ;
 	pl_w->pos.y = em->pos.y + FEL_LW( pl_w )->ride_y ;
 	pl_w->timer0 ++ ;
 	press = pl_w->pl_sw_new & ~pl_w->pl_sw_old ;
-	/* she stays for as long as down is held (joseph's choice); a button or up jumps off */
+	/* as in Vampire Savior she hops off 4 frames after the opponent stops just standing (walks, crouches, attacks).
+	   She stays only while down is held (joseph's choice); a button or up jumps off */
+	if( em->act_st != N_STAND ) FEL_LW( pl_w )->ride ++ ; else FEL_LW( pl_w )->ride = 0 ;
 	if( !( pl_w->pl_sw_new & KEY_DOWN ) || ( press & ( KEY_UP | KEY_PUNCH | KEY_KICK ) )
 	 || em->routine_1 == PL_DAMAGE || em->routine_1 == PL_CAUGHT || em->pl_stance == STANCE_DOWN
-	 || em->act_st == N_CHANGE || !em->vital_new || !em->be_flag ) sit_off( pl_w ) ;
+	 || em->act_st == N_CHANGE || !em->vital_new || !em->be_flag || FEL_LW( pl_w )->ride >= 4 ) sit_off( pl_w ) ;
 }
 
 /*==============================================================*/

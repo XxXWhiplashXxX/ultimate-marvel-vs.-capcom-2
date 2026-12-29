@@ -781,6 +781,7 @@ ZANGIEF
 
 
 MORRIGAN
+- Normals as fast as in Vampire Savior where it is faster: standing MK, crouching LK and HK, jumping normals.
 - Eternal Slumber, her level 3 super from the first Marvel vs. Capcom, is back:
   LP, MK, back, MP, HK on the ground. She blows a heart that can't be blocked,
   and if it hits, the curtain closes on the two of them. Lilith and the bed of
@@ -1274,6 +1275,7 @@ FELICIA
 New medium moves. Needs medium buttons on; her new drawings need vsav.zip.
 - Standing, crouching and jumping MP and MK (jumping MP hits twice).
 - Toy Touch: down-forward + MP, 6 damage.
+- Head Ride: hold down while falling onto a standing opponent. She stays while down is held and hops off if they move, crouch or attack. Attacking out of it, she drops.
 - Hissing Charge: down, down + two kicks. Hold the kicks to build meter.
 - Rolling Buckler (quarter-circle forward + MP): speed between light and heavy.
   MP during the roll is an uppercut a bit lower than HP's.
