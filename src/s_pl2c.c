@@ -16,6 +16,37 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl2c_def.h"
+#include "fighter.h"
+#include "load.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
+
+/*==============================================================*/
+/*			mediums mod: the ultimate version					*/
+/*==============================================================*/
+/* his own moves on MP and MK */
+static int mag_mp( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_MAGNETO ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* was the button just pressed a medium one? */
+static int mag_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	return mag_mp( pl_w ) && ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* a special's button: a medium one is kept in his own work, so a rollback takes it back too. It goes the light
+   one's way except where med_flag says otherwise */
+static void mag_med_set( PLAYER_WORK *pl_w )
+{
+	PL2C_LW( pl_w )->med_flag = mag_med_btn( pl_w ) ;
+	if( PL2C_LW( pl_w )->med_flag ) pl_w->atck_level = 0 ;
+}
 
 /* declared with int arguments, as its calls here are built; pls2c_01.c defines them Uint8 */
 extern PLAYER_WORK *pls2c_01_set2( PLAYER_WORK *pl_w, int type, int kind ) ;
@@ -192,6 +223,7 @@ static Uint8 disrupt_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	mag_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -212,6 +244,7 @@ static Uint8 grav_ck( PLAYER_WORK *pl_w )
 	}
 	if( PL2C_LW( pl_w )->magnet_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	mag_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -240,6 +273,7 @@ static Uint8 field_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_field, &pl_w->com_w5 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	mag_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -257,6 +291,7 @@ static Uint8 jblast_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w4 ) ;
+	mag_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -706,8 +741,15 @@ static void sp_disrupt( PLAYER_WORK *pl_w )
 		}
 		pl_dir_set( pl_w ) ;
 		pl_w->atck_no = ( pl_w->atck_level << 1 ) + 48 ;
+		if( PL2C_LW( pl_w )->med_flag ) pl_w->atck_no = pl2c_at_disrupt + 1 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
-		if( pl_w->atck_level ) pl_char_set( pl_w, Char_Special, 0 ) ;
+		if( PL2C_LW( pl_w )->med_flag ){	/* mediums mod: the heavy one's pose and beam, 3 frames in, as its spark is */
+			pl_char_set( pl_w, Char_Special, 0 ) ;
+			pl_char_move( pl_w ) ;
+			pl_char_move( pl_w ) ;
+			pl_char_move( pl_w ) ;
+		}
+		else if( pl_w->atck_level ) pl_char_set( pl_w, Char_Special, 0 ) ;
 		else pl_char_set( pl_w, Char_Special, 16 ) ;
 		shl2c_00_set( pl_w, 2 ) ;
 		pls2c_01_set2( pl_w, 5, 0 ) ;
@@ -1126,6 +1168,7 @@ static void field_start( PLAYER_WORK *pl_w )
 		pl_w->dm_attr = ATR_COUNTER ;
 		pl_w->timer0 = 16 ;
 		if( !pl_w->atck_level ) pl_w->timer0 += 4 ;
+		if( PL2C_LW( pl_w )->med_flag ) pl_w->timer0 -= 2 ;	/* mediums mod */
 	}
 }
 
@@ -1324,7 +1367,7 @@ PLAYER_WORK *pl2c_catch_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em ;
 
-	if( !PL2C_LW( pl_w )->magnet_flag && pl_w->pl_stance != STANCE_CROUCH && ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && pl_w->atck_level ){
+	if( !PL2C_LW( pl_w )->magnet_flag && pl_w->pl_stance != STANCE_CROUCH && ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && ( pl_w->atck_level || mag_med_btn( pl_w ) ) ){	/* mediums mod: MP and MK too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			if( !pl_w->atck_pk ) pl_w->catch_no = 0 ;
 			else pl_w->catch_no = 1 ;
@@ -1482,6 +1525,11 @@ void pl2c_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	if( mod_ultimate( PL_MAGNETO ) ){	/* mediums mod: the medium Disruptor, Hyper Grav and Forcefield */
+		if( pl_w->pl_sp_type == pl2c_sp_crouch_hp ) pl_w->pl_sp_type = pl2c_sp_field ;
+		pl_w->atck_level = 0 ;
+		PL2C_LW( pl_w )->med_flag = 1 ;
+	} else PL2C_LW( pl_w )->med_flag = 0 ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -1503,6 +1551,11 @@ void pl2c_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	if( mod_ultimate( PL_MAGNETO ) ){	/* mediums mod: the medium Disruptor, Hyper Grav and Forcefield */
+		if( pl_w->pl_sp_type == pl2c_sp_crouch_hp ) pl_w->pl_sp_type = pl2c_sp_field ;
+		pl_w->atck_level = 0 ;
+		PL2C_LW( pl_w )->med_flag = 1 ;
+	} else PL2C_LW( pl_w )->med_flag = 0 ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

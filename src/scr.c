@@ -878,16 +878,21 @@ void scr_x_normal( int spd )
 /****************************************************************/
 void scr_y_normal( int spd )
 {
-	Float h1, h2 ;
+	extern int pl21_fm_over( PLAYER_WORK *em ) ;
+	Float h1, h2, y1, y2 ;
 
 	h1 = DOT_Y( scr_pl1w->size_top ) ;
 	h2 = DOT_Y( scr_pl2w->size_top ) ;
 	if( scr_pl1w->pl_type >= PL_ABYSS1 && scr_pl1w->pl_type <= PL_ABYSS3 ) h1 = 0.0f ;
 	if( scr_pl2w->pl_type >= PL_ABYSS1 && scr_pl2w->pl_type <= PL_ABYSS3 ) h2 = 0.0f ;
-	if( scr_pl1w->pos.y + h1 > scr_pl2w->pos.y + h2 ){
-		if( scr_pl1w->pos.y + h1 > 350.0f ) scr_work.rise_y = scr_pl1w->pos.y + h1 + -350.0f ;
+	y1 = scr_pl1w->pos.y + h1 ;
+	y2 = scr_pl2w->pos.y + h2 ;
+	if( pl21_fm_over( scr_pl1w ) ) y1 = 0.0f, scr_work.rise_y = 0.0f ;	/* mediums mod: Final Mission's fall comes from over the screen */
+	if( pl21_fm_over( scr_pl2w ) ) y2 = 0.0f, scr_work.rise_y = 0.0f ;
+	if( y1 > y2 ){
+		if( y1 > 350.0f ) scr_work.rise_y = y1 + -350.0f ;
 	}
-	else if( scr_pl2w->pos.y + h2 > 350.0f ) scr_work.rise_y = scr_pl2w->pos.y + h2 + -350.0f ;
+	else if( y2 > 350.0f ) scr_work.rise_y = y2 + -350.0f ;
 	scr_work.eye_goal.y = scr_work.rise_y + 95.0f ;
 	scr_y_limit( &scr_work.eye_goal, &scr_work.target_goal ) ;
 	scr_work.target_goal.y = scr_work.eye_goal.y ;

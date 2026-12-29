@@ -36,6 +36,9 @@ void pl31_sp_gattai( PLAYER_WORK *pl_w );
 void pl31_sp_assist( PLAYER_WORK *pl_w );
 void pl31_sp_zero( PLAYER_WORK *pl_w );
 
+extern void mvc1_snd_req( int no ) ;	/* mvc1_snd.c */
+extern void caught_pos_set( PLAYER_WORK *pl_w ) ;	/* pl_dm.c */
+
 /* each attack's table: standing and crouching, jumping, super jumping */
 static Sint8 lp_tbl[4] = {  1,  2,  1,  2 } ;
 static Sint8 mp_tbl[4] = { -1,  2, -1,  2 } ;
@@ -57,6 +60,28 @@ static Sint8 sj_mk_tbl[4] = { -1,  2, -1,  2 } ;
 static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
 static Sint8 sp_atck_tbl[4] = { -1, -1, -1, -1 } ;	/* the attacks while sped up */
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
+
+/* mediums mod: Spiral with her Children of the Atom moves: F1's switch on, medium buttons on, a human */
+static int spi_on( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_SPIRAL ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* the switches just pressed */
+static Uint16 spi_new( PLAYER_WORK *pl_w )
+{
+	return ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+}
+
+static int spi_med( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = spi_new( pl_w ) ;
+
+	return spi_on( pl_w ) && ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
 /* commands: time or steps, kind, the special move, then the stick and buttons */
 static Uint16 com_sword[] = { 5, 0, pl31_sp_sword, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Dancing Sword */
 static Uint16 com_tobashi[] = { 3, 0, pl31_sp_tobashi, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_ATCK } ;	/* Tsurugi Tobashi */
@@ -65,7 +90,9 @@ static Uint16 com_grapple[] = { 3, 0, pl31_sp_grapple, 0, KEY_FORWARD, KEY_DOWN,
 static Uint16 com_metamor[] = { 3, COM_HYPER | COM_ALL_SW, pl31_sp_metamor, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Metamorphose (level 3 hyper): the speed up, then a punch's hyper throw */
 static Uint16 com_power[] = { 3, COM_HYPER | COM_ALL_SW, pl31_sp_power, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Power Dance (hyper) */
 static Uint16 com_speed[] = { 3, COM_HYPER | COM_ALL_SW, pl31_sp_power, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Speed Dance (hyper); speed_ck sets pl31_sp_speed */
-static Uint16 com_hmetamor[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl31_sp_hmetamor, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Hyper Metamorphose: the gamma type's team hyper (this command is not checked) */
+static Uint16 com_hmetamor[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl31_sp_hmetamor, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* mediums mod: Hyper Metamorphose on its own, DP+PP */
+static Uint16 com_invis[] = { 3, COM_HYPER | COM_ALL_SW, pl31_sp_invis, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_KICK } ;	/* mediums mod: Invisibility Dance, DP+KK */
+static Uint16 com_switch[] = { 3, 0, pl31_sp_switch, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* mediums mod: Switch (QCB+HK) */
 static Uint16 com_stampede[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl31_sp_stampede, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Stampede Sword (hyper) */
 
 static void ( *pl31_tbl[28])( PLAYER_WORK *pl_w ) = {
@@ -92,6 +119,9 @@ static void ( *pl31_tbl[28])( PLAYER_WORK *pl_w ) = {
 } ;
 
 static Uint8 metamor_ck( PLAYER_WORK *pl_w );
+static Uint8 hmeta_ck( PLAYER_WORK *pl_w );
+static Uint8 invis_ck( PLAYER_WORK *pl_w );
+static Uint8 switch_ck( PLAYER_WORK *pl_w );
 static Uint8 stampede_ck( PLAYER_WORK *pl_w );
 static Uint8 power_ck( PLAYER_WORK *pl_w );
 static Uint8 speed_ck( PLAYER_WORK *pl_w );
@@ -126,12 +156,15 @@ void pl31_com_ck( PLAYER_WORK *pl_w )
 	if( pl_assist_ck( pl_w ) ) return ;
 	if( pl_change_ck( pl_w ) ) return ;
 	if( pl_vcounter_ck( pl_w ) ) return ;
+	if( hmeta_ck( pl_w ) ) return ;	/* mediums mod: the DP supers first, as their end is also a quarter circle */
+	if( invis_ck( pl_w ) ) return ;	/* mediums mod */
 	if( metamor_ck( pl_w ) ) return ;
 	if( stampede_ck( pl_w ) ) return ;
 	if( power_ck( pl_w ) ) return ;
 	if( speed_ck( pl_w ) ) return ;
 	if( sp_sword_ck( pl_w ) ) return ;
 	if( tobashi_ck( pl_w ) ) return ;
+	if( switch_ck( pl_w ) ) return ;	/* mediums mod */
 	if( tele_ck( pl_w ) ) return ;
 	if( grapple_ck( pl_w ) ) return ;
 	if( snapback_ck( pl_w ) ) return ;
@@ -182,6 +215,13 @@ static Uint8 tobashi_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	lw->ring = 0 ;	/* mediums mod: MP rings diagonally, MK is Sword Blast */
+	if( spi_on( pl_w ) && pl_w->atck_pk ){	/* the kicks, as Children of the Atom's: LK Sword Blast, MK the spiral, HK Seekers */
+		if( spi_med( pl_w ) ) pl_w->atck_level = 0, lw->ring = 6 ;	/* MvC2's light kick ring, past the ground */
+		else lw->ring = pl_w->atck_level ? 5 : 3 ;
+	}
+	else if( spi_med( pl_w ) ) lw->ring = pl_w->pl_stance == STANCE_AIR ? 2 : 1 ;
+	else if( spi_on( pl_w ) && pl_w->pl_stance == STANCE_AIR && !pl_w->atck_pk && pl_w->atck_level ) lw->ring = 4 ;	/* HP in the air: down */
 	pl_w->atck_level += pl_w->atck_pk * 2 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -240,6 +280,53 @@ static Uint8 metamor_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl31_sp_metamor ;
 	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: her new commands						*/
+/*==============================================================*/
+static void spi_start( PLAYER_WORK *pl_w, int type, int st )
+{
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = type ;
+	act_st_set( pl_w, st ) ;
+}
+
+static Uint8 hmeta_ck( PLAYER_WORK *pl_w )
+{
+	PL31_LOCAL_W *lw = ( PL31_LOCAL_W * )pl_w->tlocal ;
+
+	if( lw->maxspeed_flag || !spi_on( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_hmetamor, &pl_w->com_w9 ) ) return 0 ;
+	if( !*pl_w->gauge_level ) return 0 ;
+	spi_start( pl_w, pl31_sp_hmetamor, N_SUPER ) ;
+	return 1 ;
+}
+
+static Uint8 invis_ck( PLAYER_WORK *pl_w )
+{
+	PL31_LOCAL_W *lw = ( PL31_LOCAL_W * )pl_w->tlocal ;
+
+	if( lw->maxspeed_flag || lw->invis || !spi_on( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_invis, &pl_w->com_w10 ) ) return 0 ;
+	if( !*pl_w->gauge_level ) return 0 ;
+	spi_start( pl_w, pl31_sp_invis, N_SUPER ) ;
+	return 1 ;
+}
+
+static Uint8 switch_ck( PLAYER_WORK *pl_w )
+{
+	if( !spi_on( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_switch, &pl_w->com_w11 ) ) return 0 ;
+	if( !( ( spi_new( pl_w ) | pl_w->com_w11.sw ) & KEY_HK ) ) return 0 ;
+	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
+		if( pl_w->jump_com_cnt ) return 0 ;
+		pl_w->jump_com_cnt ++ ;
+	}
+	com_sw_set( pl_w, &pl_w->com_w11 ) ;
+	spi_start( pl_w, pl31_sp_switch, N_SPECIAL ) ;
 	return 1 ;
 }
 
@@ -342,6 +429,13 @@ void pl31_main( PLAYER_WORK *pl_w )
 
 	sword_ck( pl_w ) ;
 	glow_ck( pl_w, lw ) ;
+	if( pl_w->pl_stance != STANCE_AIR ) lw->fell = 0 ;	/* mediums mod */
+	if( lw->invis ){	/* mediums mod */
+		if( !pl_w->hit_stop && lw->invis_timer ) lw->invis_timer -- ;
+		/* until the time is up, or she is hit or thrown; the gauge goes with the timer */
+		if( pl_w->routine_1 == PL_DAMAGE || pl_w->routine_1 == PL_CAUGHT || !pl_w->vital_new ) lw->invis_timer = 0 ;
+		if( !lw->invis_timer ) lw->invis = 0 ;
+	}
 }
 
 /*==============================================================*/
@@ -353,10 +447,11 @@ static void sword_ck( PLAYER_WORK *pl_w )
 	int i ;
 
 	if( pl_w->routine_1 == PL_NORM && pl_w->act_st != N_SPECIAL && pl_w->act_st != N_SUPER
-	 && pl_w->act_st != N_GUARD && pl_w->act_st != N_AIR_GUARD && ( pl_w->pl_sw_now & KEY_LP ) ){
+	 && pl_w->act_st != N_GUARD && pl_w->act_st != N_AIR_GUARD && ( pl_w->pl_sw_now & ( spi_on( pl_w ) ? KEY_LP | KEY_HP : KEY_LP ) ) ){
 		for( i = 0 ; i < 6 ; i++ ){
 			if( lw->sword_flag[i] ){
 				lw->fire_flag[i] = 1 ;
+				if( spi_on( pl_w ) ) lw->fire_flag[i] = ( pl_w->pl_sw_now & KEY_HP ) ? 3 : ( pl_w->pl_sw_now & KEY_MP ) ? 2 : 1 ;
 				return ;
 			}
 		}
@@ -628,6 +723,18 @@ static void jump_atck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*	Mediums mod: Fast Fall is MvC2's own unused drop, tele_land.	*/
+/*	Once until she is on the ground again. It starts as a punch		*/
+/*	and goes over to the drop on the punch's first move				*/
+/*==============================================================*/
+static void spi_fall( PLAYER_WORK *pl_w )
+{
+	PL31_LW( pl_w )->fell = 1 ;
+	pl_w->char_no.b.grp = Char_Special ;
+	pl_w->char_no.b.no = 4 ;
+}
+
+/*==============================================================*/
 /*			The medium and heavy punches aim down with the		*/
 /*			stick												*/
 /*==============================================================*/
@@ -675,6 +782,7 @@ static void jump_punch( PLAYER_WORK *pl_w )
 			pl_w->char_no.b.grp = 20 ;
 			pl_w->char_no.b.no = 7 ;
 			pl_w->atck_no = pl31_at_jdown_hp ;
+			if( spi_on( pl_w ) && !lw->fell ) spi_fall( pl_w ) ;	/* mediums mod: Fast Fall */
 		}
 		break ;
 	}
@@ -874,6 +982,11 @@ static void jump_punch_move( PLAYER_WORK *pl_w )
 
 	if( lw->maxspeed_flag ){
 		sp_punch_move( pl_w ) ;
+		return ;
+	}
+	if( spi_on( pl_w ) && pl_w->char_no.b.grp == Char_Special && pl_w->char_no.b.no == 4 ){
+		spi_start( pl_w, pl31_sp_tele, N_SPECIAL ) ;
+		pl_w->routine_2 = 1 ;		/* mediums mod: tele_land */
 		return ;
 	}
 	if( pl_char_move( pl_w ) < 0 ) pl_jump_ret( pl_w ) ;
@@ -1179,6 +1292,8 @@ static void speed_clear( PLAYER_WORK *pl_w )
 	PL31_LOCAL_W *lw = ( PL31_LOCAL_W * )pl_w->tlocal ;
 
 	lw->maxspeed_flag = 0 ;
+	lw->invis = 0 ;	/* mediums mod */
+	lw->invis_timer = 0 ;
 	lw->glow = 0 ;
 	lw->glow_timer = 0 ;
 	lw->col_timer = 0 ;
@@ -1203,6 +1318,9 @@ static void sp_power( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw );
 static void sp_speed( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw );
 static void sp_hmetamor( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw );
 static void sp_stampede( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw );
+static void sp_switch( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw );
+static void tele_in( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw );
+static void sp_invis( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw );
 
 /****************************************************************/
 void pl31_sp_atck( PLAYER_WORK *pl_w )
@@ -1210,6 +1328,7 @@ void pl31_sp_atck( PLAYER_WORK *pl_w )
 	static void ( *sp_jmp[])( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw ) = {
 		sp_sword, sp_tobashi, sp_tele, sp_grapple, sp_metamor, sp_snapback, sp_chouhatsu,
 		sp_swords, sp_stand_hp, sp_crouch_hp, sp_power, sp_speed, sp_hmetamor, sp_stampede,
+		sp_switch, sp_invis,	/* mediums mod */
 	} ;
 
 	sp_jmp[pl_w->pl_sp_type]( pl_w, ( PL31_LOCAL_W * )pl_w->tlocal ) ;
@@ -1407,6 +1526,28 @@ static void tele_out( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw )
 }
 
 /*==============================================================*/
+/*			Mediums mod: the medium kick's spots: behind them,	*/
+/*			level (in front with down); above them with up		*/
+/*==============================================================*/
+static void spi_tele_med( PLAYER_WORK *pl_w )
+{
+	if( spi_on( pl_w ) && ( pl_w->pl_new_lvbt & KEY_MK ) ){
+		int down = ( pl_w->pl_new_lvbt & KEY_DOWN ) != 0 ;
+
+		if( pl_w->pl_new_lvbt & KEY_UP ){	/* straight above, high */
+			pl_w->pos.x = pl_w->target_w->pos.x ;
+			pl_w->pos.y = 192 * DOT_Y( 1.0f ) + pl_w->target_w->pos.y ;
+		} else {	/* behind them, level; in front with down */
+			float x = 64 * DOT_X( 1.0f ) ;
+
+			if( pl_w->target_w->disp_dir != down ) x = -x ;
+			pl_w->pos.x = pl_w->target_w->pos.x + x ;
+			pl_w->pos.y = pl_w->target_w->pos.y ;
+		}
+	}
+}
+
+/*==============================================================*/
 /*			The buttons held pick where to come back			*/
 /*==============================================================*/
 static void tele_wait( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw )
@@ -1428,6 +1569,7 @@ static void tele_wait( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw )
 	pl_w->routine_3 ++ ;
 	pl_w->pos.x = tele_pos_tbl[pl_w->timer1 * 2] * DOT_X( 1.0f ) + pl_w->target_w->pos.x ;
 	pl_w->pos.y = *( tele_pos_tbl + pl_w->timer1 * 2 + 1 ) * DOT_Y( 1.0f ) + pl_w->target_w->pos.y ;
+	spi_tele_med( pl_w ) ;	/* mediums mod */
 	pl_dir_set( pl_w ) ;
 	pl_w->disp_flag = 1 ;
 	pl_char_set( pl_w, Char_Special, 3 ) ;
@@ -2387,6 +2529,17 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
+	if( spi_on( pl_w ) ){	/* mediums mod: MP the punching throw, HP Spiral Buster, MK Leg Toss */
+		int med = spi_med( pl_w ), no ;
+
+		if( pl_w->atck_pk == 0 && med ) no = 0 ;
+		else if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ) no = 1 ;
+		else if( pl_w->atck_pk == 1 && med ) no = 5 ;
+		else return 0 ;
+		if( lw->maxspeed_flag || !( em = pl_catch_ck( pl_w ) ) ) return 0 ;
+		pl_w->catch_no = no ;
+		return em ;
+	}
 	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
 		if( lw->maxspeed_flag != 0 ) return 0 ;
 		if( ( em = pl_catch_ck( pl_w ) ) ){
@@ -2507,6 +2660,14 @@ static void jump_k_set( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Mediums mod: Leg Toss, from the ground				*/
+/*==============================================================*/
+static void leg_set( PLAYER_WORK *pl_w )
+{
+	jump_k_set( pl_w ) ;
+}
+
+/*==============================================================*/
 /*			The air throw of sp_grapple								*/
 /*==============================================================*/
 static void grapple_set( PLAYER_WORK *pl_w )
@@ -2532,7 +2693,7 @@ static void grapple_set( PLAYER_WORK *pl_w )
 void pl31_catch_set( PLAYER_WORK *pl_w )
 {
 	static void ( *catch_set_jmp[])( PLAYER_WORK *pl_w ) = {
-		nml_p_set, jump_p_set, jump_k_set, grapple_set,
+		nml_p_set, jump_p_set, jump_k_set, grapple_set, grapple_set, leg_set,	/* mediums mod: leg_set */
 	} ;
 
 	catch_set_jmp[pl_w->catch_no & CATCH_NO_MASK]( pl_w ) ;
@@ -2584,12 +2745,43 @@ static void nml_p_catch( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*	mediums mod: a punch after Six-hand Grapple, before or after	*/
+/*	she leaves the ground: the punching throw in the air. As in		*/
+/*	COTA the opponent stays there and she goes up to them			*/
+/*==============================================================*/
+static int grapple_punch( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->catch_w ;
+	float x, y ;
+
+	if( ( pl_w->catch_no & CATCH_NO_MASK ) != 3 || !spi_on( pl_w ) || !em ) return 0 ;
+	if( !( pl_w->pl_sw_new & ( KEY_PUNCH | KEY_MP ) ) ) return 0 ;
+	x = em->pos.x ;
+	y = em->pos.y ;
+	pl_w->routine_2 = 3 ;
+	pl_w->pl_stance = STANCE_AIR ;
+	pl_w->spd.y = pl_w->acc.y = 0.0f ;
+	pl_char_set( pl_w, Char_Catch, 4 ) ;
+	caught_pos_set( em ) ;
+	pl_w->pos.x += x - em->pos.x ;
+	pl_w->pos.y += y - em->pos.y ;
+	pl_wall_ck( pl_w ) ;
+	caught_pos_set( em ) ;
+	hold_renda_set( em, 16 ) ;
+	catch_renda_set( pl_w, 1 ) ;
+	pl_w->timer0 = 48 ;
+	return 1 ;
+}
+
+/*==============================================================*/
 static void jump_p_init( PLAYER_WORK *pl_w )
 {
+	if( grapple_punch( pl_w ) ) return ;
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		pl_w->routine_2 ++ ;
+		pl_w->pl_stance = STANCE_AIR ;	/* mediums mod: Spiral Buster leaves the ground here */
 		pl_w->spd.y = DOT_Y( 10.0f ) ;
 		pl_w->acc.y = -DOT_Y( 0.375f ) ;
 		pl_w->timer0 = 20 ;
@@ -2601,6 +2793,7 @@ static void jump_p_init( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void jump_p_move( PLAYER_WORK *pl_w )
 {
+	if( grapple_punch( pl_w ) ) return ;
 	pl_char_move( pl_w ) ;
 	pl_w->pos.y += pl_w->spd.y ;
 	pl_w->spd.y += pl_w->acc.y ;
@@ -2639,11 +2832,80 @@ static void jump_p_end( PLAYER_WORK *pl_w )
 	}
 }
 
+/*--------------------------------------------------------------*/
+/* mediums mod: nml_p_move's punches, held in the air */
+static void air_mash( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->catch_w ;
+	VEC3 ofs ;
+	int done ;
+
+	pl_char_move( pl_w ) ;
+	if( catch_renda_ck( pl_w ) ) pl_w->cg_ctr = 1 ;
+	if( hold_renda_ck( em ) ) pl_w->timer0 = 0 ;
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		ofs.x = -DOT_X( 26.0f ) ;
+		ofs.y = DOT_Y( 13.0f ) ;
+		catch_hit_mark_set( pl_w, &ofs ) ;
+		hit_se_req( em, 2 ) ;
+		em->dm_hit_w = pl_w ;
+		em->atck_no = pl31_at_throw_p ;
+		pl_w->atck_no = pl31_at_throw_p ;
+		em->pl_dir = pl_w->pl_dir ^ 1 ;
+		catch_damage( pl_w ) ;
+		pl_w->hit_stop = 8 ;
+	}
+	done = !pl_w->timer0 -- ;
+	if( done ){
+		em->dm_hit_w = pl_w ;
+		em->atck_no = pl31_at_throw_p ;
+		pl_w->atck_no = pl31_at_throw_p ;
+		em->catch_type = 1 ;
+		em->pl_dir = pl_w->pl_dir ^ 1 ;
+		pl_jump_ret( pl_w ) ;
+	}
+}
+
+/*==============================================================*/
+/* mediums mod: Leg Toss: the flip, then they are thrown */
+static void leg_catch( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->catch_w ;
+
+	switch( pl_w->routine_2 ){
+	case 0:
+		pl_char_move( pl_w ) ;
+		if( pl_w->cg_type ){
+			pl_w->cg_type = 0 ;
+			pl_w->routine_2 ++ ;
+			pl_w->timer0 = 14 ;
+		}
+		break ;
+	case 1:
+		pl_char_move( pl_w ) ;
+		if( !pl_w->timer0 -- ){
+			pl_w->routine_2 ++ ;
+			pl_w->timer0 = 16 ;
+			em->dm_hit_w = pl_w ;
+			em->atck_no = 33 ;
+			pl_w->atck_no = 33 ;
+			em->catch_type = 1 ;
+			em->pl_dir = pl_w->pl_dir ^ 1 ;
+			catch_se_req( em ) ;
+		}
+		break ;
+	default:
+		if( !pl_w->timer0 -- ) pl_stand_ret( pl_w ) ;
+		break ;
+	}
+}
+
 /*==============================================================*/
 static void jump_p_catch( PLAYER_WORK *pl_w )
 {
 	static void ( *jump_p_jmp[])( PLAYER_WORK *pl_w ) = {
-		jump_p_init, jump_p_move, jump_p_end,
+		jump_p_init, jump_p_move, jump_p_end, air_mash,
 	} ;
 
 	jump_p_jmp[pl_w->routine_2]( pl_w ) ;
@@ -2708,7 +2970,7 @@ static void jump_k_catch( PLAYER_WORK *pl_w )
 void pl31_catch( PLAYER_WORK *pl_w )
 {
 	static void ( *catch_jmp[])( PLAYER_WORK *pl_w ) = {
-		nml_p_catch, jump_p_catch, jump_k_catch, jump_p_catch,
+		nml_p_catch, jump_p_catch, jump_k_catch, jump_p_catch, jump_p_catch, leg_catch,	/* mediums mod: leg_catch */
 	} ;
 
 	pl_w->catch_flag = 1 ;
@@ -2724,7 +2986,7 @@ static void jump_hold( PLAYER_WORK *pl_w );
 void pl31_hold( PLAYER_WORK *pl_w )
 {
 	static void ( *hold_jmp[])( PLAYER_WORK *pl_w ) = {
-		nml_hold, jump_hold, jump_hold, jump_hold, jump_hold,
+		nml_hold, jump_hold, jump_hold, jump_hold, jump_hold, jump_hold,
 	} ;
 
 	hold_jmp[pl_w->catch_no & CATCH_NO_MASK]( pl_w ) ;
@@ -2781,9 +3043,23 @@ void pl31_sp_gattai( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
+static int spi_partner( PLAYER_WORK *pl_w )	/* mediums mod: the new assists and counters */
+{
+	PL31_LOCAL_W *lw = ( PL31_LOCAL_W * )pl_w->tlocal ;
+
+	lw->ring = 0 ;
+	if( !spi_on( pl_w ) || pl_w->pl_personal == 0 ) return 0 ;
+	pl_w->atck_level = 0 ;
+	if( pl_w->pl_personal == 1 ) pl_w->pl_sp_type = pl31_sp_switch ;
+	else pl_w->pl_sp_type = pl31_sp_grapple ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
 void pl31_sp_assist( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 = pl_w->routine_3 = pl_w->routine_1 = PL_NORM ;
+	if( spi_partner( pl_w ) ) return ;
 	switch( pl_w->pl_personal ){
 	case 0:
 		pl_w->pl_sp_type = pl31_sp_swords ;
@@ -2805,6 +3081,7 @@ void pl31_sp_assist( PLAYER_WORK *pl_w )
 void pl31_sp_zero( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 = pl_w->routine_3 = pl_w->routine_1 = PL_NORM ;
+	if( spi_partner( pl_w ) ) return ;
 	switch( pl_w->pl_personal ){
 	case 0:
 		pl_w->pl_sp_type = pl31_sp_swords ;
@@ -2820,6 +3097,117 @@ void pl31_sp_zero( PLAYER_WORK *pl_w )
 		break ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: Switch: a dance, then she and the		*/
+/*			opponent change places (their heights too only		*/
+/*			when both are off the ground)						*/
+/*==============================================================*/
+static void spi_swap( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->target_w ;
+	float t ;
+
+	if( em->catch_flag || !em->disp_flag || !em->vital_new ) return ;
+	t = pl_w->pos.x ;
+	pl_w->pos.x = em->pos.x ;
+	em->pos.x = t ;
+	if( pl_w->pl_stance == STANCE_AIR && em->pl_stance == STANCE_AIR ){
+		t = pl_w->pos.y ;
+		pl_w->pos.y = em->pos.y ;
+		em->pos.y = t ;
+	}
+}
+
+#define SPI_SWITCH_TIME 31		/* X-Men: Children of the Atom's, from the input to the swap */
+
+/*==============================================================*/
+/*	Mediums mod: a sound of the drawings' (pl_char.c). Switch's one,	*/
+/*	partway through the poses, is her shout "Switch!" instead		*/
+/*==============================================================*/
+int spi_cg_se( PLAYER_WORK *pl_w )
+{
+	if( pl_w->pl_type != PL_SPIRAL || pl_w->char_no.b.grp != 20 || pl_w->char_no.b.no != 3 ) return 0 ;
+	mvc1_snd_req( 0x1ca ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*	Mediums mod: Switch, as COTA: the drawings and their times are	*/
+/*	the game's own unused animation 20, 3, which is COTA's Switch.	*/
+/*	She is seen all the way through, shouts, and the	*/
+/*	two change places near its end									*/
+/*==============================================================*/
+static void sp_switch( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw )
+{
+	switch( pl_w->routine_3 ){
+	case 0:
+		pl_w->routine_3 ++ ;
+		pl_dir_set( pl_w ) ;
+		pl_w->disp_dir = pl_w->pl_dir ;
+		pl_gauge_add( pl_w, 5 ) ;
+		pl_color_set( pl_w, 0 ) ;
+		pl_w->spd.x = 0.0f ;
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+		pl_w->acc.y = 0.0f ;
+		pl_char_set( pl_w, 20, 3 ) ;
+		pl_w->timer0 = SPI_SWITCH_TIME ;
+		break ;
+	case 1:
+		pl_w->timer0 -- ;
+		if( !pl_w->timer0 ){
+			pl_w->routine_3 ++ ;
+			mvc1_snd_req( 0x171 ) ;		/* COTA's warp */
+			spi_swap( pl_w ) ;
+			pl_dir_set( pl_w ) ;
+			pl_w->disp_dir = pl_w->pl_dir ;
+		}
+		pl_char_move( pl_w ) ;
+		break ;
+	default:
+		if( pl_char_move( pl_w ) < 0 ){
+			if( pl_w->ground_y >= pl_w->pos.y ) pl_w->pl_stance = STANCE_STAND ;
+			else {
+				pl_w->pl_stance = STANCE_AIR ;
+				pl_w->jump_atk_cnt = JATK_ONE ;
+			}
+			sp_end( pl_w ) ;
+		}
+		break ;
+	}
+}
+
+/*==============================================================*/
+/*			Mediums mod: Invisibility Dance, one level			*/
+/*==============================================================*/
+static void sp_invis( PLAYER_WORK *pl_w, PL31_LOCAL_W *lw )
+{
+	VEC3 ofs ;
+
+	if( !pl_w->routine_3 ){
+		pl_w->routine_3 ++ ;
+		pl_dir_set( pl_w ) ;
+		pl_char_set( pl_w, Char_Special, 6 ) ;
+		air_slow( pl_w ) ;
+		return ;
+	}
+	if( pl_char_move( pl_w ) < 0 ){
+		sp_end( pl_w ) ;
+		return ;
+	}
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		ofs.x = -DOT_X( 4.0f ) ;
+		ofs.y = DOT_Y( 95.0f ) ;
+		pl_hyper_flash( pl_w, &ofs, 1 ) ;
+		pl_color_set( pl_w, 0 ) ;
+		lw->invis = 1 ;
+		lw->invis_timer = 600 ;	/* as long as her other dances */
+		Timer_Gauge_Set( pl_w, &lw->invis_timer, 7 ) ;
+	}
+	air_move( pl_w ) ;
 }
 
 /*==============================================================*/

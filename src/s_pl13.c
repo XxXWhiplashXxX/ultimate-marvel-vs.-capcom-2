@@ -207,6 +207,18 @@ void pl13_com_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 /*			In the air, once a jump								*/
 /*==============================================================*/
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;
+
+/* mediums mod: the medium does what MvC2's heavy did, and the heavy gets a new one: 1 for that new one */
+static Uint8 new_heavy( PLAYER_WORK *pl_w )
+{
+	Uint8 heavy = mod_med_on( pl_w ) && pl_w->atck_level ;
+
+	if( mod_med( pl_w ) ) pl_w->atck_level = 1 ;
+	return heavy ;
+}
+
 static Uint8 schwarz_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_schwarz, &pl_w->com_w ) ) return 0 ;
@@ -215,6 +227,7 @@ static Uint8 schwarz_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	( ( PL13_LOCAL_W * )pl_w->tlocal )->var_sch = new_heavy( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl13_sp_schwarz ;
@@ -232,6 +245,7 @@ static Uint8 fantome_ck( PLAYER_WORK *pl_w )
 	if( lw->fantome_shot_flag ) return 0 ;
 	if( lw->mille_shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	lw->var_fan = new_heavy( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl13_sp_fantome ;
@@ -248,6 +262,7 @@ static Uint8 sublimation_ck( PLAYER_WORK *pl_w )
 	lw = ( PL13_LOCAL_W * )pl_w->tlocal ;
 	if( lw->sublimation_shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	lw->var_sub = mod_med( pl_w ) ? 1 : mod_med_on( pl_w ) && pl_w->atck_level ? 2 : 0 ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl13_sp_sublimation ;
@@ -308,6 +323,8 @@ static Uint8 rafale_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_rafale, &pl_w->com_w5 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	( ( PL13_LOCAL_W * )pl_w->tlocal )->var_raf = new_heavy( pl_w ) ;	/* mediums mod */
+	( ( PL13_LOCAL_W * )pl_w->tlocal )->raf_t = 0 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl13_sp_rafale ;
@@ -1238,6 +1255,17 @@ void	pl13_sp_atck( PLAYER_WORK *pl_w )
 	} ;
 
 	pl_sp_tbl[ pl_w->pl_sp_type ]( pl_w ) ;
+	/* mediums mod: the new Rafale Cannon is thrown with her standing medium punch's drawings */
+	if( pl_w->pl_sp_type == pl13_sp_rafale && pl_w->char_no.b.grp == Char_Special ){
+		PL13_LOCAL_W *lw = ( PL13_LOCAL_W * )pl_w->tlocal ;
+
+		/* its start is the medium's; the throw (routine 8 on) is drawn with the punch */
+		if( lw->var_raf && pl_w->atck_level && pl_w->routine_2 >= 8 ){
+			int t = lw->raf_t < 255 ? lw->raf_t ++ : 255 ;
+
+			pl_w->spr_no = t < 3 ? 176 : t < 5 ? 177 : t < 8 ? 178 : t < 20 ? 179 : t < 24 ? 180 : t < 28 ? 181 : 175 ;
+		}
+	}
 }
 
 static void schwarz_init( PLAYER_WORK *pl_w );
@@ -1273,7 +1301,10 @@ static void schwarz_init( PLAYER_WORK *pl_w )
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	spd = schwarz_spd ;
 	pl_char_set( pl_w, Char_Special, 0 ) ;
-	if( pl_w->atck_level && pl_w->pl_stance != STANCE_AIR ){
+	if( pl_w->atck_level && pl_w->pl_stance != STANCE_AIR && ( ( PL13_LOCAL_W * )pl_w->tlocal )->var_sch ){
+		pl_w->id = 8 ;	/* mediums mod: straight up */
+		spd += 8 * 7 ;
+	} else if( pl_w->atck_level && pl_w->pl_stance != STANCE_AIR ){
 		pl_w->id = pl_w->disp_dir ? 9 : 10 ;
 		spd += pl_w->disp_dir ? 9 * 7 : 10 * 7 ;
 	} else {
@@ -1313,7 +1344,11 @@ static void schwarz_start( PLAYER_WORK *pl_w )
 		if( pl_w->pl_stance != STANCE_AIR ){
 			pl_air_set( pl_w ) ;
 			pl_w->pos.y = pl_w->ground_y + DOT_Y( 10.0f ) ;
-			if( pl_w->atck_level ){
+			if( pl_w->atck_level && ( ( PL13_LOCAL_W * )pl_w->tlocal )->var_sch ){	/* mediums mod */
+				pl_char_set( pl_w, Char_Special, 7 ) ;
+				pl_w->routine_3 = 4 ;
+			}
+			else if( pl_w->atck_level ){
 				pl_char_set( pl_w, Char_Special, 6 ) ;
 				pl_w->routine_3 = 3 ;
 				pl_w->pos.x += pl_w->disp_dir ? DOT_X( 80.0f ) : -DOT_X( 80.0f ) ;
@@ -3141,6 +3176,12 @@ void	pl13_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	{	/* mediums mod: Sublimation in a slot is the medium one; the rest keep theirs */
+		PL13_LOCAL_W *lw = ( PL13_LOCAL_W * )pl_w->tlocal ;
+
+		lw->var_sub = mod_med_on( pl_w ) ;
+		lw->var_sch = lw->var_raf = 0 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3162,6 +3203,12 @@ void	pl13_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl13_sp_sublimation ;
 		pl_w->atck_level = 0 ;
 		break ;
+	}
+	{	/* mediums mod: Sublimation in a slot is the medium one; the rest keep theirs */
+		PL13_LOCAL_W *lw = ( PL13_LOCAL_W * )pl_w->tlocal ;
+
+		lw->var_sub = mod_med_on( pl_w ) ;
+		lw->var_sch = lw->var_raf = 0 ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }

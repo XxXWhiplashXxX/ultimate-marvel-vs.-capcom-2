@@ -54,8 +54,10 @@ static void act_fall( PLAYER_WORK *pl_w );
 static void act_get_up( PLAYER_WORK *pl_w );
 extern int mod_fz_get_up( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, F1's RECOVERY at FIGHTERZ */
 extern int mod_fz_air( PLAYER_WORK *pl_w ) ;
+extern void mod_fz_white_end( PLAYER_WORK *pl_w ) ;
 extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
 extern int mod_air_cancel_ok( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, F1's AIR CANCEL */
+#define MOD_SUPER_JUMP	65	/* mediums mod: F1's SUPER JUMP OPTS */
 #define MOD_AIR_CANCEL	0x18	/* mediums mod: F1's AIR CANCEL (pl_com.c's) */
 static void act_get_up_init( PLAYER_WORK *pl_w );
 static void act_get_up_rise( PLAYER_WORK *pl_w );
@@ -71,6 +73,7 @@ static void act_air_guard_start( PLAYER_WORK *pl_w );
 static void act_air_guard_hold( PLAYER_WORK *pl_w );
 static void act_air_guard_back( PLAYER_WORK *pl_w );
 static void act_nml_atck( PLAYER_WORK *pl_w );
+static void mod_grab_turn( PLAYER_WORK *pl_w ) ;	/* mediums mod */
 static void act_special( PLAYER_WORK *pl_w );
 static void act_win( PLAYER_WORK *pl_w );
 static void act_down( PLAYER_WORK *pl_w );
@@ -192,6 +195,7 @@ static void pl_move_appear( PLAYER_WORK *pl_w )
 		appear_move, appear_wait,
 	} ;
 
+	pl_w->gem_slow = pl_w->gem_swap = pl_w->gem_flash = pl_w->gem_sw = 0 ;	/* mediums mod */
 	appear_jmp[pl_w->routine_1]( pl_w ) ;
 }
 
@@ -225,6 +229,33 @@ static void appear_wait( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Mediums mod: what Thanos's Time and Mind Gems do	*/
+/*			to a player wears off, and is gone at once when		*/
+/*			they leave the fight or lose it. Both flash, but	*/
+/*			not over a hit's or a special move's own colours.	*/
+/*			Returns 1 for a frame the Time Gem passes over: the	*/
+/*			player stays as they are, so all they do, blocking	*/
+/*			too, takes twice as long. Being hit, held, thrown	*/
+/*			or stunned keeps its own time						*/
+/*==============================================================*/
+static int gem_move( PLAYER_WORK *pl_w )
+{
+	int flash, slow ;
+
+	if( pl_w->team_no || !pl_w->vital_new ) pl_w->gem_slow = pl_w->gem_swap = 0 ;
+	flash = ( ( pl_w->gem_slow | pl_w->gem_swap ) & 15 ) > 11 && !pl_w->routine_1 && pl_w->act_st != N_SPECIAL && pl_w->act_st != N_SUPER ;
+	if( flash ) pl_color_set( pl_w, pl_w->gem_swap ? 5 : 4 ) ;	/* purple or blue */
+	else if( pl_w->gem_flash ) pl_color_set( pl_w, 1 ) ;
+	pl_w->gem_flash = ( Uint8 )flash ;
+	if( pl_w->gem_swap ) pl_w->gem_swap -- ;
+	if( !pl_w->gem_slow ) return 0 ;
+	slow = pl_w->gem_slow -- & 1 ;
+	if( !slow || pl_w->routine_1 || pl_w->hit_stop || pl_w->act_st == N_DIZZY || pl_w->act_st == N_DOWN || vs_sys_work.team_hyper_flag & 1 << pl_w->pl_no ) return 0 ;
+	if( !pl_w->cpu_flag ) pl_w->gem_sw = pl_w->pad_sw.now & ( KEY_BUTTON | KEY_EXTRA ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
 /*			The fight: the input, the timers, then the move		*/
 /*			by routine_1. The hit stop jumps to the wall		*/
 /*			checks												*/
@@ -241,6 +272,7 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 	}
 	pl_em_dist_set( pl_w ) ;
 	em_near_set( pl_w ) ;
+	if( ( pl_w->gem_slow || pl_w->gem_swap || pl_w->gem_flash ) && gem_move( pl_w ) ) goto wall ;	/* mediums mod */
 	if( pl_w->cpu_flag ) em_play( pl_w ) ;
 	if( !pl_w->team_no ) pl_sw_set( pl_w ) ;
 	if( vs_sys_work.ctrl_flag & CTRL_NO_INPUT || vs_sys_work.team_hyper_flag & 1 << pl_w->pl_no ){
@@ -249,16 +281,25 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 		pl_w->pl_sw_new = 0 ;
 		pl_w->pl_now_lvbt = 0 ;
 	} else if( vs_sys_work.ctrl_flag & CTRL_WALK ){
-		pl_w->pl_new_lvbt &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_now_lvbt &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_last_lvbt &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_sw_new &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_sw_now &= ( KEY_FORWARD | KEY_BACK ) ;
-		pl_w->pl_sw_old &= ( KEY_FORWARD | KEY_BACK ) ;
+		/* mediums mod: up too with PRE-ROUND MOVES. No down, so no crouch and no super jump */
+		Uint16 ok = vs_sys_work.ctrl_flag & CTRL_MOVE ? KEY_UP | KEY_FORWARD | KEY_BACK : KEY_FORWARD | KEY_BACK ;
+
+		pl_w->pl_new_lvbt &= ok ;
+		pl_w->pl_now_lvbt &= ok ;
+		pl_w->pl_last_lvbt &= ok ;
+		pl_w->pl_sw_new &= ok ;
+		pl_w->pl_sw_now &= ok ;
+		pl_w->pl_sw_old &= ok ;
 	}
+	if( !pl_w->team_no ) mod_grab_turn( pl_w ) ;	/* mediums mod */
 	if( 1 ) pl_w->change_req = 0 ;
 	else if( pl_w->cpu_flag ) em_play( pl_w ) ;
 	pl_wait_com_ck( pl_w ) ;
+	if( pl_w->load_type == PL_FELICIA ){	/* mediums mod: her head ride */
+		extern void fel_ride_ck( PLAYER_WORK *pl_w ) ;
+
+		if( 0 ) fel_ride_ck( pl_w ) ;	/* head ride is off until it is redone from Vampire Savior's code (joseph) */
+	}
 	if( pl_w->delay_flag ) pl_delay_hyper_ck( pl_w ) ;
 	if( pl_w->unk_23f ) pl_w->unk_23f -- ;
 	if( pl_w->target_w->fly_screen_flag ) pl_stage_end_ck( pl_w ) ;
@@ -271,11 +312,14 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 		pl_w->hit_stop -- ;
 		pl_w->pl_stop_new |= pl_w->pl_new_lvbt ;
 		pl_w->pl_stop_now |= pl_w->pl_now_lvbt ;
+		if( pl_w->mash_kept == 2 ) pl_w->mash_kept = 0 ;	/* mediums mod: EASY INPUTS, sw_renda_ck */
+		else if( pl_w->pl_now_lvbt & KEY_NML ) pl_w->mash_kept = 1 ;
 		dm_ko_shake( pl_w ) ;
 		if( pl_w->routine_1 != PL_DAMAGE ) pl_frame_jump( pl_w ) ;
 		if( pl_w->routine_1 == PL_CATCH ) pl_w->catch_flag = 1 ;
 		goto wall ;
 	}
+	pl_w->mash_kept = 0 ;	/* mediums mod: no hit stop, nothing to keep */
 	if( pl_w->catch_ng_timer ) pl_w->catch_ng_timer -- ;
 	if( pl_w->nml_catch_ng_timer ) pl_w->nml_catch_ng_timer -- ;
 	if( pl_w->catch_atck_ng_timer ) pl_w->catch_atck_ng_timer -- ;
@@ -308,6 +352,7 @@ wall :
 	pl_wall_ck( pl_w ) ;
 	pl_wall_wide_ck( pl_w ) ;
 armor :
+	mod_fz_white_end( pl_w ) ;	/* mediums mod: F1's RECOVERY's white flash */
 	if( !pl_w->armor_flag && pl_w->armor_timer && !pl_w->hit_stop ){
 		if( --pl_w->armor_timer <= 0 ){
 			pl_w->armor_timer_flag = 0 ;
@@ -324,6 +369,42 @@ armor :
 	if( pl_w->hit_ng_timer ) pl_w->atck_flag = 0 ;
 	pl_w->dm_flag = -128 ;
 	if( pl_w->catch_ng_timer || pl_w->routine_1 == PL_CATCH || pl_w->routine_1 == PL_CAUGHT && !pl_w->catch_type ) pl_w->dm_flag = 0 ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: F1's THROW REVERSE. A command grab or	*/
+/*			a grab super can be turned round: press back just	*/
+/*			after it takes hold. A normal throw has its own		*/
+/*			way of choosing (back or forward with the button),	*/
+/*			and a grab made by a shot or an arm isn't touched	*/
+/*==============================================================*/
+#define MOD_THROW_REVERSE	64	/* mod_ultimate's: the one rule past the 64 bits */
+#define GRAB_TURN_FRAMES	16
+static Uint8 grab_frames[6] ;
+
+static void mod_grab_turn( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->catch_w ;
+	Uint8 *t = &grab_frames[pl_w->work_no] ;
+
+	if( !em || pl_w->routine_1 == PL_CATCH || pl_w->routine_1 == PL_CAUGHT || em->routine_1 != PL_CAUGHT || em->catch_w != pl_w || em->catch_pair.w != pl_w ){	/* catch_pair: a shot's hold names the shot */
+		*t = 0 ;
+		return ;
+	}
+	if( *t >= GRAB_TURN_FRAMES ) return ;
+	( *t ) ++ ;
+	if( pl_w->cpu_flag || !( pl_w->pl_sw_new & ~pl_w->pl_sw_old & KEY_BACK ) || !mod_ultimate( MOD_THROW_REVERSE ) ) return ;
+	*t = GRAB_TURN_FRAMES ;
+	/* the two of them, as in a mirror standing where he does */
+	pl_w->pl_dir ^= 1 ;
+	pl_w->disp_dir ^= 1 ;
+	pl_w->spd.x = -pl_w->spd.x ;
+	pl_w->acc.x = -pl_w->acc.x ;
+	em->pos.x = pl_w->pos.x * 2.0f - em->pos.x ;
+	em->pl_dir ^= 1 ;
+	em->disp_dir ^= 1 ;
+	em->spd.x = -em->spd.x ;
+	em->acc.x = -em->acc.x ;
 }
 
 /*==============================================================*/
@@ -475,13 +556,14 @@ static void stand_bob( PLAYER_WORK *pl_w )
 static void act_walk( PLAYER_WORK *pl_w )
 {
 	Sint8 dir ;
+	int step = ( vs_sys_work.ctrl_flag & ( CTRL_WALK | CTRL_MOVE ) ) == CTRL_WALK ;	/* mediums mod: the slow shuffle before a round */
 
 	dir = ( pl_w->pl_sw_new & BACK ) >> 10 ;
 	if( dir != pl_w->jump_dir ) pl_w->routine_2 = 0 ;
 	if( !pl_w->routine_2 ){
 		pl_w->routine_2 ++ ;
 		pl_w->jump_dir = ( pl_w->pl_sw_new & BACK ) >> 10 ;
-		if( !( vs_sys_work.ctrl_flag & CTRL_WALK ) ){
+		if( !step ){
 			pl_w->routine_3 = 0 ;
 			pl_w->char_no.b.no = 2 ;
 			if( pl_w->armor_flag & ARMOR_HEAVY ) pl_w->char_no.b.no += 6 ;
@@ -504,8 +586,8 @@ static void act_walk( PLAYER_WORK *pl_w )
 	if( pl_walk_ck( pl_w, 1 ) ) return ;
 	if( !( vs_sys_work.ctrl_flag & CTRL_NO_INPUT ) && pl_w->pl_new_lvbt & KEY_LEVER ){
 		if( pl_fall_ck( pl_w ) ) return ;
-		if( !( vs_sys_work.ctrl_flag & CTRL_WALK ) && pl_w->routine_3 ) pl_w->routine_2 = 0 ;
-		else if( vs_sys_work.ctrl_flag & CTRL_WALK ) pl_step_spd_set( pl_w ) ;
+		if( !step && pl_w->routine_3 ) pl_w->routine_2 = 0 ;
+		else if( step ) pl_step_spd_set( pl_w ) ;
 		else pl_walk_spd_set( pl_w ) ;
 		if( pl_w->speed_up_flag ) pl_char_move( pl_w ) ;
 		pl_char_move( pl_w ) ;
@@ -514,7 +596,7 @@ static void act_walk( PLAYER_WORK *pl_w )
 	} else {
 		dir = pl_w->jump_dir ;
 		pl_act_set( pl_w, N_STAND ) ;
-		if( vs_sys_work.ctrl_flag & CTRL_WALK ) return ;
+		if( step ) return ;
 		switch( pl_w->pl_type ){
 		case PL_CAPTAIN_COMMANDO :
 			pl_w->pl_tbl[TBL_EX1]( pl_w ) ;
@@ -547,6 +629,11 @@ static void act_jump( PLAYER_WORK *pl_w )
 	pl_w->pl_stance = STANCE_AIR ;
 	pl_w->routine_2 ++ ;
 	act_st_set( pl_w, N_JUMP_AIR ) ;
+	if( !pl_w->cpu_flag && mod_ultimate( MOD_SUPER_JUMP ) ){	/* mediums mod: SUPER JUMP OPTIONS */
+		pl_w->sjump_flag = SJ_NORMAL | 1 ;
+		pl_w->sjump_cnt = 0 ;
+		pl_w->jump_hit_flag = 0 ;
+	}
 	act_jump_air( pl_w ) ;
 }
 
@@ -1101,7 +1188,7 @@ static void act_air_guard_hold( PLAYER_WORK *pl_w )
 		if( !pl_guard_dir_ck( pl_w ) ){
 			if( pl_w->acc.y > -0.06696428f ) pl_w->acc.y = -DOT_Y( 0.375f ) ;
 			pl_w->acc.x = 0.0f ;
-			if( !pl_w->sjump_flag ){
+			if( !SJ_PHYS( pl_w ) ){
 				pl_w->routine_2 = 1 ;
 				act_st_set( pl_w, N_JUMP_AIR ) ;
 			}

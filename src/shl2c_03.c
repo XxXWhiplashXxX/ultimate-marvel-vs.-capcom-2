@@ -71,6 +71,7 @@ static void shl2c_03_main( PLAYER_WORK *ew )
 		ew->scale.x = pl_w->scale.x ;
 		ew->scale.y = pl_w->scale.y ;
 		ew->atck_level = pl_w->atck_level ;
+		PL2C_LW( ew )->med_flag = PL2C_LW( pl_w )->med_flag ;	/* mediums mod */
 		ew->work_no = pl_w->work_no ;
 		ew->col_cnt = pl_w->col_cnt ;
 		ew->scale = pl_w->scale ;
@@ -141,6 +142,7 @@ static void shl2c_03_start( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		v.y = pl_w->target_w->pos.y ;
 		ew->dir = caldir_pos_256( &pl_w->pos, &v ) >> 3 ;
 		ew->work1 = ew->atck_level ? 900 : 400 ;
+		if( PL2C_LW( ew )->med_flag ) ew->work1 = 600 ;	/* mediums mod */
 		pl_char_set( ew, 21, 3 ) ;
 	}
 }

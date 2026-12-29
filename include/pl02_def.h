@@ -20,6 +20,7 @@
 #define	pl02_sp_hurricane		4	/* Sonic Hurricane (hyper) */
 #define	pl02_sp_snapback		5	/* The snapback */
 #define	pl02_sp_chouhatsu		6	/* The taunt */
+#define	pl02_sp_sweep				8	/* mediums mod: the third assist and counter: the crouching heavy kick */
 #define	pl02_sp_crossfire			7	/* Crossfire Assault (hyper, in the air) */
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
@@ -33,6 +34,7 @@
 #define	pl02_at_throw_p				0x21	/* Punch throw */
 #define	pl02_at_air_throw_k			0x22	/* Kick air throw: the throw after landing */
 #define	pl02_at_air_throw_p			0x23	/* Punch air throw */
+#define	pl02_at_smr_med				0x25	/* mediums mod: the medium Somersault Kick (made from the heavy one's row) */
 #define	pl02_at_air_throw_k_hit		0x24	/* Kick air throw: the hit on landing (cg_type < 0) */
 #define	pl02_at_sonic				0x30	/* Sonic Boom: set on Guile as he throws it */
 #define	pl02_at_strike				0x35	/* Somersault Strike (hyper): the first two kicks */
@@ -60,6 +62,7 @@ typedef struct PL02_LOCAL_W {
 	Uint8	hurricane_flag;	/* 0: the Sonic Hurricane (shl02_01) is out */
 	Uint8	em_type;	/* the opponent's character when the hyper combo caught it */
 	Uint8	shot_flag;	/* 2: a Sonic Boom (shl02_00) is out */
+	Uint8	med_flag;	/* mediums mod: this Sonic Boom or Somersault Kick is the medium one */
 } PL02_LOCAL_W;
 
 #endif

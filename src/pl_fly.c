@@ -12,6 +12,7 @@
 
 extern Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w );	/* s_pl14 declares it as an int */
 
+extern int bis_dash8( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl26.c */
 static void fly_end( PLAYER_WORK *pl_w );
 static void fly_dir_set( PLAYER_WORK *pl_w, Uint8 dir );
 static void fly_stop_set( PLAYER_WORK *pl_w, Uint8 dir );
@@ -167,6 +168,10 @@ void pl_fly_start( PLAYER_WORK *pl_w )
 		break ;
 	case PL_BLACKHEART :
 		fly_start5( pl_w ) ;
+		break ;
+	case PL_BISON :	/* mediums mod: eight ways, in his flying drawings */
+		if( bis_dash8( pl_w ) ) fly_start4( pl_w ) ;
+		else fly_start( pl_w ) ;
 		break ;
 	default :
 		fly_start( pl_w ) ;

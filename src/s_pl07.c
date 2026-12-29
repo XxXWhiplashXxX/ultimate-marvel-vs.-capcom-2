@@ -228,11 +228,12 @@ static Uint8 tornado_ck( PLAYER_WORK *pl_w )
 /*			A dash in one of eight directions, chosen by the	*/
 /*			stick												*/
 /*==============================================================*/
-/* mediums mod: any punch and any kick of different strengths. The computer's is as before */
+/* mediums mod: any punch and any kick of different strengths; with F1's LP+LK MOVES, both lights. The computer's is as before */
 static int drill_sw_ck( PLAYER_WORK *pl_w, Uint16 *sw )
 {
 	Uint16 w = pl_w->pl_now_lvbt ;
 
+	if( !pl_w->cpu_flag && MOD_SW_LPLK_ON( pl_w->pl_no ) ) return ( pl_w->pl_now_lvbt & ( KEY_LP_REAL | KEY_LK_REAL ) ) == ( KEY_LP_REAL | KEY_LK_REAL ) ;
 	if( !wolv_own( pl_w ) ) return sw_now_ck( pl_w, 0x0140, sw, 1 ) ;
 	if( ( w & KEY_LP_REAL ) && ( w & ( KEY_MK | KEY_HK ) ) ) return 1 ;
 	if( ( w & KEY_MP ) && ( w & ( KEY_LK_REAL | KEY_HK ) ) ) return 1 ;
@@ -1058,8 +1059,8 @@ static void dive_wait( PLAYER_WORK *pl_w )
 		pl_w->cg_type = 0 ;
 		pl_w->spd.y = -DOT_Y( 10.0f ) ;
 		pl_w->acc.y = 0.0f ;
-		if( pl_w->sjump_flag ) pl_w->spd.y = -DOT_Y( 13.0f ) ;
-		if( mod_ultimate( PL_WOLVERINE ) ) pl_w->spd.y = -DOT_Y( pl_w->sjump_flag ? 15.0f : 12.0f ) ;	/* mediums mod: the first Marvel vs. Capcom's */
+		if( SJ_PHYS( pl_w ) ) pl_w->spd.y = -DOT_Y( 13.0f ) ;
+		if( mod_ultimate( PL_WOLVERINE ) ) pl_w->spd.y = -DOT_Y( SJ_PHYS( pl_w ) ? 15.0f : 12.0f ) ;	/* mediums mod: the first Marvel vs. Capcom's */
 		pl_w->spd.x = 0.0f ;
 		pl_w->acc.x = 0.0f ;
 	}

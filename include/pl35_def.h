@@ -13,6 +13,7 @@
 #define	pl35_sp_judgement	8	/* Judgement Day (hyper) */
 #define	pl35_sp_snapback	9	/* the snapback */
 #define	pl35_sp_gamma		10	/* the gamma assist's and counter's attack */
+#define	pl35_sp_mephisto	11	/* mediums mod: Mephisto's grab (hyper, three levels) */
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl35_at_fiend_hp				0x12	/* shl35_04 type 0: the five fiends of standing HP */
@@ -24,6 +25,7 @@
 #define	pl35_at_throw_p					0x20	/* Punch throw (p_catch_throw) */
 #define	pl35_at_throw_k					0x21	/* Kick throw (k_catch_wait) */
 #define	pl35_at_air_throw				0x22	/* Air throw (j_catch_wait) */
+#define	pl35_at_mephisto				0x23	/* mediums mod: the end of Mephisto's grab, a row this game leaves empty (mod_moves.c) */
 #define	pl35_at_judgement_1				0x27	/* Judgement Day fiend on the ground (shl35_04 type 10), odd frames */
 #define	pl35_at_jjudgement_1			0x28	/* Judgement Day fiend in the air (type 11), odd frames */
 #define	pl35_at_judgement_2				0x29	/* Judgement Day fiend on the ground (type 10), even frames */
@@ -59,6 +61,28 @@ typedef struct PL35_LOCAL_W {
 	Uint8	land_flag;		/* he has landed after his entrance */
 	Uint8	lever_off_flag;	/* the stick was let go during a dash */
 	Uint8	se_timer;		/* frames to a sound */
+	Uint8	med_flag;		/* mediums mod: the special is the medium one (atck_level 1 with it) */
+	Uint8	inferno_look;	/* mediums mod: the Inferno's drawings (INFERNO_), by chance */
 } PL35_LOCAL_W;
+
+/* mediums mod: Mephisto's head and fire (pls35_00.c). Their drawings aren't in this game: sfa3_spr.c makes them out of
+   the player's own mshvsf.zip, and without it they are empty */
+#define	PL35_SPR_HEAD		0x7100
+#define	PL35_SPR_FIRE		0x7101	/* the start, five that go round, then five as it dies down */
+#define	PL35_SPR_FIRE_END	0x7107
+
+/* mediums mod: his Inferno's fire and lightning, out of the same game; without it this game's ice in their colours */
+#define	INFERNO_ICE			0	/* this game's own */
+#define	INFERNO_FIRE		1
+#define	INFERNO_THUNDER		2
+#define	PL35_SPR_INFERNO	0x710d	/* the fire's column: its start, the light, 16 of what flies in it */
+#define	PL35_SPR_INF_GROUND	( PL35_SPR_INFERNO + 18 )	/* the ground before it, 10 */
+#define	PL35_SPR_INF_UNDER	( PL35_SPR_INFERNO + 28 )	/* and under it */
+#define	PL35_SPR_INF_PIECE	( PL35_SPR_INFERNO + 29 )	/* three kinds of pieces: 3, 5 and 1 */
+#define	PL35_SPR_INF_BOLT	( PL35_SPR_INFERNO + 38 )	/* the lightning, 6 */
+#define	PL35_SPR_INF_BALL	( PL35_SPR_INFERNO + 44 )	/* and its ball, 21 */
+
+struct PLAYER_WORK ;
+extern int pl35_strength( struct PLAYER_WORK *pl_w ) ;	/* mediums mod: his special's button, 0 light, 1 medium, 2 heavy */
 
 #endif

@@ -1,6 +1,7 @@
 /* The shadow under each fighter (kind 6 works, made by pl_shadow_set for the player it follows):
    it keeps to the ground below the player, as the shadow of the animation's frame asks, and goes
    when he leaves the fight. */
+#include "pl31_def.h"
 #include "player.h"
 #include "vec.h"
 #include "hit_work.h"
@@ -44,7 +45,7 @@ static void shadow_main( PLAYER_WORK *ew )
 		Push_work( ew ) ;
 		return ;
 	}
-	if( !pl_w->be_flag || pl_w->cg_shadow == 0xff ){
+	if( !pl_w->be_flag || pl_w->cg_shadow == 0xff || MOD_INVIS( pl_w ) ){	/* mediums mod: MOD_INVIS */
 		ew->disp_flag = 0 ;
 	} else {
 		ew->disp_flag = 1 ;

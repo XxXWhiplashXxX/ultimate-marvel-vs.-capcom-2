@@ -9,9 +9,11 @@
 #include "effect.h"
 #include "pl_char_old.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+
 static void shl09_03_main( PLAYER_WORK *ew );
 
-static Sint16 shl09_03_pos[8] = { -73, 64, -43, 104, -66, 44, -91, 88 } ;	/* the beam's start, x and y */
+static Sint16 shl09_03_pos[12] = { -73, 64, -43, 104, -66, 44, -91, 88, -47, 20, -62, 128 } ;	/* the beam's start, x and y */
 static Uint8 shl09_03_beam_char[4] = { 17, 22, 27, 17 } ;
 static Sint16 shl09_03_step[8] = { 31, 0, 23, 17, 23, -17, 31, 0 } ;	/* from one piece to the next */
 static Uint8 shl09_03_part_char[8] = { 16, 21, 26, 16, 15, 20, 25, 15 } ;	/* a piece's, then the last one's */
@@ -87,6 +89,15 @@ static void shl09_03_color( PLAYER_WORK *ew )
 	}
 }
 
+/* the player's animation, the mediums mod's down and up aims (32-35) as the ones they are drawn from */
+static int shl09_03_anim( PLAYER_WORK *ew )
+{
+	static const Uint8 as[4] = { 6, 10, 9, 13 } ;
+	int no = ew->master_w->char_no.b.no ;
+
+	return no >= 32 && no <= 35 ? as[no - 32] : no ;
+}
+
 /*==============================================================*/
 /*			At the player's hands								*/
 /*==============================================================*/
@@ -94,10 +105,16 @@ static void shl09_03_pos_set( PLAYER_WORK *ew )
 {
 	Float x ;
 
-	x = DOT_X( shl09_03_pos[ew->sub_type * 2] ) ;
+	int no = shl09_03_anim( ew ) ;
+	int at = ew->sub_type ;
+
+	/* mediums mod: the down beam from the ground and the up beam in the air have their own poses' hands */
+	if( at == 2 && ( no == 6 || no == 10 ) ) at = 4 ;
+	if( at == 1 && ( no == 9 || no == 13 ) ) at = 5 ;
+	x = DOT_X( shl09_03_pos[at * 2] ) ;
 	if( ew->disp_dir ) x = -x ;
 	ew->pos.x = ew->master_w->pos.x + x ;
-	ew->pos.y = ew->master_w->pos.y + DOT_Y( shl09_03_pos[ew->sub_type * 2 + 1] ) ;
+	ew->pos.y = ew->master_w->pos.y + DOT_Y( shl09_03_pos[at * 2 + 1] ) ;
 }
 
 /*==============================================================*/
@@ -218,6 +235,9 @@ static void shl09_03_beam_init( PLAYER_WORK *ew )
 	shl09_03_part_set( ew ) ;
 	shl09_03_color( ew ) ;
 	pl_voice_req( ew, 30 ) ;
+	/* mediums mod: this game has only the first fifth of a second of the beam's sound, lost under
+	   the shout. All of it, from X-Men: COTA's xmcota.zip where the player has one */
+	if( mod_ultimate( PL_ICEMAN ) ) mvc1_snd_req( 0x16d ) ;
 }
 
 /*==============================================================*/
@@ -294,11 +314,11 @@ static void shl09_03_beam_move( PLAYER_WORK *ew )
 {
 	shl09_03_color( ew ) ;
 	if( !ew->routine_1 ){
-		if( ew->master_w->char_no.b.grp != Char_Special || ew->master_w->char_no.b.no < 6 || ew->master_w->char_no.b.no > 13 ){
+		if( ew->master_w->char_no.b.grp != Char_Special || shl09_03_anim( ew ) < 6 || shl09_03_anim( ew ) > 13 ){
 			ew->routine_0 ++ ;
 			shl09_03_end( ew ) ;
 		} else {
-			if( ew->master_w->char_no.b.grp == Char_Special && ew->master_w->char_no.b.no >= 10 && !( ew->master_w->char_no.b.no > 13 ) ){
+			if( ew->master_w->char_no.b.grp == Char_Special && shl09_03_anim( ew ) >= 10 && !( shl09_03_anim( ew ) > 13 ) ){
 				ew->routine_1 ++ ;
 			}
 			ew->routine_3 = 0 ;
@@ -323,11 +343,11 @@ static void shl09_03_part_move( PLAYER_WORK *ew )
 	PLAYER_WORK *mw = ew->master_w ;
 
 	if( !ew->routine_1 ){
-		if( ew->master_w->char_no.b.grp != Char_Special || ew->master_w->char_no.b.no < 6 || ew->master_w->char_no.b.no > 13 ){
+		if( ew->master_w->char_no.b.grp != Char_Special || shl09_03_anim( ew ) < 6 || shl09_03_anim( ew ) > 13 ){
 			ew->routine_0 ++ ;
 			shl09_03_end( ew ) ;
 		} else {
-			if( ew->master_w->char_no.b.grp == Char_Special && ew->master_w->char_no.b.no >= 10 && !( ew->master_w->char_no.b.no > 13 ) ){
+			if( ew->master_w->char_no.b.grp == Char_Special && shl09_03_anim( ew ) >= 10 && !( shl09_03_anim( ew ) > 13 ) ){
 				ew->routine_1 ++ ;
 				pl_voice_req( ew, 43 ) ;
 			}
@@ -364,7 +384,7 @@ static void shl09_03_part_move( PLAYER_WORK *ew )
 /*==============================================================*/
 static void shl09_03_cap_move( PLAYER_WORK *ew )
 {
-	if( ew->master_w->char_no.b.grp != Char_Special || ew->master_w->char_no.b.no < 6 || ew->master_w->char_no.b.no > 9 ){
+	if( ew->master_w->char_no.b.grp != Char_Special || shl09_03_anim( ew ) < 6 || shl09_03_anim( ew ) > 9 ){
 		ew->routine_0 ++ ;
 		shl09_03_end( ew ) ;
 		return ;

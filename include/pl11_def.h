@@ -67,6 +67,11 @@ typedef struct PL11_LOCAL_W {
 	Uint8	tyrant_throw_flag;	/* the follow-up command was given */
 	Uint8	zombie_land_flag;		/* the zombie (shl11_01) has landed */
 	Sint8	charge_cnt;			/* how far the charge has gone */
+	/* mediums mod: which new version was asked for */
+	Uint8	var_sta;		/* the new, shorter light Charging Stars */
+	Uint8	var_gre;		/* the new light grenade, fired level */
+	Uint8	var_zom;		/* the medium zombie, from above */
+	Uint8	var_dog;		/* the medium dog, which jumps over her */
 } PL11_LOCAL_W;
 
 #endif

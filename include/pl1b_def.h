@@ -19,6 +19,7 @@
 #define	pl1b_sp_senretsu	4	/* Senretsukyaku (hyper) */
 #define	pl1b_sp_hazan		5	/* Hazan Tenshoukyaku (hyper) */
 #define	pl1b_sp_hyakuretsu	6	/* Hyakuretsukyaku */
+#define	pl1b_sp_sbk			7	/* mediums mod: Spinning Bird Kick */
 #define	pl1b_sp_chouhatsu	8	/* taunt */
 #define	pl1b_sp_shichisei	11	/* Shichisei Ranka (air hyper) */
 #define	pl1b_sp_snapback	15	/* Snap Back */

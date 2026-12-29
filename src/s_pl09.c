@@ -16,6 +16,10 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl09_def.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
 
 void pl09_main( PLAYER_WORK *pl_w );
 void pl09_com_ck( PLAYER_WORK *pl_w );
@@ -57,6 +61,55 @@ static Sint8 sj_hp_tbl[4] = { -1, -1, -1,  2 } ;
 static Sint8 sj_lk_tbl[4] = {  1,  2,  1,  2 } ;
 static Sint8 sj_mk_tbl[4] = { -1,  2, -1,  2 } ;
 static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
+
+/*==============================================================*/
+/*			Mediums mod: his ultimate version with the medium	*/
+/*			buttons on: Children of the Atom's three Ice Beam	*/
+/*			angles, a medium Ice Avalanche and its two throws	*/
+/*			on MP and HP										*/
+/*==============================================================*/
+static int ice_med_on( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_ICEMAN ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+static int ice_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	if( !ice_med_on( pl_w ) ) return 0 ;
+	if( pl_w->atck_pk ) return ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	return ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* the medium's level, after com_sw_set: 2 (0 light, 1 heavy) */
+static void ice_level( PLAYER_WORK *pl_w )
+{
+	if( !pl_w->atck_level && ice_med_btn( pl_w ) ) pl_w->atck_level = 2 ;
+}
+
+/* an assist or counter is the medium one */
+static void ice_level_call( PLAYER_WORK *pl_w )
+{
+	pl_w->atck_level = ice_med_on( pl_w ) ? 2 : 0 ;
+}
+
+/* the beam's way: 0 straight, 1 up, 2 down. This game's: light straight, heavy up on the ground and down in the air */
+static int ice_beam_way( PLAYER_WORK *pl_w, int air )
+{
+	if( ice_med_on( pl_w ) ) return pl_w->atck_level == 2 ? 0 : pl_w->atck_level == 1 ? 1 : 2 ;
+	return pl_w->atck_level ? ( air ? 2 : 1 ) : 0 ;
+}
+
+/* the beam's animation: ground 6 straight, 7 up, 32 down; air 9 straight, 8 down, 34 up (32-35
+   are built in mod_moves.c, and only the ways mediums have use them) */
+static int ice_beam_anim( PLAYER_WORK *pl_w, int air, int end )
+{
+	int way = ice_beam_way( pl_w, air ) ;
+
+	if( air ) return way == 2 ? ( end ? 12 : 8 ) : way == 1 ? ( end ? 35 : 34 ) : ( end ? 13 : 9 ) ;
+	return way == 1 ? ( end ? 11 : 7 ) : way == 2 ? ( end ? 33 : 32 ) : ( end ? 10 : 6 ) ;
+}
 
 /* commands: time or steps, kind, the special move, then the stick and buttons */
 static Uint16 com_avalanche[] = { 3, 0, pl09_sp_avalanche, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Ice Avalanche */
@@ -154,6 +207,7 @@ static Uint8 beam_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_beam, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	ice_level( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -173,6 +227,7 @@ static Uint8 jbeam_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	ice_level( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl09_sp_jbeam ;
@@ -189,6 +244,7 @@ static Uint8 avalanche_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	ice_level( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl09_sp_avalanche ;
@@ -932,6 +988,7 @@ static void sp_fist( PLAYER_WORK *pl_w );
 static void sp_jbeam( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
+static void sp_kick_call( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 /*			Special moves and hyper combos						*/
@@ -946,6 +1003,7 @@ void pl09_sp_atck( PLAYER_WORK *pl_w )
 		sp_jbeam,					/* 04 Ice Beam, in the air */
 		sp_chouhatsu,					/* 05 Taunt */
 		sp_snapback,					/* 06 Snapback */
+		sp_kick_call,					/* 07 mediums mod: standing HK, as the third assist */
 	} ;
 
 	pl_sp_tbl[ pl_w->pl_sp_type ]( pl_w ) ;
@@ -972,7 +1030,7 @@ static void avalanche_init( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	if( pl_w->pl_stance == STANCE_AIR ){
-		pl_w->atck_no = pl_w->atck_level + 50 ;
+		pl_w->atck_no = ( pl_w->atck_level == 1 ) + 50 ;
 		HIT_RESET( pl_w ) ;
 		pl_gauge_add( pl_w, 5 ) ;
 		pl_w->spd.x /= 8.0f ;
@@ -981,7 +1039,7 @@ static void avalanche_init( PLAYER_WORK *pl_w )
 		pl_w->acc.y /= 8.0f ;
 		pl_w->timer1 = 2 ;
 	} else {
-		pl_w->atck_no = pl_w->atck_level + 48 ;
+		pl_w->atck_no = ( pl_w->atck_level == 1 ) + 48 ;
 		HIT_RESET( pl_w ) ;
 		pl_gauge_add( pl_w, 5 ) ;
 		pl_w->pos.y = pl_w->ground_y ;
@@ -1016,7 +1074,7 @@ static void avalanche_move( PLAYER_WORK *pl_w )
 	}
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
-		shl09_02_set( pl_w, pl_w->timer1 + pl_w->atck_level ) ;
+		shl09_02_set( pl_w, pl_w->timer1 + ( pl_w->atck_level == 1 ) ) ;
 	}
 	if( pl_char_move( pl_w ) < 0 ){
 		if( pl_w->pl_stance == STANCE_AIR ){
@@ -1048,10 +1106,10 @@ static void beam_init( PLAYER_WORK *pl_w )
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_sp_ef_set( pl_w ) ;
-	pl_w->atck_no = pl_w->atck_level + 52 ;
+	pl_w->atck_no = ( ice_beam_way( pl_w, 0 ) == 1 ) + 52 ;
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 6 ) ;
+	pl_char_set( pl_w, Char_Special, ice_beam_anim( pl_w, 0, 0 ) ) ;
 	pl_w->timer0 = 40 ;
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
@@ -1065,12 +1123,12 @@ static void beam_wait( PLAYER_WORK *pl_w )
 {
 	if( --pl_w->timer0 <= 0 ){
 		pl_w->routine_2 ++ ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 10 ) ;
+		pl_char_set( pl_w, Char_Special, ice_beam_anim( pl_w, 0, 1 ) ) ;
 		return ;
 	}
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type ){
-		shl09_03_set( pl_w, pl_w->atck_level ) ;
+		shl09_03_set( pl_w, ice_beam_way( pl_w, 0 ) ) ;
 		pl_w->cg_type = 0 ;
 	}
 }
@@ -1291,10 +1349,10 @@ static void jbeam_init( PLAYER_WORK *pl_w )
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_air_set( pl_w ) ;
-	pl_w->atck_no = pl_w->atck_level + 54 ;
+	pl_w->atck_no = ( ice_beam_way( pl_w, 1 ) == 2 ) + 54 ;
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
-	pl_char_set( pl_w, Char_Special, ( pl_w->atck_level ^ 1 ) + 8 ) ;
+	pl_char_set( pl_w, Char_Special, ice_beam_anim( pl_w, 1, 0 ) ) ;
 	pl_w->spd.x /= 8.0f ;
 	pl_w->spd.y /= 8.0f ;
 	pl_w->acc.x /= 8.0f ;
@@ -1308,7 +1366,7 @@ static void jbeam_wait( PLAYER_WORK *pl_w )
 {
 	if( --pl_w->timer0 <= 0 ){
 		pl_w->routine_2 ++ ;
-		pl_char_set( pl_w, Char_Special, ( pl_w->atck_level ^ 1 ) + 12 ) ;
+		pl_char_set( pl_w, Char_Special, ice_beam_anim( pl_w, 1, 1 ) ) ;
 		return ;
 	}
 	pl_char_move( pl_w ) ;
@@ -1323,7 +1381,7 @@ static void jbeam_wait( PLAYER_WORK *pl_w )
 	}
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
-		shl09_03_set( pl_w, ( pl_w->atck_level ^ 1 ) + 2 ) ;
+		shl09_03_set( pl_w, ice_beam_way( pl_w, 1 ) ? ice_beam_way( pl_w, 1 ) : 3 ) ;
 	}
 }
 
@@ -1349,6 +1407,39 @@ static void sp_chouhatsu( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		pl_char_set( pl_w, Char_Extra, 7 ) ;
 	} else if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: the third assist and its counter with	*/
+/*			his switch on, his standing HK and its ice			*/
+/*==============================================================*/
+static void sp_kick_call( PLAYER_WORK *pl_w )
+{
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 ++ ;
+		pl_dir_set( pl_w ) ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.x = pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_w->atck_pk = 1 ;
+		pl_w->atck_level = 1 ;
+		pl_w->char_no.b.no = 2 ;
+		pl_w->atck_no = ATCK_STAND_HK ;
+		pl_w->nml_level = 2 ;
+		pl_se_req( pl_w, SE_SWING_H ) ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, Char_Stand_K, 2 ) ;
+		return ;
+	}
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		shl09_00_set( pl_w, 1 ) ;
+	}
 }
 
 static void snapback_init( PLAYER_WORK *pl_w );
@@ -1426,6 +1517,16 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
+	/* mediums mod: MP Freeze Grab, HP Ice Drop (this game's kick throw), HK a plain kick */
+	if( ice_med_on( pl_w ) ){
+		if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ice_med_btn( pl_w ) ) ){
+			if( ( em = pl_catch_ck( pl_w ) ) ){
+				pl_w->catch_no = pl_w->atck_level == 1 ;
+				return em ;
+			}
+		}
+		return 0 ;
+	}
 	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
@@ -1455,7 +1556,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || ice_med_btn( pl_w ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
@@ -1703,15 +1804,16 @@ void	pl09_sp_assist( PLAYER_WORK *pl_w )
 	switch( pl_w->pl_personal ){
 	case 0:
 		pl_w->pl_sp_type = pl09_sp_beam ;
-		pl_w->atck_level = 0 ;
+		ice_level_call( pl_w ) ;
 		break ;
 	case 1:
 		pl_w->pl_sp_type = pl09_sp_avalanche ;
-		pl_w->atck_level = 0 ;
+		ice_level_call( pl_w ) ;
 		break ;
 	case 2:
-		pl_w->pl_sp_type = pl09_sp_beam ;
-		pl_w->atck_level = 0 ;
+		/* mediums mod: standing HK */
+		pl_w->pl_sp_type = mod_ultimate( PL_ICEMAN ) ? 7 : pl09_sp_beam ;
+		ice_level_call( pl_w ) ;
 		break ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -1725,15 +1827,16 @@ void	pl09_sp_zero( PLAYER_WORK *pl_w )
 	switch( pl_w->pl_personal ){
 	case 0:
 		pl_w->pl_sp_type = pl09_sp_beam ;
-		pl_w->atck_level = 0 ;
+		ice_level_call( pl_w ) ;
 		break ;
 	case 1:
 		pl_w->pl_sp_type = pl09_sp_avalanche ;
-		pl_w->atck_level = 0 ;
+		ice_level_call( pl_w ) ;
 		break ;
 	case 2:
-		pl_w->pl_sp_type = pl09_sp_avalanche ;
-		pl_w->atck_level = 0 ;
+		/* mediums mod: standing HK */
+		pl_w->pl_sp_type = mod_ultimate( PL_ICEMAN ) ? 7 : pl09_sp_avalanche ;
+		ice_level_call( pl_w ) ;
 		break ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;

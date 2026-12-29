@@ -139,11 +139,13 @@ static void shl10_04_catch_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	/* the claw's speed and its start from Tron, by strength */
 	static struct { Float x, y ; } shl10_04_spd_tbl[] = {
 		{ -DOT_X( 8.0f ), 0.0f }, { -10.0f, DOT_Y( 6.0f ) },
+		{ -DOT_X( 7.57f ), DOT_Y( 3.58f ) },	/* mediums mod: the medium, along joseph's line */
 	} ;
 	static struct { Sint16 x, y ; } shl10_04_ofs_tbl[] = {
-		{ -72, 80 }, { -40, 96 },
+		{ -72, 80 }, { -40, 96 }, { -56, 92 },
 	} ;
 	Sint16 ofs ;
+	int row ;
 	Float spd ;
 
 	ew->routine_1 ++ ;
@@ -156,14 +158,15 @@ static void shl10_04_catch_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	HIT_RESET( ew ) ;
 	ew->atck_attr |= ATR_SHOT_HOLD ;
 	ew->size_front = ew->size_back = 32 ;
-	ofs = shl10_04_ofs_tbl[ew->atck_level].x ;
+	row = !ew->atck_level && PL10_LW( pl_w )->var_bea ? 2 : ew->atck_level ;	/* mediums mod */
+	ofs = shl10_04_ofs_tbl[row].x ;
 	if( ew->disp_dir ) ofs = -ofs ;
 	ew->pos.x = pl_w->pos.x + 1.6666666f * ofs ;
-	ew->pos.y = pl_w->pos.y + 2.142857f * shl10_04_ofs_tbl[ew->atck_level].y ;
-	spd = shl10_04_spd_tbl[ew->atck_level].x ;
+	ew->pos.y = pl_w->pos.y + 2.142857f * shl10_04_ofs_tbl[row].y ;
+	spd = shl10_04_spd_tbl[row].x ;
 	if( ew->disp_dir ) spd = -spd ;
 	ew->spd.x = spd ;
-	ew->spd.y = shl10_04_spd_tbl[ew->atck_level].y ;
+	ew->spd.y = shl10_04_spd_tbl[row].y ;
 	ew->acc.x = ew->acc.y = 0.0f ;
 	pl_char_set( ew, Char_Effect, 81 ) ;
 	shl10_04_catch_fly( ew, pl_w ) ;

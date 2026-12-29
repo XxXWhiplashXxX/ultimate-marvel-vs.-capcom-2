@@ -100,6 +100,15 @@ static void ( *pl11_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl11_tlocal_init,
 } ;
 
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;
+
+/* mediums mod: a real light press with the ultimate version on, which is now the new weakest version */
+static Uint8 new_light( PLAYER_WORK *pl_w )
+{
+	return mod_med_on( pl_w ) && !pl_w->atck_level && !mod_med( pl_w ) ;
+}
+
 static Uint8 cerberus_ck( PLAYER_WORK *pl_w );
 static Uint8 crow_ck( PLAYER_WORK *pl_w );
 static Uint8 zombie_ck( PLAYER_WORK *pl_w );
@@ -158,6 +167,7 @@ static Uint8 cerberus_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_cerberus, &pl_w->com_w0 ) ) return 0 ;
 	if( lw->cerberus_shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	lw->var_dog = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl11_sp_cerberus ;
@@ -188,6 +198,7 @@ static Uint8 zombie_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_zombie, &pl_w->com_w2 ) ) return 0 ;
 	if( lw->zombie_shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	lw->var_zom = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl11_sp_zombie ;
@@ -221,6 +232,7 @@ static Uint8 stars_ck( PLAYER_WORK *pl_w )
 			else pl_w->jump_com_cnt ++ ;
 		}
 		com_sw_set( pl_w, &pl_w->com_w4 ) ;
+		lw->var_sta = new_light( pl_w ) ;	/* mediums mod */
 		if( !pl_w->atck_level ){
 			lw->charge_flag = 0 ;
 			lw->charge_cnt = 0 ;
@@ -247,6 +259,7 @@ static Uint8 grenade_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_grenade, &pl_w->com_w5 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	( ( PL11_LOCAL_W * )pl_w->tlocal )->var_gre = new_light( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl11_sp_grenade ;
@@ -1148,6 +1161,13 @@ void pl11_sp_atck( PLAYER_WORK *pl_w )
 	} ;
 
 	pl_sp_tbl[ pl_w->pl_sp_type ]( pl_w ) ;
+	/* mediums mod: joseph's drawings of her firing level, over the light's frames */
+	if( pl_w->pl_sp_type == pl11_sp_grenade && !pl_w->atck_level && ( ( PL11_LOCAL_W * )pl_w->tlocal )->var_gre ){
+		if( pl_w->spr_no == 412 ) pl_w->spr_no = 0x7400 ;
+		else if( pl_w->spr_no == 413 ) pl_w->spr_no = 0x7401 ;
+		else if( pl_w->spr_no == 414 ) pl_w->spr_no = 0x7402 ;
+		else if( pl_w->spr_no == 415 ) pl_w->spr_no = 0x7403 ;
+	}
 }
 
 static void cerberus_init( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw );
@@ -1161,6 +1181,17 @@ static void cerberus_end( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw );
 /*			A shot that stays out; a second press while it		*/
 /*			does is a jump										*/
 /*==============================================================*/
+static void cerberus_duck( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw )
+{
+	if( pl_w->timer0 ){
+		if( !pl_w->cg_type ) pl_char_move( pl_w ) ;
+		pl_w->timer0 -- ;
+		return ;
+	}
+	pl_w->cg_type = 0 ;
+	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
 static void sp_cerberus( PLAYER_WORK *pl_w )
 {
 	static void ( *cerberus_jmp[])( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw ) = {
@@ -1170,6 +1201,7 @@ static void sp_cerberus( PLAYER_WORK *pl_w )
 		cerberus_hold,
 		cerberus_fall,
 		cerberus_end,
+		cerberus_duck,	/* mediums mod */
 	} ;
 
 	cerberus_jmp[ pl_w->routine_2 ]( pl_w, ( PL11_LOCAL_W * )pl_w->tlocal ) ;
@@ -1215,6 +1247,12 @@ static void cerberus_shot( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw )
 	pl_char_move( pl_w ) ;
 	if( !lw->cerberus_shot_flag ){
 		pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	if( lw->cerberus_near_flag && lw->var_dog ){	/* mediums mod: she ducks and the dog jumps over */
+		pl_w->routine_2 = 6 ;
+		pl_w->timer0 = 32 ;
+		pl_char_set( pl_w, Char_Special, 1 ) ;
 		return ;
 	}
 	if( lw->cerberus_near_flag ){
@@ -1359,11 +1397,16 @@ static void zombie_move( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw );
 /*==============================================================*/
 /*			A shot thrown once									*/
 /*==============================================================*/
+static void zombie_leap( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw );
+static void zombie_roll( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw );
+
 static void sp_zombie( PLAYER_WORK *pl_w )
 {
 	static void ( *zombie_jmp[])( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw ) = {
 		zombie_init,
 		zombie_move,
+		zombie_leap,	/* mediums mod */
+		zombie_roll,
 	} ;
 
 	zombie_jmp[ pl_w->routine_2 ]( pl_w, ( PL11_LOCAL_W * )pl_w->tlocal ) ;
@@ -1390,7 +1433,48 @@ static void zombie_init( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw )
 	pl_w->acc.y = 0.0f ;
 	pl_sp_ef_set( pl_w ) ;
 	pl_color_set( pl_w, PC_DEFAULT ) ;
+	if( lw->var_zom && !pl_w->atck_level ){	/* mediums mod: it drops here, and she leaps back */
+		shl11_01_set( pl_w, 0 ) ;
+		pl_w->routine_2 = 2 ;
+		pl_w->spd.x = pl_w->pl_dir ? -21.0f : 21.0f ;	/* along the ground, out from under it */
+		pl_w->timer1 = 48 ;	/* the dive's 16 frames, and its own 32 lying flat */
+		pl_char_set( pl_w, Char_Super, 11 ) ;	/* the tyrant super's dive back */
+		pl_w->frame_box = pl_w->frame_box_tbl + 5 ;	/* its frames have no box: the crouch's */
+		pl_w->cg_se = 20 ;	/* her yelp, as at the other zombies */
+		cg_se_req( pl_w ) ;
+		return ;
+	}
 	pl_char_set( pl_w, Char_Special, 5 ) ;
+}
+
+/* mediums mod: the dive back from the medium zombie, then the tyrant super's roll to her feet */
+static void zombie_leap( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw )
+{
+	pl_char_move( pl_w ) ;
+	pl_w->frame_box = pl_w->frame_box_tbl + 5 ;
+	pl_w->pos.x += pl_w->spd.x ;
+	if( pl_w->timer1 == 37 ) pl_w->spd.x = 0.0f ;	/* flat after 12 frames: she stays put */
+	if( !-- pl_w->timer1 ){
+		pl_w->routine_2 ++ ;
+		pl_w->spd.x = pl_w->pl_dir ? -7.0f : 7.0f ;
+		pl_char_set( pl_w, Char_Super, 13 ) ;
+		pl_w->frame_box = pl_w->frame_box_tbl + 5 ;
+	}
+}
+
+static void zombie_roll( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw )
+{
+	int end = pl_char_move( pl_w ) < 0 ;
+
+	pl_w->frame_box = pl_w->frame_box_tbl + 5 ;
+	if( pl_w->spr_no != 462 ){	/* still until she is off her front */
+		pl_w->pos.x += pl_w->spd.x ;
+		pl_w->spd.x *= 0.875f ;
+	}
+	if( end ){
+		pl_w->spd.x = 0.0f ;
+		pl_stand_ret( pl_w ) ;
+	}
 }
 
 /*--------------------------------------------------------------*/
@@ -1561,7 +1645,7 @@ static void stars_start( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw )
 	if( pl_w->cg_type ){
 		pl_w->routine_3 ++ ;
 		if( pl_w->atck_level ) pl_w->timer0 = 30 ;
-		else pl_w->timer0 = 15 ;
+		else pl_w->timer0 = lw->var_sta ? 8 : 15 ;	/* mediums mod: the new light rushes less far */
 		pl_w->timer1 = lw->charge_cnt + 1 ;
 		pl_w->dir = 1 ;
 		lw->stars_hit_cnt = 0 ;
@@ -1661,7 +1745,7 @@ static void stars_j_start( PLAYER_WORK *pl_w, PL11_LOCAL_W *lw )
 	if( pl_w->cg_type ){
 		pl_w->routine_3 ++ ;
 		if( pl_w->atck_level ) pl_w->timer0 = 30 ;
-		else pl_w->timer0 = 15 ;
+		else pl_w->timer0 = lw->var_sta ? 8 : 15 ;	/* mediums mod: the new light rushes less far */
 		pl_w->timer1 = lw->charge_cnt + 1 ;
 		pl_w->dir = 1 ;
 		lw->stars_hit_cnt = 0 ;

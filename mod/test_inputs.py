@@ -46,7 +46,7 @@ typedef unsigned short Uint16 ;
 #include "bits.h"
 typedef struct { Uint16 now, old, on, off ; } SW_WORK ;
 typedef struct { Uint16 pl_new_lvbt, pl_now_lvbt, pl_last_lvbt, pl_old_lvbt, pl_old2_lvbt, pl_sw_new, pl_sw_now, pl_sw_old;
-	int pl_dir, cpu_flag, cpu_sp_flag, cpu_sp_no, pl_no, nml_no, atck_pk ; SW_WORK pad_sw ; } PLAYER_WORK ;
+	int pl_dir, cpu_flag, cpu_sp_flag, cpu_sp_no, pl_no, nml_no, atck_pk, gem_swap, gem_sw ; SW_WORK pad_sw ; } PLAYER_WORK ;
 typedef struct { int timer, step, cnt ; Uint16 sw ; } COM_WORK ;
 typedef struct { unsigned on ; } PAD ;
 #define COM_ALL_SW 0x8000
@@ -65,6 +65,7 @@ static int rapid_ok( PLAYER_WORK *p ){ return switches & 1 && rapid_who ; }	/* t
 static int mod_switch( int side, int which ){ return switches >> which & 1 ; }
 /* anyone but the Wolverines, whose second jab isn't repeated */
 static int wolv_jab2_ck( PLAYER_WORK *p ){ return 0 ; }
+static int hay_mk_ck( PLAYER_WORK *p, const signed char *t ){ return 0 ; }
 static int bone_jab2_ck( PLAYER_WORK *p ){ return 0 ; }
 '''
 
@@ -201,7 +202,7 @@ def expected():
 
 
 def main():
-    tag = between(COM, "\t\t\tif( !sw_now_ck( pl_w, 0x0240", "\t\t}\n\t}\n\tif( !sp_ok_ck")
+    tag = between(COM, "\t\t\tif( MOD_SW_LPLK_ON", "\t\t}\n\t}\n\tif( !sp_ok_ck")
     chain = between(ACT, "\t\tif( sw & KEY_LP ){ no = tbl[0]", "\t\t/* mediums mod: a normal's own button and the stick")
     opener = between(ACT, "\t\tif( sw & KEY_LP ){ no = 0 ;", "\t}\n\tif( !jump_atck_ck")
     args = "( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw )"

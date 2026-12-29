@@ -176,16 +176,17 @@ costs nothing while off. OSC.md in the source lists the messages.
 
 ### The log
 
-Each run writes `mvc2.log` next to the game: the data it found, the renderer, the sound output, the controllers, and
-why it stopped if it does. The run before is kept as `mvc2.old.log`. Nothing needs turning on.
+Each run writes its own log in the `logs` folder next to the game, named by when it started (`mvc2 2026-12-27
+22-42-10.log`): the data it found, the renderer, the sound output, the controllers, and why it stopped if it does. The
+folder is made if it isn't there. Nothing needs turning on. Old logs are kept until you delete them.
 
 - **Slowdown:** a minute with any late frames gets a line saying how many and the worst one, and the exit adds a
   summary of the whole run.
 - **Freezes:** if the game stops for 5 seconds or more, the log says where it was stuck.
 - **Crashes:** the log says where, and `mvc2-crash.dmp` is written next to it.
 
-Attach `mvc2.log` (and `mvc2-crash.dmp`, if there is one) to a bug report. If you've started the game again since,
-send `mvc2.old.log` instead.
+Attach the log of the run with the bug (and `mvc2-crash.dmp`, if there is one) to a bug report. For a bug in online
+play, send both players' logs.
 
 `console = yes` (Windows) also opens a console window showing the log as it's written. Off by default.
 

@@ -76,6 +76,7 @@ static Uint16 com_tenma[] = { 3, COM_AIR | COM_HYPER | COM_ALL_SW, pl1e_sp_tenma
 static Uint16 com_shungoku[] = { 4, COM_GROUND | COM_HYPER, pl1e_sp_shungoku, 0, KEY_LP, KEY_LP, KEY_FORWARD, KEY_LK, KEY_HP } ; /* Shun Goku Satsu */
 static Uint16 com_catch[] = { 5, COM_GROUND, 0, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_HK } ; /* Jigoku Guruma */
 static Uint16 com_gou_rasen[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl1e_sp_gou_rasen, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ; /* Messatsu Gou Rasen */
+static Uint16 com_flip[] = { 3, 0, pl1e_sp_flip, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_KICK } ; /* mediums mod: the Demon Flip */
 
 static void ( *pl1e_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl1e_main,
@@ -148,6 +149,7 @@ static Uint8 shungoku_ck( PLAYER_WORK *pl_w );
 static int snapback_ck( PLAYER_WORK *pl_w );
 static int chouhatsu_ck( PLAYER_WORK *pl_w );
 static Uint8 gou_rasen_ck( PLAYER_WORK *pl_w );
+static Uint8 flip_ck( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 void pl1e_tbl_set( PLAYER_WORK *pl_w )
@@ -171,6 +173,7 @@ void pl1e_com_ck( PLAYER_WORK *pl_w )
 	if( ashura_ck( pl_w ) ) return ;
 	if( ashura_b_ck( pl_w ) ) return ;
 	if( gou_shouryuu_ck( pl_w ) ) return ;
+	if( flip_ck( pl_w ) ) return ;	/* mediums mod */
 	if( shouryuu_ck( pl_w ) ) return ;
 	if( gou_hadou_ck( pl_w ) ) return ;
 	if( tenma_ck( pl_w ) ) return ;
@@ -328,6 +331,7 @@ static Uint8 ashura_b_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 kuujin_ck( PLAYER_WORK *pl_w )
 {
+	if( aku_btn( pl_w ) ) return 0 ;	/* mediums mod: his dive kick is down + MK, or a kick from the Demon Flip */
 	if( !com_nml_ck( pl_w, com_kuujin, &pl_w->com_w10 ) ) return 0 ;
 	if( !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
@@ -430,6 +434,42 @@ static Uint8 gou_rasen_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1e_sp_gou_rasen ;
 	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: the Demon Flip of Street Fighter Alpha	*/
+/*			3, a dragon punch and a kick, from the ground or in	*/
+/*			the air. Two kicks are the teleport or a hyper		*/
+/*			combo. With the medium buttons off, a stick gone on	*/
+/*			to forward in the air is the dive kick's quarter	*/
+/*			circle												*/
+/*==============================================================*/
+static Uint8 flip_ck( PLAYER_WORK *pl_w )
+{
+	PL1E_LOCAL_W *lw = PL1E_LW( pl_w ) ;
+	COM_WORK *dive = &pl_w->com_w10 ;
+	Uint16 sw ;
+	int air = pl_w->pl_stance == STANCE_AIR ;
+
+	if( !aku_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_flip, &lw->flip_w ) ) return 0 ;
+	if( sw_on_ck( pl_w, 0x0060, &sw ) ) return 0 ;
+	if( air && !aku_btn( pl_w ) && ( dive->step == 2 || ( dive->step == 1 && dive->cnt == 2 && ( pl_w->pl_sw_new & KEY_LEVER ) == KEY_FORWARD ) ) ) return 0 ;
+	if( air && !pl_w->sjump_flag ){
+		if( pl_w->jump_com_cnt ) return 0 ;
+		pl_w->jump_com_cnt ++ ;
+	}
+	com_sw_set( pl_w, &lw->flip_w ) ;
+	aku_med_set( pl_w ) ;
+	lw->flip_lv = pl_w->atck_level ? 2 : lw->med_flag ;
+	memset( &pl_w->com_w0, 0, sizeof( COM_WORK ) ) ;	/* the Shouryuuken's and the dive kick's commands are done with */
+	memset( &pl_w->com_w10, 0, sizeof( COM_WORK ) ) ;
+	pl_w->pl_sp_type = pl1e_sp_flip ;
+	pl_w->routine_1 = PL_NORM ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	pl_w->routine_2 = air ;
+	pl_w->routine_3 = 0 ;
 	return 1 ;
 }
 
@@ -661,8 +701,61 @@ static void jump_punch( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			mediums mod: his dive as a normal, on down + MK		*/
+/*			high enough in the air (pl_act.c's cmd_nml_tbl)		*/
+/*==============================================================*/
+static int aku_dive_in( PLAYER_WORK *pl_w )
+{
+	if( !aku_btn( pl_w ) || pl_w->nml_no != 1 || !( pl_w->atck_lever & KEY_DOWN ) || !( pl_w->pl_sw_new & KEY_MK ) ) return 0 ;
+	return pl_w->pos.y > pl_w->ground_y + DOT_Y( 48.0f ) ;
+}
+
+static void aku_dive_set( PLAYER_WORK *pl_w )
+{
+	pl_w->nml_no = AKU_NML_DIVE ;
+	pl_w->nml_level = 1 ;
+	pl_w->chain_tbl = 0 ;
+	pl_w->atck_no = pl1e_at_dive ;
+	pl_dir_set( pl_w ) ;
+	pl_w->spd.x = pl_w->pl_dir ? DOT_X( 8.0f ) : -DOT_X( 8.0f ) ;
+	pl_w->spd.y = -DOT_Y( 8.0f ) ;
+	pl_w->acc.x = pl_w->acc.y = 0.0f ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_M ) ;
+	pl_char_set( pl_w, Char_Aku_Mod, AKU_KUUJIN_M ) ;
+	pl_w->cg_flag1 = 0 ;
+	if( pl_w->jump_atk_cnt & JATK_K_MASK ) pl_w->jump_atk_cnt -= 0x10 ;
+}
+
+static void aku_dive_move( PLAYER_WORK *pl_w )
+{
+	if( pl_w->routine_2 ){
+		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	pl_char_move( pl_w ) ;
+	pl_w->cg_flag1 = 0 ;	/* the special's animation: its rows aren't this one */
+	if( !pl_w->cg_type ){
+		pl_w->pos.x += pl_w->spd.x ;
+		pl_w->pos.y += pl_w->spd.y ;
+	}
+	if( pl_w->pos.y <= pl_w->ground_y ){
+		pl_w->routine_2 ++ ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.x = pl_w->spd.y = 0.0f ;
+		pl_char_set( pl_w, Char_Special, 27 ) ;
+		pl_land_ef_set( pl_w ) ;
+	}
+}
+
+/*==============================================================*/
 static void jump_kick( PLAYER_WORK *pl_w )
 {
+	if( aku_dive_in( pl_w ) ){	/* mediums mod */
+		aku_dive_set( pl_w ) ;
+		return ;
+	}
 	pl_w->char_no.b.grp = 12 ;
 	switch( pl_w->nml_no ){
 	case 0:
@@ -866,6 +959,10 @@ static void crouch_kick_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void sjump_move( PLAYER_WORK *pl_w )
 {
+	if( pl_w->nml_no == AKU_NML_DIVE ){	/* mediums mod */
+		aku_dive_move( pl_w ) ;
+		return ;
+	}
 	pl_jump_hit_ck( pl_w ) ;
 	pl_sjump_ctrl( pl_w ) ;
 	jump_move( pl_w ) ;
@@ -874,6 +971,10 @@ static void sjump_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void jump_move( PLAYER_WORK *pl_w )
 {
+	if( pl_w->nml_no == AKU_NML_DIVE ){	/* mediums mod */
+		aku_dive_move( pl_w ) ;
+		return ;
+	}
 	pl_jump_move( pl_w ) ;
 	pl_sjump_top_ck( pl_w ) ;
 	if( pl_w->atck_pk == 1 ) jump_kick_move( pl_w ) ;
@@ -1138,6 +1239,7 @@ static void sp_kuujin( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
 static void sp_gou_rasen( PLAYER_WORK *pl_w );
+static void sp_flip( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 void	pl1e_sp_atck( PLAYER_WORK *pl_w )
@@ -1161,6 +1263,7 @@ void	pl1e_sp_atck( PLAYER_WORK *pl_w )
 		sp_chouhatsu,					/* 0f taunt */
 		sp_snapback,					/* 10 Snap Back */
 		sp_gou_rasen,					/* 11 Messatsu Gou Rasen (hyper) */
+		sp_flip,					/* 12 mediums mod: the Demon Flip */
 	} ;
 
 	pl_sp_tbl[ pl_w->pl_sp_type ]( pl_w ) ;
@@ -2754,6 +2857,221 @@ static void gou_rasen_land( PLAYER_WORK *pl_w )
 	}
 }
 
+/*==============================================================*/
+/*			Mediums mod: the Demon Flip, Hyakki Shuu. routine_2	*/
+/*			is set when it began in the air. With no button he	*/
+/*			lands in a slide; a punch or a kick on the way is	*/
+/*			the palm or the dive kick, and with the stick to a	*/
+/*			side, close enough, a throw							*/
+/*==============================================================*/
+/* light, medium, heavy: Alpha 3's distances, 92, 161 and 230 of its dots, in 42 steps in the air (the game takes about five
+   steps in four frames) */
+static const Float flip_spd[3] = { DOT_X( 2.19f ), DOT_X( 3.83f ), DOT_X( 5.48f ) } ;
+static const Float flip_slide[3] = { DOT_X( 3.0f ), DOT_X( 4.0f ), DOT_X( 5.0f ) } ;
+#define FLIP_RISE		DOT_Y( 10.93f )	/* as high as his jump */
+#define FLIP_RISE_AIR	DOT_Y( 7.73f )	/* half that */
+#define FLIP_GRAVITY	-DOT_Y( 0.521f )
+#define FLIP_WAIT		8				/* the first frame in the air a follow-up may come */
+
+/* did the palm of the Demon Flip make this hit? */
+int mod_flip_palm( PLAYER_WORK *at_w, const HIT_DATA *hd )
+{
+	return at_w->load_type == PL_AKUMA && mod_ultimate( PL_AKUMA )
+	 && hd >= &at_w->hit_data_tbl[pl1e_at_flip_palm] && hd < &at_w->hit_data_tbl[pl1e_at_flip_kick] ;
+}
+
+/*==============================================================*/
+static PLAYER_WORK *flip_catch_ck( PLAYER_WORK *pl_w, int box )
+{
+	FRAME_BOX *fb = pl_w->frame_box ;
+	PLAYER_WORK *em ;
+
+	pl_w->frame_box = &pl_w->frame_box_tbl[box] ;
+	em = pl_catch_ck2( pl_w ) ;
+	pl_w->frame_box = fb ;
+	if( !em || em->routine_1 == PL_CAUGHT || em->pl_stance == STANCE_CROUCH || em->pl_stance == STANCE_DOWN ) return 0 ;
+	return em ;
+}
+
+/*==============================================================*/
+static void flip_init( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
+{
+	pl_w->routine_3 ++ ;
+	pl_dir_set( pl_w ) ;
+	pl_gauge_add( pl_w, 10 ) ;
+	lw->flip_next = 0 ;
+	pl_w->timer0 = 0 ;
+	pl_w->spd.x = pl_w->pl_dir ? flip_spd[lw->flip_lv] : -flip_spd[lw->flip_lv] ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->acc.y = FLIP_GRAVITY ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_M ) ;
+	if( pl_w->routine_2 ){
+		pl_w->spd.y = FLIP_RISE_AIR ;
+		pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_AIR ) ;
+	} else {
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.y = FLIP_RISE ;
+		pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP ) ;
+	}
+}
+
+/*--------------------------------------------------------------*/
+static void flip_fly( PLAYER_WORK *pl_w )
+{
+	pl_w->pos.x += pl_w->spd.x ;
+	pl_w->pos.y += pl_w->spd.y ;
+	pl_w->spd.y += pl_w->acc.y ;
+}
+
+/*--------------------------------------------------------------*/
+static int flip_land_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->pos.y > pl_w->ground_y || pl_w->spd.y > 0.0f ) return 0 ;
+	pl_w->pos.y = pl_w->ground_y ;
+	pl_w->spd.x = 0.0f ;
+	pl_w->spd.y = 0.0f ;
+	pl_w->acc.y = 0.0f ;
+	pl_w->pl_stance = STANCE_STAND ;
+	pl_land_ef_set( pl_w ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			Like any special it goes into a hyper combo until	*/
+/*			the recovery, and there too after a hit or a block	*/
+/*==============================================================*/
+static void flip_cancel( PLAYER_WORK *pl_w )
+{
+	pl_w->jump_com_cnt = 0 ;	/* in the air too, he comes down with it */
+	if( pl_w->hit_flag ) pl_w->cancel_timer = 16 ;
+}
+
+/*--------------------------------------------------------------*/
+static void flip_move( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
+{
+	PLAYER_WORK *em ;
+	Uint16 sw = pl_w->pl_sw_now, held = pl_w->pl_new_lvbt ;
+
+	pl_char_move( pl_w ) ;
+	if( !pl_w->routine_2 && pl_w->timer0 < 2 && ( ( held & 0x0060 ) == 0x0060 || ( held & ( KEY_LK_REAL | KEY_MK ) ) == ( KEY_LK_REAL | KEY_MK ) ) ){
+		pl_w->pl_sp_type = pl1e_sp_ashura ;	/* the second kick a moment later: the teleport */
+		pl_w->routine_2 = pl_w->routine_3 = 0 ;
+		return ;
+	}
+	if( pl_w->cg_type ) return ;
+	if( !pl_w->timer0 ) pl_air_set( pl_w ) ;	/* off the ground */
+	pl_w->timer0 ++ ;
+	pl_w->jump_com_cnt = 0 ;	/* the flip itself goes into the air hyper combo */
+	if( sw & ( KEY_PUNCH | KEY_KICK ) && pl_w->timer0 > 1 ){
+		lw->flip_next = sw & KEY_PUNCH ? 1 : 2 ;
+		lw->flip_lever = ( pl_w->pl_sw_new & ( KEY_FORWARD | KEY_BACK ) ) != 0 ;
+	}
+	flip_fly( pl_w ) ;
+	if( flip_land_ck( pl_w ) ){
+		pl_w->routine_3 = 2 ;
+		pl_w->pl_stance = STANCE_CROUCH ;
+		pl_w->spd.x = pl_w->pl_dir ? flip_slide[lw->flip_lv] : -flip_slide[lw->flip_lv] ;
+		pl_w->atck_no = pl1e_at_flip_slide + lw->flip_lv ;
+		HIT_RESET( pl_w ) ;
+		pl_se_req( pl_w, SE_SWING_H ) ;
+		pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_SLIDE + lw->flip_lv ) ;
+		return ;
+	}
+	if( !lw->flip_next || pl_w->timer0 < FLIP_WAIT ) return ;
+	if( lw->flip_lever && ( em = flip_catch_ck( pl_w, lw->flip_next == 1 ? AKU_FB_GRAB_P : AKU_FB_GRAB_K ) ) ){
+		pl_w->catch_no = ( lw->flip_next == 1 ? 5 : 6 ) | CATCH_ESC_NG | CATCH_ESC2_NG ;
+		pl_catch_set( pl_w, em ) ;
+		return ;
+	}
+	pl_w->routine_3 = 3 ;
+	pl_w->atck_no = ( lw->flip_next == 1 ? pl1e_at_flip_palm : pl1e_at_flip_kick ) + lw->flip_lv ;
+	HIT_RESET( pl_w ) ;
+	pl_se_req( pl_w, SE_SWING_H ) ;
+	if( lw->flip_next == 1 ){
+		pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_PALM ) ;
+		return ;
+	}
+	/* the dive kick's way down */
+	pl_w->routine_3 = 5 ;
+	pl_w->spd.x = pl_w->pl_dir ? DOT_X( 8.0f ) : -DOT_X( 8.0f ) ;
+	pl_w->spd.y = -DOT_Y( 8.0f ) ;
+	pl_w->acc.y = 0.0f ;
+	lw->dive_cnt = lw->dive_hit = 0 ;
+	pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_KICK ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void flip_slide_move( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
+{
+	Float slow = pl_w->spd.x * 0.1f ;
+
+	pl_w->pos.x += pl_w->spd.x ;
+	pl_w->spd.x -= slow ;
+	if( pl_w->cg_atck_flag & CG_ATCK_ON ){
+		pl_smoke_set( pl_w ) ;
+		flip_cancel( pl_w ) ;
+	} else pl_w->spd.x = 0.0f ;
+	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void flip_atck( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
+{
+	pl_char_move( pl_w ) ;
+	flip_fly( pl_w ) ;
+	flip_cancel( pl_w ) ;
+	if( !flip_land_ck( pl_w ) ) return ;
+	pl_w->routine_3 = 4 ;
+	pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_PALM_LAND ) ;
+}
+
+/*==============================================================*/
+/*			The dive kick hits again every 6, 4 or 3 frames by	*/
+/*			the flip's strength until he lands, as his own in	*/
+/*			Marvel Super Heroes vs. Street Fighter				*/
+/*==============================================================*/
+static void flip_dive_again( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
+{
+	static const Uint8 again[3] = { 6, 4, 3 } ;
+
+	if( pl_w->hit_flag && !( pl_w->hit_flag & HR_GUARD ) ) lw->dive_hit = 1 ;
+	if( ++ lw->dive_cnt < again[lw->flip_lv] ) return ;
+	lw->dive_cnt = 0 ;
+	HIT_RESET( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void flip_dive( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
+{
+	pl_char_move( pl_w ) ;
+	flip_cancel( pl_w ) ;
+	if( pl_w->cg_type ) return ;	/* still, as it starts */
+	flip_dive_again( pl_w, lw ) ;
+	flip_fly( pl_w ) ;
+	if( !flip_land_ck( pl_w ) ) return ;
+	pl_w->routine_3 = 4 ;
+	pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_KICK_LAND ) ;
+	if( lw->dive_hit || ( pl_w->hit_flag && !( pl_w->hit_flag & HR_GUARD ) ) ) pl_w->cg_ctr = 4 ;	/* up sooner after a hit */
+}
+
+/*--------------------------------------------------------------*/
+static void flip_end( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw )
+{
+	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*==============================================================*/
+static void sp_flip( PLAYER_WORK *pl_w )
+{
+	static void ( *flip_jmp[])( PLAYER_WORK *pl_w, PL1E_LOCAL_W *lw ) = {
+		flip_init, flip_move, flip_slide_move, flip_atck, flip_end, flip_dive,
+	} ;
+
+	flip_jmp[pl_w->routine_3]( pl_w, PL1E_LW( pl_w ) ) ;
+}
+
 static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w );
 static PLAYER_WORK *crouch_catch_ck( PLAYER_WORK *pl_w );
 static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w );
@@ -2785,7 +3103,7 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	}
 	if( pl_w->atck_pk == 1 && pl_w->nml_no == 1 && aku_btn( pl_w ) ){	/* mediums mod: Jigoku Guruma on MK */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
-			pl_w->catch_no = 0xc4 ;
+			pl_w->catch_no = 4 ;	/* throw 4, and it can be teched: a normal throw again */
 			return em ;
 		}
 		return 0 ;
@@ -2826,6 +3144,8 @@ static void nml_k_set( PLAYER_WORK *pl_w );
 static void nml_p_set( PLAYER_WORK *pl_w );
 static void jump_k_set( PLAYER_WORK *pl_w );
 static void catch_com_set( PLAYER_WORK *pl_w );
+static void flip_p_set( PLAYER_WORK *pl_w );
+static void flip_k_set( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 /*			Start the throw that pl1e_catch_ck or				*/
@@ -2834,7 +3154,7 @@ static void catch_com_set( PLAYER_WORK *pl_w );
 void	pl1e_catch_set( PLAYER_WORK *pl_w )
 {
 	static void ( *catch_set_jmp[])( PLAYER_WORK *pl_w ) = {
-		nml_k_set, nml_p_set, nml_p_set, jump_k_set, catch_com_set,
+		nml_k_set, nml_p_set, nml_p_set, jump_k_set, catch_com_set, flip_p_set, flip_k_set,
 	} ;
 
 	catch_set_jmp[pl_w->catch_no & CATCH_NO_MASK]( pl_w ) ;
@@ -2929,10 +3249,51 @@ static void catch_com_set( PLAYER_WORK *pl_w )
 	pl_char_set( pl_w, Char_Catch, 6 ) ;
 }
 
+/*==============================================================*/
+/*			Mediums mod: the Demon Flip's throws. The punch		*/
+/*			one starts with his hands on the opponent's head	*/
+/*==============================================================*/
+static void flip_catch_start( PLAYER_WORK *pl_w )
+{
+	VEC3 ofs ;
+
+	scr_excep_set( pl_w, 5, 5 ) ;
+	ofs.x = 0.0f ;
+	ofs.y = 0.0f ;
+	nage_hit_set( pl_w, &ofs ) ;
+	pl_w->hit_stop = 6 ;
+	pl_gauge_add( pl_w, 8 ) ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->spd.x = 0.0f ;
+	pl_w->spd.y = 0.0f ;
+	pl_w->timer0 = 0 ;
+}
+
+/*--------------------------------------------------------------*/
+static void flip_p_set( PLAYER_WORK *pl_w )
+{
+	CATCH_POS *pos = &pl_w->catch_pos_tbl[pl_w->catch_w->pl_type][AKU_GRIP_FLIP] ;
+
+	flip_catch_start( pl_w ) ;
+	pl_w->pos.x = pl_w->catch_w->pos.x + ( pl_w->disp_dir ? DOT_X( pos->x ) : -DOT_X( pos->x ) ) ;	/* his hands on their head */
+	pl_w->pos.y = pl_w->catch_w->pos.y - DOT_Y( pos->y ) ;
+	pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_THROW_P ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void flip_k_set( PLAYER_WORK *pl_w )
+{
+	flip_catch_start( pl_w ) ;
+	pl_w->pos.y = pl_w->catch_w->pos.y ;
+	pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_THROW_K ) ;
+}
+
 static void nml_k_catch( PLAYER_WORK *pl_w );
 static void nml_p_catch( PLAYER_WORK *pl_w );
 static void jump_k_catch( PLAYER_WORK *pl_w );
 static void catch_com_throw( PLAYER_WORK *pl_w );
+static void flip_p_throw( PLAYER_WORK *pl_w );
+static void flip_k_throw( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 /*			A throw in progress									*/
@@ -2940,7 +3301,7 @@ static void catch_com_throw( PLAYER_WORK *pl_w );
 void	pl1e_catch( PLAYER_WORK *pl_w )
 {
 	static void ( *catch_jmp[])( PLAYER_WORK *pl_w ) = {
-		nml_k_catch, nml_p_catch, nml_p_catch, jump_k_catch, catch_com_throw,
+		nml_k_catch, nml_p_catch, nml_p_catch, jump_k_catch, catch_com_throw, flip_p_throw, flip_k_throw,
 	} ;
 
 	pl_w->catch_flag = 1 ;
@@ -3070,6 +3431,112 @@ static void catch_com_throw( PLAYER_WORK *pl_w )
 	}
 }
 
+/*==============================================================*/
+/*			Mediums mod: down to the floor with the opponent	*/
+/*==============================================================*/
+static int flip_slam_ck( PLAYER_WORK *pl_w, int no )
+{
+	VEC3 pos ;
+
+	if( pl_w->pos.y > pl_w->ground_y || pl_w->spd.y > 0.0f ) return 0 ;
+	pl_w->pos.y = pl_w->ground_y ;
+	pl_w->spd.x = 0.0f ;
+	pl_w->spd.y = 0.0f ;
+	pos.x = pl_w->pos.x + ( pl_w->pl_dir ? DOT_X( 8.0f ) : -DOT_X( 8.0f ) ) ;
+	pos.y = pl_w->pos.y ;
+	pos.z = pl_w->pos.z ;
+	land_dust_set( &pos, pl_w->catch_w->pl_no ) ;
+	scr_work.quake_level = 2 ;
+	scr_work.quake_flag = 1 ;
+	catch_se_req( pl_w->catch_w ) ;
+	pl_char_set( pl_w, Char_Aku_Mod, no ) ;
+	return 1 ;
+}
+
+/*--------------------------------------------------------------*/
+static void flip_throw_hit( PLAYER_WORK *pl_w, int no )
+{
+	PLAYER_WORK *em = pl_w->catch_w ;
+
+	pl_w->cg_type = 0 ;
+	em->dm_hit_w = pl_w ;
+	em->catch_type = 1 ;
+	em->pl_stance = STANCE_AIR ;
+	SCR_EXCEP_SET ;
+	em->atck_no = no ;
+	em->pl_dir = pl_w->pl_dir ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: over with the opponent by the head,	*/
+/*			and down on the knee								*/
+/*==============================================================*/
+static void flip_p_throw( PLAYER_WORK *pl_w )
+{
+	if( !pl_w->routine_2 ){
+		pl_char_move( pl_w ) ;
+		if( ++ pl_w->timer0 < 12 ) return ;	/* on the opponent's head */
+		pl_w->routine_2 ++ ;
+		pl_w->spd.x = pl_w->pl_dir ? DOT_X( 2.4f ) : -DOT_X( 2.4f ) ;
+		pl_w->spd.y = DOT_Y( 5.5f ) ;
+		pl_w->acc.y = -DOT_Y( 0.6f ) ;
+	} else if( pl_w->routine_2 == 1 ){
+		flip_fly( pl_w ) ;
+		if( flip_slam_ck( pl_w, AKU_FLIP_SLAM_P ) ) pl_w->routine_2 ++ ;
+		else pl_char_move( pl_w ) ;
+	} else {
+		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		else if( pl_w->cg_type ) flip_throw_hit( pl_w, pl1e_at_flip_throw_p ) ;
+	}
+}
+
+/*==============================================================*/
+/*			Mediums mod: a spin up with the opponent, down head	*/
+/*			first, and a hop away								*/
+/*==============================================================*/
+static void flip_k_throw( PLAYER_WORK *pl_w )
+{
+	switch( pl_w->routine_2 ){
+	case 0 :
+		pl_char_move( pl_w ) ;
+		if( ++ pl_w->timer0 < 6 ) return ;
+		pl_w->routine_2 ++ ;
+		pl_w->spd.x = pl_w->pl_dir ? DOT_X( 2.4f ) : -DOT_X( 2.4f ) ;
+		pl_w->spd.y = DOT_Y( 7.7f ) ;
+		pl_w->acc.y = -DOT_Y( 0.188f ) ;
+		break ;
+	case 1 :
+		flip_fly( pl_w ) ;
+		pl_char_move( pl_w ) ;
+		if( pl_w->spd.y > 0.0f ) return ;
+		pl_w->routine_2 ++ ;
+		pl_w->spd.x = 0.0f ;
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.y = -DOT_Y( 0.92f ) ;
+		pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_DROP_K ) ;
+		break ;
+	case 2 :
+		flip_fly( pl_w ) ;
+		if( flip_slam_ck( pl_w, AKU_FLIP_SLAM_K ) ) pl_w->routine_2 ++ ;
+		else pl_char_move( pl_w ) ;
+		break ;
+	case 3 :
+		if( pl_char_move( pl_w ) < 0 ){
+			pl_w->routine_2 ++ ;
+			pl_w->spd.x = pl_w->pl_dir ? -DOT_X( 3.6f ) : DOT_X( 3.6f ) ;
+			pl_w->spd.y = DOT_Y( 10.5f ) ;
+			pl_w->acc.y = -DOT_Y( 0.7f ) ;
+			pl_char_set( pl_w, Char_Aku_Mod, AKU_FLIP_HOP_K ) ;
+		} else if( pl_w->cg_type ) flip_throw_hit( pl_w, pl1e_at_flip_throw_k ) ;
+		break ;
+	default :
+		flip_fly( pl_w ) ;
+		pl_char_move( pl_w ) ;
+		if( flip_land_ck( pl_w ) ) pl_stand_ret( pl_w ) ;
+		break ;
+	}
+}
+
 static void hold( PLAYER_WORK *pl_w );
 
 /****************************************************************/
@@ -3078,7 +3545,7 @@ static void hold( PLAYER_WORK *pl_w );
 void	pl1e_hold( PLAYER_WORK *pl_w )
 {
 	static void ( *hold_jmp[])( PLAYER_WORK *pl_w ) = {
-		hold, hold, hold, hold, hold,
+		hold, hold, hold, hold, hold, hold, hold,
 	} ;
 
 	hold_jmp[pl_w->catch_no & CATCH_NO_MASK]( pl_w ) ;

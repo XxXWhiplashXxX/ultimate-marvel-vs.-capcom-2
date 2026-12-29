@@ -14,6 +14,8 @@
 #define	pl08_sp_maelstrom	6	/* Psy-Maelstrom (hyper) */
 #define	pl08_sp_leap	7	/* a leaping slash, LP then back and HK; not in the move list */
 #define	pl08_sp_snapback	8	/* Snapback */
+#define	pl08_sp_shadow	9	/* mediums mod: the ultimate version's shadows (hyper) */
+#define	pl08_sp_hop	10	/* mediums mod: forward + MK's hop kick, the third assist */
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl08_at_jup_hk			0x12	/* Jumping HK with the stick up */
@@ -39,6 +41,11 @@
 #define	pl08_at_spin_vc_2		0x57	/* Psy-Blade as a variable counter: the follow-up */
 #define	pl08_at_butterfly_2		0x58	/* Kocho-Gakure: the odd blades (shl08_01 type & 1) */
 
+/* mediums mod: the shadows (shl08_00.c) */
+struct PLAYER_WORK ;
+extern int psy_shadow_on( struct PLAYER_WORK *pl_w ) ;
+extern void psy_shadow_set( struct PLAYER_WORK *pl_w ) ;
+
 /* the character's own work, in tlocal */
 typedef struct PL08_LOCAL_W {
 	Uint8	unk_00[0x08];
@@ -61,6 +68,7 @@ typedef struct PL08_LOCAL_W {
 	Sint8	blade_cnt;	/* 28: Kocho-Gakure's blades fired */
 	Uint8	unk_29;
 	Uint16	atck_sw;	/* 2a: the stick when the move began */
+	Sint16	shadow_time;	/* 2c: mediums mod: frames her shadows have left (shl08_00.c) */
 } PL08_LOCAL_W;
 
 #endif

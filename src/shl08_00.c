@@ -10,6 +10,7 @@
 #include "o_sub1.h"
 #include "pl_char.h"
 #include "pl08_def.h"
+#include "sound.h"
 
 static void shl08_00_main( PLAYER_WORK *ew );
 
@@ -233,6 +234,154 @@ static void shl08_00_free( PLAYER_WORK *ew )
 	lw->shot_flag = 0 ;
 	ew->disp_flag = 0 ;
 	Push_work( ew ) ;
+}
+
+/****************************************************************/
+/*			Mediums mod: her shadows, from X-Men: Children of	*/
+/*			the Atom. Two copies of her, a few frames behind,	*/
+/*			drawn in her shadow colours, whose attacks hit as	*/
+/*			shots with her own hit data. Supers are not copied.	*/
+/*			What is kept of her is in the program's data, which	*/
+/*			netplay's rollback keeps and puts back				*/
+/****************************************************************/
+#define SHADOW_NUM	2
+#define SHADOW_LAG	8		/* frames between one and the next */
+#define SHADOW_KEPT	( SHADOW_NUM * SHADOW_LAG + 1 )
+#define SHADOW_TIME	1200		/* how long they stay, in frames: as long as Chaos Split's clone */
+
+typedef struct {
+	CHAR_PART	part ;
+	FRAME_BOX	*frame_box ;
+	VEC3		pos ;
+	Uint8		disp_dir, disp_flag, atck_no, serial, hits ;
+} SHADOW_KEEP ;
+
+static struct {
+	Sint32		at ;		/* the newest of kept */
+	Uint8		serial, atck_no, box_on, hit_flag ;
+	SHADOW_KEEP	kept[SHADOW_KEPT] ;
+} shadow_w[2] ;
+
+/*==============================================================*/
+int psy_shadow_on( PLAYER_WORK *pl_w )
+{
+	return ( ( PL08_LOCAL_W * )pl_w->tlocal )->shadow_time > 0 ;
+}
+
+/*--------------------------------------------------------------*/
+static void shadow_keep( PLAYER_WORK *pl_w, SHADOW_KEEP *k )
+{
+	k->part = *( CHAR_PART * )&pl_w->tile_top ;
+	k->frame_box = pl_w->frame_box ;
+	k->pos = pl_w->pos ;
+	k->disp_dir = pl_w->disp_dir ;
+	k->disp_flag = pl_w->disp_flag ;
+}
+
+/* her state this frame, into the ring. A new attack (or hit of one) gives a new serial */
+static void shadow_record( PLAYER_WORK *pl_w )
+{
+	int side = pl_w->pl_no & 1 ;
+	SHADOW_KEEP *k ;
+	Uint8 box, no = pl_w->atck_no ;
+
+	box = pl_w->act_st != N_SUPER && pl_w->frame_box && ( ( pl_w->frame_box->atck_box & 0x1fff ) || pl_w->frame_box->atck_box2 > 0 ) ;
+	if( box && ( !shadow_w[side].box_on || no != shadow_w[side].atck_no || ( shadow_w[side].hit_flag && !pl_w->hit_flag ) ) )
+		shadow_w[side].serial ++ ;
+	shadow_w[side].box_on = box ;
+	shadow_w[side].atck_no = no ;
+	shadow_w[side].hit_flag = pl_w->hit_flag ;
+	shadow_w[side].at = ( shadow_w[side].at + 1 ) % SHADOW_KEPT ;
+	k = &shadow_w[side].kept[shadow_w[side].at] ;
+	shadow_keep( pl_w, k ) ;
+	k->atck_no = no ;
+	k->serial = shadow_w[side].serial ;
+	k->hits = box ;
+}
+
+/*==============================================================*/
+static void shadow_main( PLAYER_WORK *ew )
+{
+	PLAYER_WORK *pl_w = ew->master_w ;
+	int side = ew->pl_no & 1 ;
+	SHADOW_KEEP *k ;
+	PL08_LOCAL_W *lw = ( PL08_LOCAL_W * )pl_w->tlocal ;	/* the time is here, so a new round ends it */
+
+	if( ew->routine_0 == 0 ){
+		ew->routine_0 = 1 ;
+		ew->timer1 = 0 ;	/* the serial it last hit with */
+		ew->atck_level = pl_w->atck_level ;
+		ew->work_no = pl_w->work_no ;
+		ew->scale = pl_w->scale ;
+	}
+	if( ew->routine_0 != 1 ){
+		ew->disp_flag = 0 ;
+		Push_work( ew ) ;
+		return ;
+	}
+	/* the first of them counts the time and keeps her; they go when it is up, or she leaves the point */
+	if( ew->type == 0 ){
+		if( lw->shadow_time > 0 ) lw->shadow_time -- ;
+		if( pl_w->team_no != 0 || pl_w->vital_new < 0 ) lw->shadow_time = 0 ;
+		if( lw->shadow_time ) shadow_record( pl_w ) ;
+	}
+	if( lw->shadow_time <= 0 ){
+		ew->routine_0 = 2 ;
+		ew->disp_flag = 0 ;
+		return ;
+	}
+	k = &shadow_w[side].kept[( shadow_w[side].at + SHADOW_KEPT - ( ew->type + 1 ) * SHADOW_LAG ) % SHADOW_KEPT] ;
+	*( CHAR_PART * )&ew->tile_top = k->part ;
+	ew->frame_box = k->frame_box ;
+	ew->pos = k->pos ;
+	ew->pos.z += 1.0f + ew->type ;
+	ew->disp_dir = k->disp_dir ;
+	ew->disp_flag = k->disp_flag ;	/* not pl_dir: a shot's work ends before it, and it would land in the next */
+	ew->col_flag = 1 ;
+	ew->col_no = pl_w->col_no + 1 + ew->type ;	/* her shadow colours (shadow_col_set) */
+	ew->prio = pl_w->prio ;
+	ew->dm_flag = 0 ;
+	if( k->serial != ( Uint8 )ew->timer1 ){
+		ew->timer1 = k->serial ;
+		HIT_RESET( ew ) ;
+	}
+	ew->atck_no = k->atck_no ;
+	if( k->hits ){
+		ew->atck_flag = HIT_ON | HIT_SHOT ;
+		hit_work_set( ew ) ;
+	} else ew->atck_flag = 0 ;
+}
+
+/*==============================================================*/
+void psy_shadow_set( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *ew ;
+	int side = pl_w->pl_no & 1 ;
+	int i ;
+
+	shadow_w[side].at = 0 ;
+	shadow_w[side].box_on = 0 ;
+	for( i = 0 ; i < SHADOW_KEPT ; i ++ ){
+		shadow_keep( pl_w, &shadow_w[side].kept[i] ) ;
+		shadow_w[side].kept[i].hits = 0 ;
+		shadow_w[side].kept[i].serial = shadow_w[side].serial ;
+		shadow_w[side].kept[i].atck_no = pl_w->atck_no ;
+	}
+	/* the last made runs first: the one that keeps her is made last */
+	for( i = SHADOW_NUM - 1 ; i >= 0 ; i -- ){
+		if( !( ew = work_get( 0, CHAIN_SHL, LIST_TOP ) ) ) break ;
+		ew->jmp_addr = shadow_main ;
+		ew->master_w = pl_w ;
+		ew->type = i ;
+		ew->pl_no = pl_w->pl_no ;
+		ew->pl_type = pl_w->pl_type ;
+		ew->ef_no = 0x800 ;
+		if( !i ){
+			PL08_LOCAL_W *lw = ( PL08_LOCAL_W * )pl_w->tlocal ;
+			lw->shadow_time = SHADOW_TIME ;
+			Timer_Gauge_Set( pl_w, &lw->shadow_time, 6 ) ;	/* the timer on screen */
+		}
+	}
 }
 
 /*==============================================================*/

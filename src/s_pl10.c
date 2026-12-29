@@ -148,6 +148,9 @@ void pl10_com_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 /*			Once a jump unless super jumping					*/
 /*==============================================================*/
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;
+
 static Uint8 strike_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_strike, &pl_w->com_w ) ) return 0 ;
@@ -156,6 +159,7 @@ static Uint8 strike_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	PL10_LW( pl_w )->var_str = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl10_sp_strike ;
@@ -168,6 +172,7 @@ static Uint8 beacon_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_beacon, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	PL10_LW( pl_w )->var_bea = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl10_sp_beacon ;
@@ -181,6 +186,7 @@ static Uint8 kobun_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_kobun, &pl_w->com_w1 ) ) return 0 ;
 	if( PL10_LW( pl_w )->throw_cnt ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	PL10_LW( pl_w )->var_kob = mod_med( pl_w ) ? 1 : mod_med_on( pl_w ) && pl_w->atck_level ? 2 : 0 ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl10_sp_kobun ;
@@ -1406,6 +1412,11 @@ void pl10_sp_atck( PLAYER_WORK *pl_w )
 	} ;
 
 	pl_sp_tbl[pl_w->pl_sp_type]( pl_w ) ;
+	/* mediums mod: joseph's drawings of the arm at the medium's angle */
+	if( pl_w->pl_sp_type == pl10_sp_beacon && !pl_w->atck_level && PL10_LW( pl_w )->var_bea ){
+		if( pl_w->spr_no == 670 ) pl_w->spr_no = 0x7404 ;
+		else if( pl_w->spr_no == 671 ) pl_w->spr_no = 0x7405 ;
+	}
 }
 
 /* how long Bonne Strike's rush lasts, on the ground and in the air, for each strength */
@@ -1499,12 +1510,12 @@ static void strike_accel( PLAYER_WORK *pl_w )
 	pl_w->spd.x += pl_w->acc.x ;
 	if( !pl_w->disp_dir && pl_w->spd.x <= -20.0f ){
 		pl_w->routine_3 ++ ;
-		pl_w->timer0 = strike_time_tbl[pl_w->routine_2][pl_w->atck_level] ;
+		pl_w->timer0 = !pl_w->atck_level && PL10_LW( pl_w )->var_str ? 18 : strike_time_tbl[pl_w->routine_2][pl_w->atck_level] ;	/* mediums mod: the medium between */
 		pl_w->spd.x = !pl_w->disp_dir ? -20.0f : 20.0f ;
 		pl_w->acc.x = 0.0f ;
 	} else if( pl_w->disp_dir && pl_w->spd.x >= 20.0f ){
 		pl_w->routine_3 ++ ;
-		pl_w->timer0 = strike_time_tbl[pl_w->routine_2][pl_w->atck_level] ;
+		pl_w->timer0 = !pl_w->atck_level && PL10_LW( pl_w )->var_str ? 18 : strike_time_tbl[pl_w->routine_2][pl_w->atck_level] ;	/* mediums mod: the medium between */
 		pl_w->spd.x = !pl_w->disp_dir ? -20.0f : 20.0f ;
 		pl_w->acc.x = 0.0f ;
 	}
@@ -1600,12 +1611,12 @@ static void strike_air_accel( PLAYER_WORK *pl_w )
 	pl_w->spd.x += pl_w->acc.x ;
 	if( !pl_w->disp_dir && pl_w->spd.x <= -20.0f ){
 		pl_w->routine_3 ++ ;
-		pl_w->timer0 = strike_time_tbl[pl_w->routine_2][pl_w->atck_level] ;
+		pl_w->timer0 = !pl_w->atck_level && PL10_LW( pl_w )->var_str ? 18 : strike_time_tbl[pl_w->routine_2][pl_w->atck_level] ;	/* mediums mod: the medium between */
 		pl_w->spd.x = !pl_w->disp_dir ? -20.0f : 20.0f ;
 		pl_w->acc.x = 0.0f ;
 	} else if( pl_w->disp_dir && pl_w->spd.x >= 20.0f ){
 		pl_w->routine_3 ++ ;
-		pl_w->timer0 = strike_time_tbl[pl_w->routine_2][pl_w->atck_level] ;
+		pl_w->timer0 = !pl_w->atck_level && PL10_LW( pl_w )->var_str ? 18 : strike_time_tbl[pl_w->routine_2][pl_w->atck_level] ;	/* mediums mod: the medium between */
 		pl_w->spd.x = !pl_w->disp_dir ? -20.0f : 20.0f ;
 		pl_w->acc.x = 0.0f ;
 	}
@@ -1725,7 +1736,8 @@ static void beacon_wait( PLAYER_WORK *pl_w )
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_prm ){
 		pl_w->routine_2 ++ ;
-		if( !pl_w->atck_level ) pls10_00_set( pl_w, 4 ) ;
+		if( !pl_w->atck_level && PL10_LW( pl_w )->var_bea ) pls10_00_set( pl_w, 18 ) ;	/* mediums mod: joseph's sight line */
+		else if( !pl_w->atck_level ) pls10_00_set( pl_w, 4 ) ;
 		else pls10_00_set( pl_w, 7 ) ;
 	}
 }
@@ -1738,7 +1750,7 @@ static void beacon_shot( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		pl_w->cg_type = 0 ;
 		pl_voice_req( pl_w, 47 ) ;
-		pls10_00_set( pl_w, !pl_w->atck_level ? 2 : 3 ) ;
+		pls10_00_set( pl_w, !pl_w->atck_level && PL10_LW( pl_w )->var_bea ? 19 : !pl_w->atck_level ? 2 : 3 ) ;	/* mediums mod */
 		shl10_04_set( pl_w, 0 ) ;
 	}
 }
@@ -1793,7 +1805,8 @@ static void kobun_move( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type ){
 		pl_w->routine_2 ++ ;
 		pl_w->cg_type = 0 ;
-		shl10_01_set( pl_w, pl_w->atck_level ) ;
+		/* mediums mod: MP is MvC2's heavy, HP the farther one */
+		shl10_01_set( pl_w, PL10_LW( pl_w )->var_kob ? PL10_LW( pl_w )->var_kob : pl_w->atck_level ) ;
 		pos = pl_w->pos ;
 		pos.x += !pl_w->disp_dir ? -DOT_X( 80.0f ) : DOT_X( 80.0f ) ;
 		pos.y += 240.0f ;
@@ -2623,6 +2636,12 @@ void pl10_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl10_sp_fire ;
 		break ;
 	}
+	if( mod_med_on( pl_w ) && pl_w->pl_personal < 2 ){	/* mediums mod: better moves in the throw's and kick's slots */
+		pl_w->pl_sp_type = pl_w->pl_personal ? pl10_sp_strike : pl10_sp_beacon ;
+		pl_w->atck_level = 0 ;
+		PL10_LW( pl_w )->var_str = 1 ;
+		PL10_LW( pl_w )->var_bea = 0 ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2642,6 +2661,12 @@ void pl10_sp_zero( PLAYER_WORK *pl_w )
 	case 2:
 		pl_w->pl_sp_type = pl10_sp_fire ;
 		break ;
+	}
+	if( mod_med_on( pl_w ) && pl_w->pl_personal < 2 ){	/* mediums mod: better moves in the throw's and kick's slots */
+		pl_w->pl_sp_type = pl_w->pl_personal ? pl10_sp_strike : pl10_sp_beacon ;
+		pl_w->atck_level = 0 ;
+		PL10_LW( pl_w )->var_str = 1 ;
+		PL10_LW( pl_w )->var_bea = 0 ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }

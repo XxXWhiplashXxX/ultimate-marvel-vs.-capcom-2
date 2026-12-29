@@ -17,6 +17,9 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl15_def.h"
+extern Uint16 mod_mash_sw( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, EASY INPUTS */
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod: the ultimate version is on for this player (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;		/* and the special just asked for is the medium one */
 
 void pl15_main( PLAYER_WORK *pl_w );
 void pl15_com_ck( PLAYER_WORK *pl_w );
@@ -143,6 +146,7 @@ static Uint8 daichi_catch_ck( PLAYER_WORK *pl_w )
 {
 	PL15_LOCAL_W *lw = ( PL15_LOCAL_W * )pl_w->tlocal ;
 
+	if( mod_med_on( pl_w ) ) return 0 ;	/* mediums mod: the capture is QCF + HK */
 	if( !com_nml_ck( pl_w, com_daichi_catch, &pl_w->com_w0 ) ) return 0 ;
 	if( lw->shot_cnt >= 2 ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
@@ -162,6 +166,8 @@ static Uint8 daichi_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_daichi, &pl_w->com_w5 ) ) return 0 ;
 	if( lw->shot_cnt >= 2 ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	if( mod_med( pl_w ) ) pl_w->atck_level = 1 ;	/* mediums mod: MK is the kick */
+	else if( mod_med_on( pl_w ) && pl_w->atck_level ){ pl_w->pl_sp_type = pl15_sp_daichi_catch ; act_st_set( pl_w, N_SPECIAL ) ; pl_w->routine_1 = PL_NORM ; pl_w->routine_2 = pl_w->routine_3 = 0 ; return 1 ; }	/* HK is the capture */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -175,6 +181,7 @@ static Uint8 midori_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_midori, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	( ( PL15_LOCAL_W * )pl_w->tlocal )->med = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -194,6 +201,7 @@ static Uint8 kaze_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	( ( PL15_LOCAL_W * )pl_w->tlocal )->med = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -1117,6 +1125,11 @@ static void kaze_start( PLAYER_WORK *pl_w )
 			pl_w->timer0 = 38 ;
 			pl_w->spd.x = -25.0f ;
 			pl_w->acc.x = 1.25f ;
+			if( lw->med ){	/* mediums mod: halfway */
+				pl_w->timer0 = 44 ;
+				pl_w->spd.x = -( 25.0f + DOT_X( 20.0f ) ) * 0.5f ;
+				pl_w->acc.x = ( 1.25f + DOT_X( 0.875f ) ) * 0.5f ;
+			}
 		} else {
 			pl_w->timer0 = 50 ;
 			pl_w->spd.x = -DOT_X( 20.0f ) ;
@@ -1593,10 +1606,16 @@ static void midori_init( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void midori_move( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: the medium's damage goes in the light's rows, byte 0, every frame */
 	static void ( *midori_move_jmp[])( PLAYER_WORK *pl_w ) = {
 		midori_start, midori_rise, midori_fall, midori_land,
 	} ;
 
+	if( mod_med_on( pl_w ) && !pl_w->atck_level ){
+		int med = ( ( PL15_LOCAL_W * )pl_w->tlocal )->med ;
+		*( Uint8 * )&pl_w->hit_data_tbl[0x32] = med ? 5 : 4 ;
+		*( Uint8 * )&pl_w->hit_data_tbl[0x42] = med ? 11 : 10 ;
+	}
 	midori_move_jmp[pl_w->routine_3]( pl_w ) ;
 }
 
@@ -1608,11 +1627,11 @@ static void midori_renda( PLAYER_WORK *pl_w )
 	PL15_LOCAL_W *lw = ( PL15_LOCAL_W * )pl_w->tlocal ;
 
 	if( lw->renda_cnt >= 0 ){
-		if( pl_w->pl_now_lvbt & KEY_PUNCH ){
+		if( mod_mash_sw( pl_w ) & KEY_PUNCH ){	/* mediums mod */
 			if( pl_w->atck_level ){
-				if( pl_w->pl_now_lvbt & KEY_HP ) lw->renda_cnt ++ ;
+				if( mod_mash_sw( pl_w ) & KEY_HP ) lw->renda_cnt ++ ;
 			} else {
-				if( pl_w->pl_now_lvbt & KEY_LP ) lw->renda_cnt ++ ;
+				if( mod_mash_sw( pl_w ) & KEY_LP ) lw->renda_cnt ++ ;
 			}
 			if( lw->renda_cnt >= 5 ) lw->renda_cnt = 5 ;
 		}
@@ -1646,6 +1665,12 @@ static void midori_start( PLAYER_WORK *pl_w )
 		pl_w->spd.y = DOT_Y( 8.0f ) ;
 		ofs = pl_w->pos ;
 		dx = DOT_X( 160.0f ) ;
+		if( lw->med ){	/* mediums mod: halfway */
+			pl_w->timer0 = 28 ;
+			pl_w->timer1 = 23 ;
+			pl_w->spd.y = DOT_Y( 7.0f ) ;
+			dx = ( DOT_X( 160.0f ) + 400.0f ) * 0.5f ;
+		}
 		if( !pl_w->disp_dir ) dx = -dx ;
 		ofs.x += dx ;
 		pl_w->spd.z = ofs.x ;
@@ -2084,6 +2109,8 @@ void	pl15_sp_assist( PLAYER_WORK *pl_w )
 		break ;
 	}
 	pl_w->atck_level = 1 ;
+	( ( PL15_LOCAL_W * )pl_w->tlocal )->med = mod_med_on( pl_w ) ;	/* mediums mod: the medium Kaze */
+	if( mod_med_on( pl_w ) ) pl_w->atck_level = 0 ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

@@ -34,6 +34,12 @@ PLAYER_WORK *shl2b_00_set( PLAYER_WORK *pl_w, int no )
 	return ew ;
 }
 
+extern int pl2b_mp( PLAYER_WORK *pl_w ) ;		/* mediums mod: s_pl2b.c */
+extern int pl2b_strength( PLAYER_WORK *pl_w ) ;
+
+/* mediums mod: LK aims down, MK straight, HK up, as in X-Men vs. Street Fighter */
+static Uint8 shl2b_00_aim[3] = { 2, 0, 1 } ;
+
 static void shl2b_00_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 static void shl2b_00_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 static void shl2b_00_free( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
@@ -62,6 +68,7 @@ static void shl2b_00_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->scale.x = ew->master_w->scale.x ;
 	ew->scale.y = ew->master_w->scale.y ;
 	ew->atck_level = ew->master_w->atck_level ;
+	if( !ew->type && pl2b_mp( pl_w ) ) ew->atck_level = shl2b_00_aim[pl2b_strength( pl_w )] ;	/* mediums mod: the aim */
 	ew->work_no = ew->master_w->work_no ;
 	ew->col_cnt = ew->master_w->col_cnt ;
 	ew->scale = ew->master_w->scale ;
@@ -103,7 +110,7 @@ static void shl2b_00_move( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			ew->routine_1 ++ ;
 			if( !ew->type ){
 				ew->timer0 = 3 ;
-				ew->timer1 = pl_w->atck_level ;
+				ew->timer1 = pl2b_mp( pl_w ) ? ew->atck_level : pl_w->atck_level ;	/* mediums mod */
 				ew->sub_type = 1 ;
 			}
 			else {

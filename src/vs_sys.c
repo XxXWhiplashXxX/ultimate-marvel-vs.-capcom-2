@@ -17,6 +17,8 @@
 #include "pl_act.h"
 #include "pl_color.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+
 #define VS_ROUND_SIZE	0x94	/* the part of vs_sys_work set up again for each fight */
 #define FULL_VITAL	432	/* a team's three vitals, untouched */
 
@@ -198,7 +200,7 @@ static void vs_move_appear( VS_SYS_WORK *vs_w )
 	vs_w->vs_timer = 90 ;	/* set over at once */
 	vs_w->vs_timer = 250 ;
 	vs_w->vs_st = VS_READY ;
-	vs_w->ctrl_flag = CTRL_WALK ;
+	vs_w->ctrl_flag = mod_ultimate( MOD_PRE_MOVE ) ? CTRL_WALK | CTRL_MOVE : CTRL_WALK ;	/* mediums mod */
 	vs_msg_set( 0 ) ;
 }
 

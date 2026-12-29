@@ -31,8 +31,10 @@ typedef struct SHL31_00_LOCAL_W {
 	Sint16	x, y;		/* 000: its place */
 	Sint16	dx, dy;		/* 004: how far it moves each frame once fired */
 	Sint16	spd;		/* 008: the speed of the sword that curves */
+	Sint16	front;		/* mediums mod: a single thrown sword's speed */
 } SHL31_00_LOCAL_W;
 #define SHL31_00_LW( w )	( ( SHL31_00_LOCAL_W * )&( w )->obj_flag )
+#define lw_front( w )	( SHL31_00_LW( w )->front ? SHL31_00_LW( w )->front : 700 )	/* mediums mod */
 
 static void shl31_00_main( PLAYER_WORK *ew );
 
@@ -210,6 +212,7 @@ static void shl31_00_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->acc.y = 0.0f ;
 	dir_spd_move( ew, 6400 ) ;
 	if( plw->fire_flag[ew->sub_type] ){
+		lw->front = 700 + 200 * ( plw->fire_flag[ew->sub_type] - 1 ) ;	/* mediums mod: MP and HP throw faster */
 		plw->fire_flag[ew->sub_type] = 0 ;
 		plw->sword_flag[ew->sub_type] = 0 ;
 		ew->routine_1 ++ ;
@@ -234,6 +237,24 @@ static void shl31_00_follow( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			ew->routine_2 = 3 ;
 			break ;
 		}
+		if( plw->ring == 3 ){	/* mediums mod: Sword Blast: down-forward, straight and up-forward */
+			static const Uint8 blast_dir[3] = { 5, 8, 11 } ;
+
+			ew->routine_2 = 3 ;
+			ew->dir = blast_dir[ew->sub_type % 3] ;
+			if( !ew->disp_dir ) ew->dir = ( 32 - ew->dir ) & 31 ;
+		} else if( plw->ring == 5 ){	/* mediums mod: Seekers: out all ways, then after them */
+			static const Uint8 seek_dir[6] = { 0, 5, 11, 16, 21, 27 } ;
+
+			ew->routine_2 = 3 ;
+			ew->dir = seek_dir[ew->sub_type % 6] ;
+			lw->front = 5 ;
+		} else if( plw->ring == 6 ){	/* mediums mod: the Sword Spiral: the ground doesn't stop it */
+			lw->front = 6 ;
+		} else if( plw->ring ){	/* mediums mod: MP's ring, diagonal */
+			ew->routine_2 = 1 ;
+			lw->front = plw->ring ;
+		}
 		ew->routine_1 ++ ;
 		ew->routine_3 = 0 ;
 		pl_voice_req( pl_w, 33 ) ;
@@ -244,6 +265,8 @@ static void shl31_00_fire_front( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 static void shl31_00_fire_orbit( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 static void shl31_00_fire_curve( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 static void shl31_00_fire_out( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
+static void shl31_00_seek( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
+extern Uint8 caldir_pos_256( VEC3 *from, VEC3 *to ) ;
 
 /*==============================================================*/
 /*			It is fired: four ways, by her strength (0 when		*/
@@ -255,11 +278,11 @@ static void shl31_00_fire( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		shl31_00_fire_front, shl31_00_fire_orbit, shl31_00_fire_curve, shl31_00_fire_out,
 	} ;
 
-	if( !scr_in_x_ck( ew ) || !ground_ck( ew ) ){
+	if( !scr_in_x_ck( ew ) || ( !ground_ck( ew ) && SHL31_00_LW( ew )->front != 6 ) ){
 		ew->routine_0 = 3 ;
 		return ;
 	}
-	if( pl_w->ground_y > ew->pos.y ){
+	if( pl_w->ground_y > ew->pos.y && SHL31_00_LW( ew )->front != 6 ){	/* mediums mod: the Spiral goes on */
 		ew->routine_0 = 2 ;
 		ew->routine_2 = 0 ;
 		ew->routine_3 = 0 ;
@@ -281,7 +304,7 @@ static void shl31_00_fire_front( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		else ew->dir = 8 ;
 		pl_char_set2( ew, Char_Effect, 3, 12 ) ;
 	}
-	else dir_spd_move( ew, 700 ) ;
+	else dir_spd_move( ew, lw_front( ew ) ) ;
 	shl31_00_hit_ck( ew, pl_w ) ;
 }
 
@@ -299,6 +322,14 @@ static void shl31_00_fire_orbit( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		lw->dx = DOT_X( shl31_00_ofs_tbl[ew->atck_level * 2] ) ;
 		if( ew->disp_dir ) lw->dx = -lw->dx ;
 		lw->dy = DOT_X( shl31_00_ofs_tbl[ew->atck_level * 2 + 1] ) ;
+		if( lw->front == 1 || lw->front == 2 ){	/* mediums mod: up-forward, or down-forward */
+			lw->dx = DOT_X( ew->disp_dir ? 5 : -5 ) ;
+			lw->dy = DOT_X( lw->front == 1 ? 5 : -5 ) ;
+		}
+		if( lw->front == 4 ){	/* mediums mod: straight down */
+			lw->dx = 0.0f ;
+			lw->dy = DOT_X( -8 ) ;
+		}
 	}
 	else {
 		if( !ew->disp_dir ) ew->dir -- ;
@@ -354,12 +385,45 @@ static void shl31_00_fire_curve( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Mediums mod: a Seeker: straight out for 6 frames,	*/
+/*			then it turns toward the enemy for a second			*/
+/*==============================================================*/
+static void shl31_00_seek( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	SHL31_00_LOCAL_W *lw = SHL31_00_LW( ew ) ;
+	VEC3 to ;
+	int turn ;
+
+	if( !ew->routine_3 ){
+		ew->routine_3 ++ ;
+		lw->spd = 0 ;
+	} else {
+		lw->spd ++ ;
+		if( lw->spd > 6 && lw->spd < 66 ){
+			to = pl_w->target_w->pos ;
+			to.y += DOT_Y( 64.0f ) ;
+			turn = ( ( caldir_pos_256( &ew->pos, &to ) >> 3 ) - ew->dir ) & 31 ;
+			if( turn > 16 ) turn = turn > 30 ? turn - 32 : -2 ;
+			else if( turn > 2 ) turn = 2 ;
+			ew->dir = ( ew->dir + turn ) & 31 ;
+		}
+		dir_spd_move( ew, 600 ) ;
+	}
+	pl_char_set2( ew, Char_Effect, 3, ( ew->disp_dir ? 16 - ew->dir / 2 : ew->dir / 2 ) & 15 ) ;
+	shl31_00_hit_ck( ew, pl_w ) ;
+}
+
+/*==============================================================*/
 /*			A straight shot the other way						*/
 /*==============================================================*/
 static void shl31_00_fire_out( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 {
 	int frame ;
 
+	if( SHL31_00_LW( ew )->front == 5 ){	/* mediums mod */
+		shl31_00_seek( ew, pl_w ) ;
+		return ;
+	}
 	if( !ew->routine_3 ){
 		ew->routine_3 ++ ;
 		if( !ew->disp_dir ) frame = ew->dir / 2 ;

@@ -9,12 +9,17 @@
    attack rows are that game's; her pictures are the light's and heavy's. s_pl1b.c plays them (chun_med).
 
    The damage and knockback of all her attacks but the launcher, and her commands (s_pl1b.c). */
+#include "pl2b_def.h"
 #include "player.h"
 #include "pl_data.h"
+#include "pl2c_def.h"
 #include "pl1b_def.h"
+#include "pl21_def.h"
+#include "pl02_def.h"
 #include "pl1e_def.h"
 #include "pl1c_def.h"
 #include "pl03_def.h"
+#include "pl04_def.h"
 #include "pl2e_def.h"
 #include "pl33_def.h"
 #include "pl0e_def.h"
@@ -25,9 +30,21 @@
 #include "pl37_def.h"
 #include "pl27_def.h"
 #include "pl22_def.h"
+#include "pl35_def.h"
 #include "pl26_def.h"
 #include "hit_equ.h"
 #include "char_tbl.h"
+#include "vs_sys.h"
+#include "work.h"
+#include "pl_char.h"
+#include "pl_sub.h"
+#include "pl_act.h"
+#include "mod_sfa3.h"
+#include "pl25_def.h"
+#include "pl29_def.h"
+#include "pl32_def.h"
+#include "pl36_def.h"
+#include "pl24_def.h"
 
 #define NEXT( n )	( n )	/* after a last frame: the place in this list that the animation goes on from */
 
@@ -434,7 +451,8 @@ static void box_retime( PLAYER_WORK *pl_w, Uint8 *fr, int startup, int recovery 
 	}
 }
 
-extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c): F1's ULTIMATE */
+extern int mod_ultimate( int type ) ;
+extern int mod_switch( int side, int which ) ;	/* the port's (nl_am.c): F1's ULTIMATE */
 extern void *memcpy( void *dst, const void *src, Uint32 n ) ;
 
 static Sint32 chun_buff[8][CHUN_CNT] ;	/* a copy for each player work, as the places count from its data */
@@ -2636,6 +2654,7 @@ static const struct { Uint8 no, from, dmg ; } aku_row[] = {
 	{ pl1e_at_shouryuu_m, 0x35, 16 }, { pl1e_at_shouryuu_m2, 0x37, 11 },	/* the heavy one's first and last hits */
 	{ pl1e_at_tatsu_m, 0x3a, 8 }, { pl1e_at_jtatsu_m, 0x3d, 18 },
 	{ pl1e_at_hadou_m, 0x31, 14 }, { pl1e_at_zankuu_m, 0x40, 15 },
+	{ pl1e_at_dive, 0x15, 7 },
 } ;
 
 /* the normals and the Shoryukens: the shortest start-up and recovery of the games before */
@@ -2668,9 +2687,174 @@ static const struct { Uint8 from, cnt, ctr[15] ; } aku_med[] = {
 #define AKU_MED_CNT		4
 #define AKU_MED_FRAMES	( 12 + 15 + 13 + 3 )
 
+/* the Demon Flip (Hyakki Shuu) of Street Fighter Alpha 3 and its follow-ups. This game kept every drawing: these are that
+   game's poses, in lengths for this one. Type 1 holds him: on the ground before the leap, or marks the end of a throw.
+   to is the frame the last one goes on to */
+#define UP		0x80	/* an attack, */
+#define DOWN	0x40	/* and its recovery */
+static const struct { Uint8 ctr, type ; Uint16 spr ; Uint8 atck, box, grip, end, to, se ; } aku_flip[] = {
+	/* the flip from the ground: 2 frames, then in the air */
+	{ 1, 1, 103, UP, 3 }, { 1, 1, 91, UP, 3 }, { 2, 0, 0x8000, UP, 3 }, { 2, 0, 102, UP, 3 },
+	{ 2, 0, 125, UP, 3 }, { 2, 0, 126, UP, 3 }, { 2, 0, 127, UP, 3 }, { 2, 0, 124, UP, 3, 0, 1, 4 },
+	/* in the air */
+	{ 2, 0, 102, UP, 3 }, { 2, 0, 125, UP, 3 }, { 2, 0, 126, UP, 3 }, { 2, 0, 127, UP, 3 }, { 2, 0, 124, UP, 3, 0, 1, 1 },
+	/* Gou Zan, the slide: 8, 11 or 13 frames by the flip's strength */
+#define SLIDE( n )	{ 2, 0, 187, UP, 6 }, { n, 0, 188, UP, 28 }, { 4, 0, 187, DOWN, 6 }, { 4, 0, 185, DOWN, 6 }, { 8, 0, 79, DOWN, 2, 0, 1, 4 }
+	SLIDE( 8 ), SLIDE( 11 ), SLIDE( 13 ),
+#undef SLIDE
+	/* Gou Shou, the palm */
+	{ 6, 0, 195, UP, 7, 0, 0, 0, 4 }, { 10, 0, 257, UP, AKU_FB_PALM }, { 2, 0, 193, DOWN, 7, 0, 1, 2 },
+	{ 1, 0, 103, DOWN, 2 }, { 3, 0, 104, DOWN, 2 }, { 8, 0, 79, DOWN, 2, 0, 1, 2 },
+	/* Gou Sen, the kick: his dive kick, boxes too, but quicker to start, and with the drawing it had before this game */
+	{ 3, 1, 208, UP, 7, 0, 0, 0, 3 }, { 3, 1, 209, UP, 7 }, { 6, 0, PL1E_SPR_DIVE, UP, 46, 0, 1, 2 },
+	{ 12, 0, 79, DOWN, 2, 0, 1, 0 },
+	/* Gou Sai: a handstand on the opponent's head, over, and down with it */
+	{ 12, 0, 123, UP, 0, 0x20, 0, 0, 4 }, { 5, 0, 99, UP, 0, 0x21 }, { 5, 0, 100, UP, 0, 0x22 }, { 4, 0, 91, UP, 0, 0x23 },
+	{ 4, 0, 92, UP, 0, 0x23, 1, 4 },
+	{ 3, 0, 177, UP, 0, 0x24 }, { 4, 0, 177, UP, 0, 0x25 }, { 12, 1, 177, UP, 0 }, { 3, 0, 103, UP, 0, 0, 1, 3 },
+	/* Gou Tsui: the air throw's spin, up and faster, then down head first */
+	{ 5, 0, 189, UP, 0, 0x12, 0, 0, 3 }, { 5, 0, 212, UP, 0, 0x02 }, { 6, 0, 217, UP, 0, 0x0d }, { 5, 0, 218, UP, 0, 0x0e }, { 4, 0, 219, UP, 0, 0x0f },
+	{ 3, 0, 220, UP, 0, 0x10 }, { 2, 0, 217, UP, 0, 0x0d }, { 2, 0, 218, UP, 0, 0x0e }, { 2, 0, 219, UP, 0, 0x0f }, { 2, 0, 220, UP, 0, 0x10, 1, 6 },
+	{ 4, 0, 121, UP, 0, 0x11, 1, 0 },
+	{ 5, 0, 121, UP, 0, 0x11 }, { 5, 1, 122, UP, 0, 0, 1, 1 },
+	{ 6, 0, 100, UP, 0 }, { 6, 0, 101, UP, 0 }, { 4, 0, 96, UP, 0, 0, 1, 2 },
+} ;
+#undef UP
+#undef DOWN
+#define AKU_FLIP_FRAMES	( sizeof( aku_flip ) / sizeof( aku_flip[0] ) )
+#define AKU_FLIP_CNT	( AKU_FLIP_HOP_K - AKU_FLIP + 1 )
+
+/* its attack boxes and how far it grabs (the kick throw farther, as in Alpha 3) */
+static const HIT_BOX aku_box[3] = {
+	{ -46, 27, -46, 18 },	/* the palm */
+	{ -10, 20, -22, 34 },	/* the punch throw */
+	{ -18, 32, -26, 40 },	/* the kick throw */
+} ;
+/* its rows, one for each strength: the sweep's, the jumping HP's and the dive kick's, with Alpha 3's damage */
+static const struct { Uint8 no, from, dmg, kind ; } aku_flip_row[] = {
+	{ pl1e_at_flip_slide, 0x0b, 16, 0x14 }, { pl1e_at_flip_slide + 1, 0x0b, 17, 0x14 }, { pl1e_at_flip_slide + 2, 0x0b, 18, 0x14 },	/* low */
+	{ pl1e_at_flip_palm, 0x0e, 16, 0x12 }, { pl1e_at_flip_palm + 1, 0x0e, 17, 0x12 }, { pl1e_at_flip_palm + 2, 0x0e, 18, 0x12 },	/* high */
+	{ pl1e_at_flip_kick, 0x15, 7, 0x12 }, { pl1e_at_flip_kick + 1, 0x15, 7, 0x12 }, { pl1e_at_flip_kick + 2, 0x15, 7, 0x12 },	/* a hit, and several */
+	{ pl1e_at_flip_throw_p, 0x23, 20, 0 }, { pl1e_at_flip_throw_k, 0x23, 19, 0 },
+} ;
+/* the Demon Flip's punch throw as Street Fighter Alpha 3 holds the opponent: the handstand on the head, behind the neck, head
+   to head, upside down in front of him, and on the ground. The places are that game's, moved for each size by what this
+   game's own throws move those poses by, and by the head's height in the first */
+#define AKU_GRIPS	6
+static const Uint8 aku_grip_no[AKU_GRIPS] = { 0, 13, 15, 17, 17, 12 } ;
+static const Sint16 aku_grip[0x3b][AKU_GRIPS][2] = {
+	{ { 0, -68 }, { 19, -51 }, { 75, -8 }, { -9, 38 }, { -24, -4 }, { -24, -1 } },	/* 00 */
+	{ { 14, -94 }, { 10, -51 }, { 75, -8 }, { -9, 20 }, { -24, -17 }, { -24, -10 } },
+	{ { 9, -87 }, { 19, -43 }, { 75, -8 }, { -9, 38 }, { -24, 9 }, { -23, 1 } },
+	{ { -14, -71 }, { 20, -27 }, { 75, 20 }, { -9, 48 }, { -24, 2 }, { -24, 6 } },
+	{ { 33, -93 }, { 1, -60 }, { 74, 1 }, { -2, 38 }, { -17, 0 }, { -24, -2 } },
+	{ { -5, -64 }, { 19, -35 }, { 73, -4 }, { -10, 28 }, { -25, -14 }, { -24, 13 } },
+	{ { 10, -80 }, { 19, -38 }, { 67, -7 }, { -22, 20 }, { -38, -20 }, { -26, 12 } },
+	{ { 16, -64 }, { 19, -40 }, { 63, 1 }, { -10, 36 }, { -25, -7 }, { -24, 3 } },
+	{ { 18, -72 }, { 23, -50 }, { 75, -8 }, { -8, 28 }, { -23, -10 }, { -24, 12 } },	/* 08 */
+	{ { -12, -68 }, { 20, -43 }, { 75, -6 }, { -4, 20 }, { -19, -25 }, { -20, 10 } },
+	{ { 2, -79 }, { 19, -51 }, { 66, -14 }, { -22, 16 }, { -38, -19 }, { -28, -3 } },
+	{ { 5, -80 }, { 19, -59 }, { 81, -2 }, { -9, 37 }, { -24, -3 }, { -16, 14 } },
+	{ { 7, -54 }, { 23, -50 }, { 64, -2 }, { -25, 30 }, { -40, -17 }, { -24, 2 } },
+	{ { -42, -91 }, { 19, -65 }, { 89, -18 }, { -12, 0 }, { -26, -24 }, { -24, 14 } },
+	{ { -29, -85 }, { 19, -86 }, { 79, -31 }, { -16, -4 }, { -31, -31 }, { -24, 2 } },
+	{ { -3, -98 }, { 19, -67 }, { 60, -25 }, { -14, 2 }, { -30, -36 }, { -26, 11 } },
+	{ { 14, -83 }, { 19, -51 }, { 88, 3 }, { 0, 38 }, { -15, 4 }, { -17, 2 } },	/* 10 */
+	{ { 0, -69 }, { 19, -45 }, { 73, 6 }, { -9, 38 }, { -24, -4 }, { -20, 6 } },
+	{ { -6, -72 }, { 19, -38 }, { 75, -8 }, { -12, 20 }, { -26, -24 }, { -7, 5 } },
+	{ { 0, -85 }, { 21, -46 }, { 75, -10 }, { -10, 29 }, { -25, 0 }, { -24, 17 } },
+	{ { -1, -57 }, { 19, -42 }, { 74, -2 }, { -7, 27 }, { -22, -17 }, { -14, 8 } },
+	{ { 3, -92 }, { 19, -51 }, { 75, -8 }, { -9, 27 }, { -24, 4 }, { -24, 5 } },
+	{ { -1, -61 }, { 19, -42 }, { 75, -10 }, { -7, 42 }, { -22, 3 }, { -20, -1 } },
+	{ { 5, -96 }, { 19, -55 }, { 68, -20 }, { -9, 29 }, { -24, -10 }, { -22, 0 } },
+	{ { 0, -68 }, { 19, -51 }, { 75, -8 }, { -9, 38 }, { -24, -4 }, { -24, -1 } },	/* 18 */
+	{ { 0, -68 }, { 19, -51 }, { 75, -8 }, { -9, 38 }, { -24, -4 }, { -24, -1 } },
+	{ { 0, -68 }, { 19, -51 }, { 75, -8 }, { -9, 38 }, { -24, -4 }, { -24, -1 } },
+	{ { 5, -60 }, { 21, -27 }, { 75, 21 }, { -9, 52 }, { -24, 8 }, { -11, 1 } },
+	{ { -9, -48 }, { 20, -22 }, { 60, 19 }, { -19, 35 }, { -34, -15 }, { -24, -2 } },
+	{ { -15, -40 }, { 19, -11 }, { 59, 27 }, { -9, 44 }, { -24, -3 }, { -24, 0 } },
+	{ { 2, -76 }, { 19, -51 }, { 75, -8 }, { -9, 38 }, { -24, -2 }, { -24, -1 } },
+	{ { 14, -61 }, { 20, -38 }, { 61, 14 }, { -11, 41 }, { -26, 4 }, { -24, 2 } },
+	{ { -10, -67 }, { 24, -35 }, { 77, 26 }, { -8, 38 }, { -23, 7 }, { -24, 2 } },	/* 20 */
+	{ { 2, -76 }, { 17, -52 }, { 74, -8 }, { -9, 38 }, { -24, 1 }, { -24, 1 } },
+	{ { 4, -68 }, { 20, -36 }, { 74, 8 }, { -22, 38 }, { -38, 2 }, { -18, 2 } },
+	{ { 0, -68 }, { 19, -51 }, { 75, -8 }, { -9, 38 }, { -24, -1 }, { -24, -1 } },
+	{ { 5, -69 }, { 19, -46 }, { 74, 3 }, { -8, 36 }, { -23, -7 }, { -43, 3 } },
+	{ { -3, -75 }, { 19, -51 }, { 64, -7 }, { -9, 38 }, { -24, 0 }, { -24, 2 } },
+	{ { -13, -76 }, { 19, -46 }, { 75, -9 }, { -9, 33 }, { -24, -5 }, { -24, 7 } },
+	{ { -1, -68 }, { 19, -51 }, { 75, -8 }, { -9, 38 }, { -24, -4 }, { -24, -1 } },
+	{ { 16, -74 }, { 19, -50 }, { 75, -2 }, { -9, 34 }, { -24, -13 }, { -24, 9 } },	/* 28 */
+	{ { -10, -106 }, { 12, -60 }, { 99, -8 }, { -9, 45 }, { -24, 23 }, { 0, 8 } },
+	{ { -8, -97 }, { 18, -49 }, { 58, -10 }, { -18, 5 }, { -33, -34 }, { -24, 8 } },
+	{ { 23, -108 }, { 11, -71 }, { 60, -28 }, { -13, 1 }, { -28, -35 }, { -21, 15 } },
+	{ { -2, -90 }, { 19, -60 }, { 77, -6 }, { -9, 38 }, { -24, -3 }, { -25, 13 } },
+	{ { -10, -78 }, { 19, -51 }, { 75, -7 }, { -9, 38 }, { -24, 6 }, { -31, 12 } },
+	{ { 11, -74 }, { 19, -41 }, { 75, -1 }, { -9, 38 }, { -24, 5 }, { -26, 12 } },
+	{ { 12, -84 }, { 27, -66 }, { 69, -12 }, { -9, 19 }, { -24, -17 }, { -24, 2 } },
+	{ { 31, -81 }, { 20, -51 }, { 75, -8 }, { -10, 26 }, { -25, -15 }, { -24, 5 } },	/* 30 */
+	{ { 11, -75 }, { 19, -43 }, { 67, -2 }, { -12, 22 }, { -27, -20 }, { -24, 10 } },
+	{ { 10, -89 }, { 19, -66 }, { 75, -18 }, { -9, 14 }, { -24, -23 }, { -24, -5 } },
+	{ { 2, -75 }, { 19, -42 }, { 75, -1 }, { -9, 38 }, { -24, 5 }, { -24, 11 } },
+	{ { -3, -130 }, { 23, -62 }, { 75, -17 }, { -6, 18 }, { -22, -11 }, { -20, 19 } },
+	{ { 70, -92 }, { 19, -79 }, { 84, -39 }, { -9, 11 }, { -24, -14 }, { -24, 2 } },
+	{ { 28, -111 }, { 19, -68 }, { 75, -23 }, { -9, 28 }, { -24, -4 }, { -36, 0 } },
+	{ { -1, -62 }, { 19, -51 }, { 71, -6 }, { -9, 35 }, { -24, -14 }, { -24, 23 } },
+	{ { 1, -76 }, { 21, -41 }, { 73, 4 }, { -9, 31 }, { -24, -10 }, { -24, -2 } },	/* 38 */
+	{ { 16, -64 }, { 19, -39 }, { 63, 3 }, { -13, 35 }, { -28, -7 }, { -24, 3 } },
+	{ { -14, -10 }, { 22, 11 }, { 58, 39 }, { -9, 56 }, { -24, -2 }, { -24, 6 } },
+} ;
+
+extern void *sfa3_sprite( int no, void *spr_adrs ) ;	/* the port's (sfa3_spr.c) */
 static HIT_DATA aku_hit[8][PL1E_ROW_CNT] ;
+static FRAME_BOX aku_fb[8][AKU_FB_CNT + 3] ;
+static Uint8 aku_flip_buff[8][AKU_FLIP_FRAMES * 20 + AKU_FLIP_CNT * 4] __attribute__(( aligned( 4 ) )) ;
 static Uint8 aku_buff[8][AKU_MED_FRAMES * 20 + AKU_MED_CNT * 4] __attribute__(( aligned( 4 ) )) ;
-static Uint32 aku_group[8][AKU_MED_CNT] ;
+extern void *memset( void *s, int c, unsigned long n ) ;
+static Uint32 aku_group[8][AKU_MED_CNT + AKU_FLIP_CNT] ;
+
+/*==============================================================*/
+/*			The Demon Flip's animations and holds				*/
+/*==============================================================*/
+static void aku_flip_set( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs, *to = aku_flip_buff[no & 7], *first = to ;
+	Uint32 *group = &aku_group[no & 7][AKU_FLIP] ;
+	CATCH_POS *pos ;
+	unsigned i, k, n ;
+
+	for( i = 0, n = 0 ; i < AKU_FLIP_FRAMES ; i ++ ){
+		if( aku_flip[i].ctr ){
+			memset( to, 0, 20 ) ;
+			to[1] = aku_flip[i].type ;
+			to[2] = aku_flip[i].ctr ;
+			to[3] = aku_flip[i].end ? END_OF_DATA : 0 ;
+			*( Uint32 * )&to[4] = aku_flip[i].spr ;
+			to[8] = 0x80 ;
+			to[10] = aku_flip[i].atck ;
+			to[12] = aku_flip[i].se ;
+			to[16] = aku_flip[i].grip ;
+			to[18] = aku_flip[i].box ;
+			to += 20 ;
+		}
+		if( !aku_flip[i].end ) continue ;
+		*( Uint32 * )to = ( Uint32 )( first + aku_flip[i].to * 20 - top ) ;
+		to += 4 ;
+		group[n ++] = ( Uint32 )( first - top ) ;
+		first = to ;
+	}
+	for( i = 0 ; i < 0x3b ; i ++ ){
+		for( k = 0 ; k < AKU_GRIPS ; k ++ ){
+			pos = &pl_w->catch_pos_tbl[i][AKU_GRIP_FLIP + k] ;
+			pos->x = aku_grip[i][k][0] ;
+			pos->y = aku_grip[i][k][1] ;
+			pos->no = aku_grip_no[k] ;
+			pos->dir = 1 ;
+			pos->prio = k ? -1 : 1 ;	/* in front of him once off the head */
+			pos->rot = 0 ;
+		}
+	}
+	for( i = 0 ; i < 3 ; i ++ ) pl_w->hit_box_tbl[AKU_BOX_FLIP + i] = aku_box[i] ;
+}
 
 /*==============================================================*/
 static void aku_set( PLAYER_WORK *pl_w, int no )
@@ -2682,6 +2866,7 @@ static void aku_set( PLAYER_WORK *pl_w, int no )
 	Uint32 *tbl = ( Uint32 * )( top + dir[Char_Special] ) ;
 	Uint32 next ;
 	unsigned i, k, size ;
+	FRAME_BOX *fb ;
 
 	/* the copies go in first, from the game's own frames, and with ULTIMATE off too: nothing plays them then */
 	for( i = 0 ; i < AKU_MED_CNT ; i ++ ){
@@ -2698,8 +2883,18 @@ static void aku_set( PLAYER_WORK *pl_w, int no )
 		group[i] = ( Uint32 )( to - top ) ;
 		to += size + 4 ;
 	}
+	aku_flip_set( pl_w, no ) ;
 	dir[Char_Aku_Mod] = ( Uint32 )( ( Uint8 * )group - top ) ;
 	if( !mod_ultimate( PL_AKUMA ) ) return ;
+	/* the frame boxes, with room for the Demon Flip's: the jumping HP's body with its own attack box */
+	fb = aku_fb[no & 7] ;
+	memcpy( fb, pl_w->frame_box_tbl, AKU_FB_CNT * sizeof( FRAME_BOX ) ) ;
+	pl_w->frame_box_tbl = fb ;
+	fb[AKU_FB_PALM] = fb[36] ;
+	fb[AKU_FB_PALM].atck_box = AKU_BOX_FLIP ;
+	fb[AKU_FB_GRAB_P] = fb[AKU_FB_GRAB_K] = fb[3] ;
+	fb[AKU_FB_GRAB_P].atck_box2 = ( Sint16 )( 0x8000 | ( AKU_BOX_FLIP + 1 ) ) ;
+	fb[AKU_FB_GRAB_K].atck_box2 = ( Sint16 )( 0x8000 | ( AKU_BOX_FLIP + 2 ) ) ;
 	/* the rows, with room after this game's for the medium ones */
 	memcpy( aku_hit[no & 7], pl_w->hit_data_tbl, pl1e_at_shouryuu_m * sizeof( HIT_DATA ) ) ;
 	pl_w->hit_data_tbl = aku_hit[no & 7] ;
@@ -2708,7 +2903,29 @@ static void aku_set( PLAYER_WORK *pl_w, int no )
 		memcpy( &pl_w->hit_data_tbl[aku_row[i].no], &pl_w->hit_data_tbl[aku_row[i].from], sizeof( HIT_DATA ) ) ;
 		( ( Uint8 * )&pl_w->hit_data_tbl[aku_row[i].no] )[R_DAMAGE] = aku_row[i].dmg ;
 	}
+	for( i = 0 ; i < sizeof( aku_flip_row ) / sizeof( aku_flip_row[0] ) ; i ++ ){	/* the Demon Flip's */
+		memcpy( &pl_w->hit_data_tbl[aku_flip_row[i].no], &pl_w->hit_data_tbl[aku_flip_row[i].from], sizeof( HIT_DATA ) ) ;
+		pl_w->hit_data_tbl[aku_flip_row[i].no].damage = aku_flip_row[i].dmg ;
+		if( aku_flip_row[i].kind ) pl_w->hit_data_tbl[aku_flip_row[i].no].atck_kind = aku_flip_row[i].kind ;
+		else {	/* a throw: on ahead, where that one goes behind him, and down, with no getting out of it: he is slow to be ready */
+			pl_w->hit_data_tbl[aku_flip_row[i].no].vector = 28 ;
+			pl_w->hit_data_tbl[aku_flip_row[i].no].damage_type = 21 ;
+		}
+		if( aku_flip_row[i].no >= pl1e_at_flip_palm && aku_flip_row[i].no < pl1e_at_flip_kick ){	/* as Sakura Otoshi's third: away and down */
+			pl_w->hit_data_tbl[aku_flip_row[i].no].damage_type = ( pl_w->hit_data_tbl[aku_flip_row[i].no].damage_type & ~DM_NO_MASK ) | 2 ;
+			pl_w->hit_data_tbl[aku_flip_row[i].no].hit_stop = 13 ;
+		}
+		if( aku_flip_row[i].no >= pl1e_at_flip_kick && aku_flip_row[i].no < pl1e_at_flip_throw_p ){	/* a heavy hit, so he is ready first */
+			pl_w->hit_data_tbl[aku_flip_row[i].no].damage_kind = ( pl_w->hit_data_tbl[aku_flip_row[i].no].damage_kind & ~K_LV_MASK ) | 0x30 ;
+			pl_w->hit_data_tbl[aku_flip_row[i].no].sandbag_time = 40 ;
+		}
+	}
+	sfa3_sprite( PL1E_SPR_DIVE, pl_w->spr_adrs ) ;	/* its drawing is read now, not in the fight */
 	/* the medium Shoryuken's knock-back and meter, from the first Marvel vs. Capcom */
+	/* the dive as a normal: no chip damage, and a medium kick's meter */
+	row = ( Uint8 * )&pl_w->hit_data_tbl[pl1e_at_dive] ;
+	row[R_KIND] &= ( Uint8 )~A_SPECIAL ;
+	row[R_METER] = 6 ;
 	row = ( Uint8 * )&pl_w->hit_data_tbl[pl1e_at_shouryuu_m] ;
 	row[R_POWER] = 8 ;
 	row[R_METER] = 10 ;
@@ -2811,7 +3028,7 @@ static const struct { Uint8 no, from, dmg, pow, vec ; } bis_row[] = {
 	{ pl26_at_knee_m, 0x34, 11, 0, 0 }, { pl26_at_knee_m + 1, 0x35, 11, 0, 0 },
 	{ pl26_at_knee_air_m, 0x2b, 11, 0, 0 },
 	{ pl26_at_crush, 0x41, 6, 0, 0 }, { pl26_at_crush_last, 0x41, 6, 0, 0 },
-	{ pl26_at_final, 0x41, 10, 0, 0 }, { pl26_at_final_last, 0x41, 10, 0, 0 },
+	{ pl26_at_final, 0x41, 10, 0, 0 }, { pl26_at_final_last, 0x41, 10, 12, 29 },	/* the last: high and away */
 } ;
 
 static const struct { Uint8 no, at, val ; } bis_val[] = {
@@ -2993,6 +3210,548 @@ static void bis_set( PLAYER_WORK *pl_w, int no )
 }
 
 
+/*==============================================================*/
+/*			Ryu's Seichuu Nidan Tsuki, Ken's step kick and		*/
+/*			Chun-Li's Kouhou Kaiten Kyaku and Spinning Bird		*/
+/*			Kick, of Street Fighter Alpha 3. The lengths, the	*/
+/*			hits are that game's (the elbow and the step kick	*/
+/*			go twice as far forward); the	*/
+/*			drawings are read from its ROM (sfa3_spr.c), and	*/
+/*			the boxes are that game's, frame for frame			*/
+/*==============================================================*/
+#define SFA_HB		200		/* free places in each one's hit_box_tbl, one for each box */
+#define SFA_FB		170		/* at most, the character's own frame_box_tbl and the sets after it */
+#define SFA_FRAMES	48
+#define SFA_REC		0x80	/* in the box set: a frame after the attack */
+
+typedef struct { Uint8 atk, head, torso, legs ; } SFA_BOXES ;	/* places in the boxes, from 1; 0: none */
+typedef struct { Uint8 spr, ctr, dx, mark, box ; } SFA_F ;	/* dx: the game's dots of that game, a frame, forward */
+typedef struct { Uint8 group, to, cnt, loop ; const SFA_F *f ; } SFA_ANIM ;
+
+enum {	/* the drawings, from PL_SPR_SFA on (sfa3_spr.c's order) */
+	S_ELBOW = 0, S_STEP = 8, S_FLIP = 21, S_SBK = 33, S_SPIN = 40, S_SBK_END = 48, S_KNEE = 56,
+	S_ZAN = 63, S_DHAL = 77
+} ;
+
+static const HIT_BOX charlie_pool[] = {
+	{ -22, 29, -87, 10 },
+	{ -10, 23, -65, 22 },
+	{ -7, 37, -22, 22 },
+	{ -20, 18, -90, 10 },
+	{ -24, 40, -64, 23 },
+	{ -5, 26, 0, 44 },
+	{ -44, 19, -57, 5 },
+	{ -4, 11, -87, 10 },
+	{ 0, 24, -60, 27 },
+	{ 0, 30, -22, 22 },
+} ;
+static const SFA_BOXES charlie_boxes[] = {	/* attack, head, body, legs */
+	{ 0, 1, 2, 3 },
+	{ 0, 4, 5, 6 },
+	{ 7, 4, 5, 6 },
+	{ 0, 4, 2, 6 },
+	{ 0, 8, 9, 10 },
+} ;
+static const SFA_F charlie_knee[] = {	/* Knee Bazooka, Alpha 3's X-ISM */
+	{ 0, 3, 0, 0, 0 }, { 1, 2, 0, SFA_STEP, 0 }, { 2, 2, 0, SFA_STEP, 1 }, { 2, 7, 0, SFA_LEAP, 2 },
+	{ 3, 9, 0, 0, 1 | SFA_REC }, { 4, 40, 0, 0, 3 | SFA_REC },
+} ;
+static const SFA_F charlie_knee_land[] = { { 5, 7, 0, 0, 4 | SFA_REC }, { 6, 4, 0, 0, 4 | SFA_REC } } ;
+static const SFA_ANIM charlie_sfa[] = { { 20, CH21_EXT_KNEE, 6, 5, charlie_knee }, { 20, CH21_EXT_KNEE_LAND, 2, 1, charlie_knee_land } } ;
+
+/* Zangief's, of Alpha 3's: forward and HP the headbutt, down-back and MK or HK the Dynamite and Russian Kicks, and in
+   the air up and HP the headbutt, down and MK the knee drop */
+static const HIT_BOX zan_pool[] = {
+	{ -26, 18, -91, 13 }, { -13, 35, -63, 29 }, { -6, 35, -23, 29 },	/* 1: standing */
+	{ -23, 18, -65, 10 }, { -9, 37, -45, 22 }, { -13, 42, -15, 19 },	/* 4: crouching */
+	{ -14, 44, -74, 43 }, { -25, 55, -74, 28 }, { -64, 28, -73, 7 },	/* 7: the headbutt's */
+	{ -22, 69, -7, 14 }, { -74, 36, -6, 6 }, { 4, 34, -58, 21 }, { -3, 50, -29, 11 }, { -74, 36, -8, 8 },	/* 10: the kicks' */
+	{ -57, 33, -73, 7 },	/* 15: the air headbutt's hit */
+	{ -59, 16, -72, 12 }, { -54, 15, -42, 7 }, { -43, 32, -53, 13 },	/* 16: the knee's */
+} ;
+static const SFA_BOXES zan_boxes[] = {	/* attack, head, body, legs */
+	{ 0, 1, 2, 3 }, { 0, 4, 5, 6 }, { 0, 7, 0, 0 }, { 0, 8, 0, 0 }, { 9, 8, 0, 0 },
+	{ 0, 4, 5, 10 }, { 11, 12, 13, 10 }, { 14, 12, 13, 10 }, { 15, 8, 0, 0 }, { 0, 7, 16, 0 }, { 17, 7, 18, 0 },
+} ;
+#define Z( n )	( S_ZAN - S_ELBOW + ( n ) )
+static const SFA_F zan_hb[] = {
+	{ Z( 0 ), 4, 0, 0, 1 }, { Z( 1 ), 2, 0, 0, 0 }, { Z( 2 ), 3, 0, SFA_LEAP, 2 }, { Z( 3 ), 6, 0, 0, 2 },
+	{ Z( 4 ), 8, 0, 0, 4 }, { Z( 5 ), 6, 0, 0, 2 | SFA_REC }, { Z( 6 ), 1, 0, 0, 2 | SFA_REC },
+} ;
+static const SFA_F zan_hb_land[] = { { Z( 0 ), 2, 0, 0, 1 | SFA_REC }, { Z( 1 ), 1, 0, 0, 0 | SFA_REC } } ;
+static const SFA_F zan_ahb[] = {
+	{ Z( 2 ), 2, 0, 0, 2 }, { Z( 3 ), 2, 0, 0, 2 }, { Z( 4 ), 2, 0, 0, 3 }, { Z( 4 ), 4, 0, 0, 8 },
+	{ Z( 5 ), 6, 0, 0, 2 | SFA_REC }, { Z( 6 ), 1, 0, 0, 2 | SFA_REC },
+} ;
+static const SFA_F zan_knee[] = { { Z( 6 ), 2, 0, 0, 2 }, { Z( 11 ), 2, 0, 0, 2 }, { Z( 12 ), 3, 0, 0, 9 }, { Z( 13 ), 32, 0, 0, 10 } } ;
+#undef Z
+static const SFA_ANIM zan_sfa[] = {
+	{ 20, ZAN_CH_HB, 7, 6, zan_hb }, { 20, ZAN_CH_HB_LAND, 2, 1, zan_hb_land },
+	{ 20, ZAN_CH_AHB, 6, 5, zan_ahb }, { 20, ZAN_CH_KNEE, 4, 3, zan_knee },
+} ;
+
+/* Dhalsim's, of Alpha 3's: Yoga Shock (back and LP held) and Yoga Stream */
+static const HIT_BOX dhal_pool[] = {
+	{ -19, 11, -82, 13 }, { 0, 23, -66, 23 }, { -4, 26, -22, 23 },	/* 1: standing */
+	{ -12, 13, -59, 10 }, { -1, 22, -43, 16 }, { -4, 24, -15, 16 },	/* 4: crouching */
+	{ -52, 28, -46, 18 },	/* 7: the shock's hit */
+	{ -3, 18, -99, 11 }, { 13, 26, -66, 23 },	/* 8: breathing in */
+	{ -24, 45, -43, 16 }, { -21, 47, -15, 16 },	/* 10: down low */
+	{ -77, 57, -5, 5 }, { -93, 73, -5, 5 }, { -109, 89, -5, 5 },	/* 12: the fire */
+} ;
+static const SFA_BOXES dhal_boxes[] = {	/* attack, head, body, legs */
+	{ 0, 1, 2, 3 }, { 0, 4, 5, 6 }, { 7, 1, 2, 3 }, { 0, 8, 9, 3 }, { 0, 0, 10, 11 },
+	{ 12, 0, 10, 11 }, { 13, 0, 10, 11 }, { 14, 0, 10, 11 },
+} ;
+#define D( n )	( S_DHAL - S_ELBOW + ( n ) )
+#define FIRE( n )	D( 13 + ( n ) )
+static const SFA_F dhal_charge[] = { { D( 0 ), 4, 0, 0, 0 } } ;
+static const SFA_F dhal_shock[] = {
+	{ D( 0 ), 8, 0, 0, 0 }, { D( 1 ), 3, 0, 0, 0 }, { D( 2 ), 5, 0, 0, 2 }, { D( 2 ), 8, 0, 0, 0 | SFA_REC },
+	{ D( 3 ), 6, 0, 0, 0 | SFA_REC }, { D( 1 ), 4, 0, 0, 0 | SFA_REC },
+} ;
+static const SFA_F dhal_stream[] = {
+	{ D( 4 ), 3, 0, 0, 1 }, { D( 5 ), 3, 0, 0, 1 }, { D( 6 ), 3, 0, 0, 1 }, { D( 7 ), 3, 0, 0, 0 },
+	{ D( 8 ), 14, 0, SFA_LEAP, 0 }, { D( 9 ), 2, 0, 0, 3 }, { D( 10 ), 4, 0, 0, 4 }, { D( 11 ), 4, 0, 0, 4 },
+	/* the fire: 23 hits, as long as Yoga Inferno's */
+	{ FIRE( 0 ), 3, 0, SFA_HIT, 5 }, { FIRE( 1 ), 3, 0, SFA_HIT, 6 }, { FIRE( 2 ), 3, 0, SFA_HIT, 7 }, { FIRE( 3 ), 3, 0, SFA_HIT, 7 },
+	{ FIRE( 4 ), 3, 0, SFA_HIT, 7 }, { FIRE( 5 ), 3, 0, SFA_HIT, 7 }, { FIRE( 6 ), 3, 0, SFA_HIT, 7 }, { FIRE( 7 ), 3, 0, SFA_HIT, 7 },
+	{ FIRE( 2 ), 3, 0, SFA_HIT, 7 }, { FIRE( 3 ), 3, 0, SFA_HIT, 7 }, { FIRE( 4 ), 3, 0, SFA_HIT, 7 }, { FIRE( 5 ), 3, 0, SFA_HIT, 7 },
+	{ FIRE( 6 ), 3, 0, SFA_HIT, 7 }, { FIRE( 7 ), 3, 0, SFA_HIT, 7 }, { FIRE( 2 ), 3, 0, SFA_HIT, 7 }, { FIRE( 3 ), 3, 0, SFA_HIT, 7 },
+	{ FIRE( 4 ), 3, 0, SFA_HIT, 7 }, { FIRE( 5 ), 3, 0, SFA_HIT, 7 }, { FIRE( 6 ), 3, 0, SFA_HIT, 7 }, { FIRE( 7 ), 3, 0, SFA_HIT, 7 },
+	{ FIRE( 2 ), 3, 0, SFA_HIT, 7 }, { FIRE( 3 ), 3, 0, SFA_HIT, 7 }, { FIRE( 8 ), 3, 0, SFA_HIT, 7 }, { FIRE( 3 ), 3, 0, 0, 7 },
+	{ D( 11 ), 16, 0, 0, 4 | SFA_REC }, { D( 12 ), 4, 0, 0, 0 | SFA_REC },
+} ;
+#undef D
+#undef FIRE
+static const SFA_ANIM dhal_sfa[] = {
+	{ 20, DHAL_CH_CHARGE, 1, 0, dhal_charge }, { 20, DHAL_CH_SHOCK, 6, 5, dhal_shock }, { 20, DHAL_CH_STREAM, 34, 33, dhal_stream },
+} ;
+
+static const HIT_BOX ryu_pool[] = {
+	{ -6, 9, -83, 8 },
+	{ 1, 22, -56, 24 },
+	{ 3, 24, -16, 16 },
+	{ -14, 41, -16, 16 },
+	{ -15, 19, -52, 6 },
+	{ -17, 12, -70, 9 },
+	{ -10, 23, -52, 19 },
+	{ -43, 19, -52, 6 },
+	{ -20, 33, -52, 19 },
+} ;
+static const SFA_BOXES ryu_boxes[] = {	/* attack, head, body, legs */
+	{ 0, 1, 2, 3 },
+	{ 0, 1, 2, 4 },
+	{ 5, 6, 7, 4 },
+	{ 8, 6, 9, 4 },
+	{ 0, 6, 9, 4 },
+} ;
+static const SFA_F ryu_elbow[] = {
+	{ 0, 4, 0, 0, 0 }, { 1, 4, 0, 0, 0 }, { 2, 4, 0, 0, 1 }, { 3, 2, 14, 0, 2 }, { 4, 4, 4, SFA_HIT, 3 },
+	{ 4, 4, 6, 0, 4 | SFA_REC }, { 5, 4, 0, 0, 4 | SFA_REC }, { 6, 3, 0, 0, 4 | SFA_REC }, { 7, 3, 0, 0, 4 | SFA_REC },
+} ;
+static const SFA_ANIM ryu_sfa[] = { { 20, RYU_CH_ELBOW, 9, 8, ryu_elbow } } ;
+
+static const HIT_BOX ken_pool[] = {
+	{ -26, 24, -83, 8 },
+	{ -22, 29, -57, 27 },
+	{ -11, 37, -15, 15 },
+	{ -75, 41, -59, 6 },
+	{ -25, 27, -77, 8 },
+	{ -41, 53, -50, 20 },
+	{ -28, 21, -15, 15 },
+	{ -5, 9, -83, 8 },
+	{ 3, 22, -54, 26 },
+	{ 1, 25, -15, 15 },
+} ;
+static const SFA_BOXES ken_boxes[] = {	/* attack, head, body, legs */
+	{ 0, 1, 2, 3 },
+	{ 4, 5, 6, 7 },
+	{ 0, 5, 6, 7 },
+	{ 0, 8, 9, 10 },
+} ;
+static const SFA_F ken_step[] = {
+	{ 0, 6, 6, 0, 0 }, { 1, 5, 4, 0, 0 }, { 2, 4, 4, 0, 0 }, { 3, 7, 0, 0, 0 }, { 4, 1, 16, 0, 0 },
+	{ 5, 2, 16, 0, 1 }, { 5, 2, 0, 0, 2 | SFA_REC }, { 6, 2, 0, 0, 2 | SFA_REC }, { 7, 2, 0, 0, 2 | SFA_REC },
+	{ 8, 3, 0, 0, 2 | SFA_REC }, { 9, 3, 0, 0, 2 | SFA_REC }, { 10, 2, 0, 0, 0 | SFA_REC }, { 11, 2, 0, 0, 3 | SFA_REC },
+	{ 12, 3, 0, 0, 3 | SFA_REC },
+} ;
+static const SFA_ANIM ken_sfa[] = { { 20, KEN_CH_STEP, 14, 13, ken_step } } ;
+
+static const HIT_BOX chun_pool[] = {
+	{ 0, 29, -64, 31 },
+	{ -47, 30, -57, 6 },
+	{ -42, 19, -69, 20 },
+	{ -55, 6, -108, 17 },
+	{ -32, 22, -105, 16 },
+	{ -2, 9, -74, 6 },
+	{ 2, 22, -48, 20 },
+	{ 0, 24, -14, 14 },
+	{ 1, 24, -12, 13 },
+	{ -6, 33, -78, 16 },
+	{ 0, 63, -70, 15 },
+	{ 0, 75, -68, 13 },
+	{ -8, 9, -58, 6 },
+	{ 1, 20, -38, 14 },
+	{ -4, 25, -12, 12 },
+} ;
+static const SFA_BOXES chun_boxes[] = {	/* attack, head, body, legs */
+	{ 0, 1, 0, 0 },
+	{ 2, 1, 3, 0 },
+	{ 0, 1, 3, 0 },
+	{ 4, 1, 3, 5 },
+	{ 0, 6, 7, 8 },
+	{ 0, 0, 0, 0 },
+	{ 0, 9, 0, 0 },
+	{ 10, 9, 0, 0 },
+	{ 0, 1, 11, 0 },
+	{ 12, 1, 11, 0 },
+	{ 0, 13, 14, 15 },
+} ;
+static const SFA_F chun_flip[] = {
+	{ 0, 2, 0, 0, 0 }, { 1, 2, 0, 0, 0 }, { 2, 5, 0, 0, 1 }, { 3, 3, 0, SFA_HIT, 2 }, { 4, 3, 0, 0, 3 },
+	{ 5, 3, 0, 0, 0 | SFA_REC }, { 6, 6, 0, SFA_LEAP, 0 | SFA_REC }, { 7, 8, 0, 0, 0 | SFA_REC },
+	{ 8, 4, 0, 0, 0 | SFA_REC }, { 9, 4, 0, 0, 0 | SFA_REC },
+} ;
+static const SFA_F chun_flip_land[] = { { 10, 3, 0, 0, 4 | SFA_REC }, { 11, 5, 0, 0, 4 | SFA_REC } } ;
+static const SFA_F chun_sbk_start[] = {
+	{ S_SBK - S_FLIP + 0, 2, 0, 0, 5 }, { S_SBK - S_FLIP + 1, 3, 0, 0, 5 }, { S_SBK - S_FLIP + 2, 3, 0, 0, 5 },
+	{ S_SBK - S_FLIP + 3, 2, 0, 0, 6 }, { S_SBK - S_FLIP + 4, 2, 0, 0, 6 }, { S_SBK - S_FLIP + 5, 3, 0, 0, 6 },
+	{ S_SBK - S_FLIP + 6, 4, 0, 0, 7 },
+} ;
+#define SPIN( n )	( S_SPIN - S_FLIP + ( n ) )
+static const SFA_F chun_sbk_spin[] = {
+	{ SPIN( 0 ), 2, 0, SFA_HIT, 8 }, { SPIN( 1 ), 2, 0, 0, 0 }, { SPIN( 2 ), 2, 0, 0, 8 }, { SPIN( 3 ), 2, 0, 0, 9 },
+	{ SPIN( 4 ), 2, 0, 0, 8 }, { SPIN( 5 ), 2, 0, 0, 0 }, { SPIN( 6 ), 2, 0, 0, 8 }, { SPIN( 7 ), 2, 0, SFA_TURN_END, 9 },
+} ;
+#define END( n )	( S_SBK_END - S_FLIP + ( n ) )
+static const SFA_F chun_sbk_end[] = {
+	{ END( 0 ), 2, 0, 0, 4 | SFA_REC }, { END( 1 ), 3, 0, 0, 10 | SFA_REC }, { END( 2 ), 2, 0, 0, 10 | SFA_REC },
+	{ END( 3 ), 2, 0, 0, 10 | SFA_REC }, { END( 4 ), 2, 0, 0, 4 | SFA_REC }, { END( 5 ), 3, 0, 0, 4 | SFA_REC },
+	{ END( 6 ), 2, 0, 0, 4 | SFA_REC }, { END( 7 ), 2, 0, 0, 4 | SFA_REC },
+} ;
+static const SFA_F chun_sbk_jstart[] = {
+	{ S_SBK - S_FLIP + 0, 3, 0, 0, 4 }, { S_SBK - S_FLIP + 1, 2, 0, 0, 4 }, { S_SBK - S_FLIP + 2, 3, 0, 0, 4 },
+} ;
+#undef SPIN
+#undef END
+static const SFA_ANIM chun_sfa[] = {
+	{ 20, CHUN_CH_FLIP, 10, 8, chun_flip }, { 20, CHUN_CH_FLIP_LAND, 2, 1, chun_flip_land },
+	{ Char_Special, CHUN_CH_SBK_START, 7, 6, chun_sbk_start }, { Char_Special, CHUN_CH_SBK_SPIN, 8, 0, chun_sbk_spin },
+	{ Char_Special, CHUN_CH_SBK_END, 8, 7, chun_sbk_end }, { Char_Special, CHUN_CH_SBK_JSTART, 3, 2, chun_sbk_jstart },
+} ;
+
+/* mediums mod: Felicia's Hissing Charge (her specials 30 and 31), head ride (32) and Toy Touch (33), with Vampire
+   Savior's drawings (sfa3_spr.c's VSV_TOP) and lengths, and Toy Touch's attack box */
+#define VSV_TOP		0x7500
+static const HIT_BOX fel_pool[] = {
+	{ -3, 22, -55, 14 },	/* her crouch's */
+	{ 7, 40, -20, 23 },
+	{ -96, 34, -12, 12 },	/* Toy Touch's: her reaching paw on that game's drawing */
+} ;
+static const SFA_BOXES fel_boxes[] = { { 0, 1, 2, 0 }, { 3, 1, 2, 0 } } ;
+static const SFA_F fel_charge[] = { { 0, 3, 0, 0, 0 }, { 1, 2, 0, 0, 0 }, { 2, 3, 0, 0, 0 } } ;
+static const SFA_F fel_charge_end[] = { { 1, 3, 0, 0, 0 }, { 2, 3, 0, 0, 0 }, { 3, 4, 0, 0, 0 } } ;
+static const SFA_F fel_sit[] = { { 4, 4, 0, 0, 0 }, { 5, 4, 0, 0, 0 }, { 6, 5, 0, 0, 0 }, { 7, 5, 0, 0, 0 }, { 8, 5, 0, 0, 0 } } ;
+static const SFA_F fel_toy[] = {
+	{ 9, 2, 0, 0, 0 }, { 10, 4, 0, 0, 0 }, { 11, 2, 0, 0, 0 }, { 12, 3, 0, 0, 1 }, { 13, 2, 0, 0, 0 | SFA_REC },
+	{ 14, 4, 0, 0, 0 | SFA_REC }, { 15, 8, 0, 0, 0 | SFA_REC }, { 16, 2, 0, 0, 0 | SFA_REC }, { 17, 3, 0, 0, 0 | SFA_REC },
+} ;
+static const SFA_ANIM fel_sfa[] = {
+	{ Char_Special, 30, 3, 1, fel_charge }, { Char_Special, 31, 3, 2, fel_charge_end },
+	{ Char_Special, 32, 5, 1, fel_sit }, { Char_Special, 33, 9, 8, fel_toy },
+} ;
+
+/* the sounds its frames ask for (cg_se): this game's attack shout on the kicks and the elbow, and on each turn of the
+   spin the sound of Ryu's Tatsumaki's */
+static Uint8 sfa_se( const SFA_ANIM *a, int k )
+{
+	if( a->f == fel_charge || a->f == fel_charge_end || a->f == fel_sit || a->f == fel_toy ) return 0 ;
+	if( a->group == Char_Special ) return a->to == CHUN_CH_SBK_SPIN && !k ? 0x96 : 0 ;
+	if( a->f == ryu_elbow ) return k == 3 ? 3 : 0 ;
+	if( a->f == ken_step ) return k == 5 ? 3 : 0 ;
+	return a->f == chun_flip && k == 2 ? 3 : 0 ;
+}
+
+static FRAME_BOX sfa_fb[8][SFA_FB] ;
+static Uint32 sfa_group[8][2][40] ;
+static Uint8 sfa_buff[8][SFA_FRAMES * 20 + 8 * 4] __attribute__(( aligned( 4 ) )) ;
+
+/* spr: the first of the character's drawings in sfa3_spr.c; fbs and c20, c21: how many its frame boxes and groups have */
+static void sfa_put( PLAYER_WORK *pl_w, int no, const SFA_ANIM *anim, int anims, const SFA_BOXES *box, int boxes, const HIT_BOX *pool, int pooled,
+	int spr, int fbs, int c20, int c21 )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs, *to = sfa_buff[no & 7], *tmpl ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ), *tbl ;
+	FRAME_BOX *fb = sfa_fb[no & 7] ;
+	int i, k, g ;
+
+	if( pl_w->frame_box_tbl != fb ){	/* its frame boxes and the new ones, in a copy */
+		memcpy( fb, pl_w->frame_box_tbl, fbs * sizeof( FRAME_BOX ) ) ;
+		for( i = 0 ; i < pooled ; i ++ ) pl_w->hit_box_tbl[SFA_HB + i] = pool[i] ;
+		for( i = 0 ; i < boxes ; i ++ ){
+			const SFA_BOXES *b = &box[i] ;
+			FRAME_BOX *f = &fb[fbs + i] ;
+
+			*f = fb[0] ;	/* for the box a throw catches */
+			f->catch_box = fb[pl_w->load_type == PL_CHUN_LI ? 57 : 5].catch_box ;
+			f->atck_box = b->atk ? SFA_HB - 1 + b->atk : 0 ;
+			f->atck_box2 = 0 ;
+			f->body_box0 = b->head ? SFA_HB - 1 + b->head : 0 ;
+			f->body_box1 = b->torso ? SFA_HB - 1 + b->torso : 0 ;
+			f->body_box2 = b->legs ? SFA_HB - 1 + b->legs : 0 ;
+			f->body_box3 = 0 ;
+			f->unk_0e = 0 ;
+		}
+		pl_w->frame_box_tbl = fb ;
+	}
+	tbl = ( Uint32 * )( top + dir[20] ) ;
+	if( tbl == sfa_group[no & 7][0] ) return ;	/* already there */
+	tmpl = top + ( ( Uint32 * )( top + dir[7] ) )[2] ;	/* standing HP's frames, for what these leave alone */
+	for( g = 0 ; g < 2 ; g ++ ){
+		int group = g ? Char_Special : 20, count = g ? c21 : c20 ;
+
+		if( !count ) continue ;
+		tbl = ( Uint32 * )( top + dir[group] ) ;
+		for( i = 0 ; i < count ; i ++ ) sfa_group[no & 7][g][i] = tbl[i] ;
+	}
+	for( i = 0 ; i < anims ; i ++ ){
+		const SFA_ANIM *a = &anim[i] ;
+		Uint8 *first = to ;
+
+		sfa_group[no & 7][a->group == Char_Special][a->to] = ( Uint32 )( to - top ) ;
+		for( k = 0 ; k < a->cnt ; k ++, to += 20 ){
+			memcpy( to, tmpl + ( a->f[k].box & SFA_REC ? 3 * 20 : 0 ), 20 ) ;
+			to[0] = a->f[k].dx ;
+			to[1] = a->f[k].mark ;
+			to[2] = a->f[k].ctr ;
+			to[3] = k == a->cnt - 1 ? END_OF_DATA : 0 ;
+			*( Sint32 * )&to[4] = spr + a->f[k].spr ;
+			to[11] = to[12] = to[14] = to[15] = 0 ;
+			to[12] = sfa_se( a, k ) ;
+			*( Uint16 * )&to[18] = ( Uint16 )( fbs + ( a->f[k].box & ~SFA_REC ) ) ;
+		}
+		*( Uint32 * )to = ( Uint32 )( first + a->loop * 20 - top ) ;
+		to += 4 ;
+	}
+	dir[20] = ( Uint32 )( ( Uint8 * )sfa_group[no & 7][0] - top ) ;
+	if( c21 ) dir[Char_Special] = ( Uint32 )( ( Uint8 * )sfa_group[no & 7][1] - top ) ;
+}
+
+/* a new row: a copy of another with its own damage */
+static void sfa_row( PLAYER_WORK *pl_w, int to, int from, int dmg )
+{
+	Uint8 *row = ( Uint8 * )&pl_w->hit_data_tbl[to] ;
+
+	memcpy( row, &pl_w->hit_data_tbl[from], 28 ) ;
+	row[R_DAMAGE] = ( Uint8 )dmg ;
+}
+
+#ifndef SBK_ON_TYPE
+#define SBK_ON_TYPE	0x80
+#define SBK_ON_VEC	0
+#define SBK_ON_POW	2
+#endif
+/* Spinning Bird Kick's row: Ryu's Tatsumaki's on the ground, for the air too */
+static const Uint8 sbk_row[28] = {
+	16, 0x81, 0x10, 0x30, 0, 10, 0x1e, 0, 0x1c, 10, 0x80, 3, 0x0c, 0x0c, 0, 0x5a, 0, 0, 0, 1, 0, 0, 0, 0x1e, 0, 6, 0, 0
+} ;
+
+extern void *sfa3_sprite( int no, void *spr_adrs ) ;	/* the port's (sfa3_spr.c) */
+
+/*==============================================================*/
+/* the elbow and the step kick, under way: the second hit, and the steps forward */
+void mod_sfa_move( PLAYER_WORK *pl_w )
+{
+	Float spd ;
+
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	if( pl_w->cg_type == SFA_HIT ){
+		pl_w->cg_type = 0 ;
+		pl_w->atck_no ++ ;
+		HIT_RESET( pl_w ) ;
+	}
+	spd = DOT_X( ( Float )( Uint8 )pl_w->cg_prm ) ;
+	pl_w->pos.x += pl_w->pl_dir ? spd : -spd ;
+}
+
+/*==============================================================*/
+static void fel_sfa_set( PLAYER_WORK *pl_w, int no )
+{
+	if( !mod_ultimate( PL_FELICIA ) ) return ;
+	sfa_put( pl_w, no, fel_sfa, sizeof( fel_sfa ) / sizeof( fel_sfa[0] ), fel_boxes, 2, fel_pool, 3, VSV_TOP, 120, 8, 30 ) ;
+	sfa3_sprite( VSV_TOP, pl_w->spr_adrs ) ;
+}
+
+static void zan_sfa_set( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *jhp = ( Uint8 * )&pl_w->hit_data_tbl[ATCK_JUMP_HP], *jmk = ( Uint8 * )&pl_w->hit_data_tbl[ATCK_JUMP_MK] ;
+	Uint8 *drop = ( Uint8 * )&pl_w->hit_data_tbl[0x16] ;
+
+	sfa_put( pl_w, no, zan_sfa, sizeof( zan_sfa ) / sizeof( zan_sfa[0] ), zan_boxes, sizeof( zan_boxes ) / sizeof( zan_boxes[0] ), zan_pool, sizeof( zan_pool ) / sizeof( zan_pool[0] ), PL_SPR_SFA + S_ELBOW, 150, 5, 0 ) ;
+	if( !mod_ultimate( PL_ZANGIEF ) ) return ;
+	sfa3_sprite( PL_SPR_SFA + S_ZAN, pl_w->spr_adrs ) ;
+	/* each hits as this game's move most like it does */
+	sfa_row( pl_w, pl01_at_headbutt, ATCK_STAND_HP, ( ( Uint8 * )&pl_w->hit_data_tbl[ATCK_STAND_HP] )[R_DAMAGE] ) ;
+	sfa_row( pl_w, pl01_at_air_hb, 0x13, jhp[R_DAMAGE] ) ;	/* its own air headbutt, as hard as jumping HP */
+	sfa_row( pl_w, pl01_at_knee_mk, 0x16, jmk[R_DAMAGE] > drop[R_DAMAGE] ? jmk[R_DAMAGE] : drop[R_DAMAGE] ) ;
+}
+
+static void dhal_sfa_set( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *f, *row ;
+	int k ;
+
+	sfa_put( pl_w, no, dhal_sfa, sizeof( dhal_sfa ) / sizeof( dhal_sfa[0] ), dhal_boxes, sizeof( dhal_boxes ) / sizeof( dhal_boxes[0] ), dhal_pool, sizeof( dhal_pool ) / sizeof( dhal_pool[0] ), PL_SPR_SFA + S_ELBOW, 150, 19, 0 ) ;
+	if( !mod_ultimate( PL_DHALSIM ) ) return ;
+	sfa3_sprite( PL_SPR_SFA + S_DHAL, pl_w->spr_adrs ) ;
+	/* Yoga Inferno starts with Yoga Tempest's drawings, in its own time */
+	f = armor_frame( pl_w, Char_Super, 0 ) ;
+	for( k = 0 ; k < 5 ; k ++ ) *( Sint32 * )&f[k * 20 + 4] = PL_SPR_SFA + S_DHAL + ( k ? 8 : 7 ) ;
+	sfa_row( pl_w, pl25_at_shock, pl25_at_far_mp, 12 ) ;
+	row = ( Uint8 * )&pl_w->hit_data_tbl[pl25_at_shock] ;
+	row[R_KIND] = ( Uint8 )( ( row[R_KIND] & ~A_LO ) | A_HI ) ;	/* an overhead */
+	/* Yoga Stream: fire that hits as often and for as much as Inferno's, low and without lifting them off it; the last
+	   one a sweep */
+	for( k = 0 ; k < 2 ; k ++ ){
+		const Uint8 *fire = ( const Uint8 * )&pl_w->hit_data_tbl[pl25_at_inferno_1] ;
+		int to = k ? pl25_at_stream_last : pl25_at_stream ;
+
+		sfa_row( pl_w, to, k ? ATCK_CROUCH_HK : ATCK_CROUCH_MP, 3 ) ;	/* each hit 1 less than at first: it is a low */
+		row = ( Uint8 * )&pl_w->hit_data_tbl[to] ;
+		row[R_KIND] = ( Uint8 )( ( fire[R_KIND] & ~A_HI ) | A_LO ) ;	/* low */
+		row[3] = fire[3] ;	/* the burn */
+		row[R_STOP] = 1 ;	/* he doesn't stand still on each hit, as with Inferno's flames */
+		row[R_METER] = 0 ;
+	}
+}
+
+static void ryu_sfa_set( PLAYER_WORK *pl_w, int no )
+{
+	sfa_put( pl_w, no, ryu_sfa, 1, ryu_boxes, sizeof( ryu_boxes ) / sizeof( ryu_boxes[0] ), ryu_pool, sizeof( ryu_pool ) / sizeof( ryu_pool[0] ), PL_SPR_SFA + S_ELBOW, 140, 13, 0 ) ;
+	if( !mod_ultimate( PL_RYU ) ) return ;
+	sfa3_sprite( PL_SPR_SFA + S_ELBOW, pl_w->spr_adrs ) ;
+	sfa_row( pl_w, pl00_at_elbow, ATCK_STAND_MP, 10 ) ;
+	sfa_row( pl_w, pl00_at_elbow + 1, ATCK_STAND_MP, 6 ) ;
+}
+
+static void ken_sfa_set( PLAYER_WORK *pl_w, int no )
+{
+	sfa_put( pl_w, no, ken_sfa, 1, ken_boxes, sizeof( ken_boxes ) / sizeof( ken_boxes[0] ), ken_pool, sizeof( ken_pool ) / sizeof( ken_pool[0] ), PL_SPR_SFA + S_STEP, 108, 10, 0 ) ;
+	if( !mod_ultimate( PL_KEN ) ) return ;
+	sfa3_sprite( PL_SPR_SFA + S_STEP, pl_w->spr_adrs ) ;
+	sfa_row( pl_w, pl27_at_step_kick, ATCK_STAND_HP, 17 ) ;
+}
+
+static void chun_sfa_set( PLAYER_WORK *pl_w, int no )
+{
+	int i ;
+
+	sfa_put( pl_w, no, chun_sfa, sizeof( chun_sfa ) / sizeof( chun_sfa[0] ), chun_boxes, sizeof( chun_boxes ) / sizeof( chun_boxes[0] ), chun_pool, sizeof( chun_pool ) / sizeof( chun_pool[0] ), PL_SPR_SFA + S_FLIP, 120, 15, 30 ) ;
+	if( !mod_ultimate( PL_CHUN_LI ) ) return ;
+	sfa3_sprite( PL_SPR_SFA + S_FLIP, pl_w->spr_adrs ) ;
+	sfa_row( pl_w, pl1b_at_flip, ATCK_STAND_MK, 9 ) ;
+	sfa_row( pl_w, pl1b_at_flip + 1, ATCK_CROUCH_HK, 5 ) ;
+	( ( Uint8 * )&pl_w->hit_data_tbl[pl1b_at_flip + 1] )[R_KIND] &= ( Uint8 )~A_LO ;
+	memcpy( &pl_w->hit_data_tbl[pl1b_at_sbk], sbk_row, 28 ) ;
+	memcpy( &pl_w->hit_data_tbl[pl1b_at_jsbk], sbk_row, 28 ) ;
+	( ( Uint8 * )&pl_w->hit_data_tbl[pl1b_at_jsbk] )[18] = 0x84 ;	/* hit_flag, as Ryu's: the last air hit ends an air combo */
+	for( i = 0 ; i < 2 ; i ++ ){	/* the hits before the last: no knock-down yet */
+		Uint8 *row = ( Uint8 * )&pl_w->hit_data_tbl[i ? pl1b_at_jsbk_on : pl1b_at_sbk_on] ;
+
+		memcpy( row, sbk_row, 28 ) ;
+		row[R_TYPE] = SBK_ON_TYPE ;
+		row[R_VECTOR] = SBK_ON_VEC ;
+		row[R_POWER] = SBK_ON_POW ;
+	}
+}
+
+/****************************************************************/
+/*			Charlie. The faster lengths and higher damage of	*/
+/*			X-Men vs. Street Fighter's, the medium specials,	*/
+/*			Alpha 3's Knee Bazooka (its drawings, from its ROM,	*/
+/*			and its boxes) and Shadow's Final Mission of Marvel	*/
+/*			Super Heroes vs. Street Fighter, out of drawings	*/
+/*			this game has; his moves are in s_pl21.c			*/
+/****************************************************************/
+static const struct { Uint8 no, at, val ; } chl_val[] = {
+	{ 0x37, R_DAMAGE, 10 }, { 0x37, R_POWER, 2 },	/* Somersault Justice's rush: 4, 5 */
+	{ 0x38, R_DAMAGE, 10 },	/* and the rest: 8 */
+	{ 0x39, R_DAMAGE, 7 },	/* Crossfire Blitz's dash: 1 */
+} ;
+static const struct {
+	Uint8	group, no, startup, recovery ;
+} chl_time[] = {
+	{ Char_Stand_P, 0, 3, 0 }, { Char_Stand_P, 1, 5, 0 }, { Char_Stand_P, 2, 7, 0 },
+	{ Char_Stand_K, 0, 0, 10 }, { Char_Stand_K, 1, 7, 0 }, { Char_Stand_K, 2, 8, 18 },
+	{ Char_Crouch_P, 0, 3, 4 }, { Char_Crouch_P, 1, 0, 9 }, { Char_Crouch_P, 2, 7, 14 },
+	{ Char_Crouch_K, 0, 3, 5 }, { Char_Crouch_K, 1, 5, 14 }, { Char_Crouch_K, 2, 7, 0 },
+} ;
+/* Knee Bazooka's hit record: the one Guile's knee has in this game */
+static const Uint8 chl_knee[28] = {
+	0x0d, 0x00, 0x00, 0xb0, 0x04, 0x0a, 0x10, 0x00, 0x1a, 0x08, 0x60, 0x00, 0x08, 0x0a, 0x00, 0x14, 0x13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x13 } ;
+/* Final Mission's own lunge, out of his frames: the ones Shadow's has, the lunge's start cut shorter. dx: dots of that game a frame, forward; mark 1: the freeze starts */
+static const struct { Uint8 group, no, frame, ctr, dx, mark, end ; } chl_fm_f[] = {
+	{ 2, 0, 0, 3, 0, 0, 0 }, { 2, 0, 0, 6, 0, 1, 0 }, { 2, 0, 2, 4, 18, 0, 0 },	/* faster than that game's start-up */
+	{ Char_Crouch_P, 2, 0, 4, 4, 0, 0 }, { Char_Crouch_P, 2, 1, 2, 0, 0, 0 }, { Char_Crouch_P, 2, 2, 6, 0, 0, 0 },
+	{ Char_Crouch_P, 2, 3, 6, 0, 0, 0 }, { Char_Crouch_P, 2, 4, 4, 0, 0, 0 }, { Char_Crouch_P, 2, 5, 6, 0, 0, 0 },
+	{ Char_Crouch_P, 2, 6, 4, 0, 0, 1 },
+} ;
+#define CHL_FM		( sizeof( chl_fm_f ) / sizeof( chl_fm_f[0] ) )
+static Uint8 chl_fm_buff[8][CHL_FM * 20 + 2 * 4] __attribute__(( aligned( 4 ) )) ;
+
+static void chl_fm_put( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs, *to = chl_fm_buff[no & 7], *first = to ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ), *group = sfa_group[no & 7][0] ;
+	int i, anim = CH21_EXT_FM ;
+
+	if( ( Uint32 * )( top + dir[20] ) != group ) return ;	/* it follows Knee Bazooka's */
+	for( i = 0 ; i < ( int )CHL_FM ; i ++, to += 20 ){
+		Uint32 *tbl = ( Uint32 * )( top + dir[chl_fm_f[i].group] ) ;
+
+		memcpy( to, top + tbl[chl_fm_f[i].no] + chl_fm_f[i].frame * 20, 20 ) ;
+		to[0] = chl_fm_f[i].dx ;
+		to[1] = chl_fm_f[i].mark ;
+		to[2] = chl_fm_f[i].ctr ;
+		to[3] = chl_fm_f[i].end ? END_OF_DATA : 0 ;
+		if( chl_fm_f[i].end ){
+			*( Uint32 * )( to + 20 ) = ( Uint32 )( to - top ) ;
+			group[anim ++] = ( Uint32 )( first - top ) ;
+			to += 4 ;
+			first = to + 20 ;
+		}
+	}
+}
+
+static void chl_set( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ), *tbl ;
+	unsigned i ;
+
+	sfa_put( pl_w, no, charlie_sfa, 2, charlie_boxes, sizeof( charlie_boxes ) / sizeof( charlie_boxes[0] ), charlie_pool, sizeof( charlie_pool ) / sizeof( charlie_pool[0] ), PL_SPR_SFA + S_KNEE, 104, 10, 0 ) ;
+	if( !mod_ultimate( PL_CHARLIE ) ) return ;
+	sfa3_sprite( PL_SPR_SFA + S_KNEE, pl_w->spr_adrs ) ;
+	for( i = 0 ; i < sizeof( chl_time ) / sizeof( chl_time[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + dir[chl_time[i].group] ) ;
+		box_retime( pl_w, top + tbl[chl_time[i].no], chl_time[i].startup, chl_time[i].recovery ) ;
+	}
+	for( i = 0 ; i < sizeof( chl_val ) / sizeof( chl_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[chl_val[i].no] )[chl_val[i].at] = chl_val[i].val ;
+	/* medium Somersault Shell and Moonsault Slash: the heavy's record with the damage halfway */
+	chl_fm_put( pl_w, no ) ;
+	sfa_row( pl_w, pl21_at_mission, ATCK_CROUCH_HP, 12 ) ;	/* Final Mission: the lunge, each spark and the blast, 63 shown in all, as in that game */
+	sfa_row( pl_w, pl21_at_mission_end, pl21_at_throw_k, 42 ) ;
+	( ( Uint8 * )&pl_w->hit_data_tbl[pl21_at_mission_end] )[0x12] |= NO_SCALE ;	/* the sparks before it mustn't shrink it */
+	sfa_row( pl_w, pl21_at_mission_spark, pl21_at_throw_k_hit, 2 ) ;
+	sfa_row( pl_w, pl21_at_smr_med, 0x35, 14 ) ;	/* light 18, heavy 10 */
+	sfa_row( pl_w, pl21_at_moonsault_med, 72, 19 ) ;	/* light 18, heavy 20 */
+	memcpy( &pl_w->hit_data_tbl[pl21_at_knee], chl_knee, 28 ) ;
+}
+
 /****************************************************************/
 /*			A player's data was loaded							*/
 /****************************************************************/
@@ -3075,6 +3834,7 @@ static void dan_set( PLAYER_WORK *pl_w, int no )
 /*			Omega Red. The most damage and the least			*/
 /*			knockback of Marvel Super Heroes vs. Street			*/
 /*			Fighter and MvC2									*/
+
 /****************************************************************/
 static const struct { Uint8 no, at, val ; } omega_val[] = {
 	{ 0x00, R_DAMAGE, 5 }, { 0x03, R_DAMAGE, 5 }, { 0x04, R_DAMAGE, 8 },	/* standing LP, LK, MK: 4, 4, 7 */
@@ -3241,8 +4001,1099 @@ static void shu_set( PLAYER_WORK *pl_w )
 	for( i = 0 ; i < sizeof( shu_val ) / sizeof( shu_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[shu_val[i].no] )[shu_val[i].at] = shu_val[i].val ;
 }
 
+/*==============================================================*/
+/*			Blackheart. The higher damage of Marvel Super		*/
+/*			Heroes vs. Street Fighter, the medium Dark			*/
+/*			Thunder's drawings, straight ahead, and the row of	*/
+/*			Mephisto's grab; his moves are in s_pl35.c			*/
+/*==============================================================*/
+static const struct { Uint8 no, at, val ; } blk_val[] = {
+	{ 0x02, R_DAMAGE, 15 }, { pl35_at_fiend_hp, R_DAMAGE, 4 },	/* standing HP: 2, each fiend 3 */
+	{ 0x04, R_DAMAGE, 10 },	/* standing MK: 9 */
+	{ 0x05, R_DAMAGE, 10 },	/* standing HK: 4 */
+	{ 0x07, R_DAMAGE, 10 },	/* crouching MP: 9 */
+	{ 0x08, R_DAMAGE, 13 }, { pl35_at_fiend_chp, R_DAMAGE, 4 },	/* crouching HP: 4, each fiend 3 */
+	{ pl35_at_fiend_chk, R_DAMAGE, 15 },	/* crouching HK's fiend: 4 */
+	{ pl35_at_fiend_jhp, R_DAMAGE, 4 },	/* jumping HP's fiends: 3 */
+	{ pl35_at_inferno_counter, R_DAMAGE, 12 }, { pl35_at_inferno, R_DAMAGE, 12 }, { pl35_at_inferno_assist, R_DAMAGE, 12 },	/* 10 */
+} ;
+
+/* the grab's end: that game's row, 40 there, in this game's form */
+static const Uint8 blk_grab[28] = { 70, 2, 0x60, 0x02, 0, 8, 0, 15, 0x19, 4, 0x80, 0, 0x0c, 0x0d } ;
+
+static Uint32 blk_buff[8][( 18 * 20 + 8 ) / 4] ;	/* the medium Dark Thunder's animations */
+
+static void blk_set( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *tbl ;
+	Uint8 *fr = ( Uint8 * )blk_buff[no & 7] ;
+	unsigned i ;
+
+	if( !mod_ultimate( PL_BLACKHEART ) ) return ;
+	/* the animations 4 and 7 are the medium's, but in this game they are the heavy's 5 and 8, the same data. They get a
+	   copy of it with their own drawings, which are left over here. The bolt's far
+	   part ends with 7 at every strength: that is only right with these, as this game's is the heavy's */
+	tbl = ( Uint32 * )( top + pl_w->char_ofs ) ;
+	tbl = ( Uint32 * )( top + tbl[Char_Special] ) ;
+
+	memcpy( fr, top + tbl[5], 14 * 20 + 4 ) ;	/* and the word after the last frame: where it goes on from */
+	memcpy( fr + 14 * 20 + 4, top + tbl[8], 4 * 20 + 4 ) ;
+	for( i = 0 ; i < 14 ; i ++ ){
+		*( Sint32 * )&fr[i * 20 + 4] = 807 + i ;
+		fr[i * 20 + 18] = i < 2 ? 64 : i < 4 ? 70 : i < 6 ? 71 : 72 ;	/* the boxes */
+	}
+	if( *( Uint32 * )&fr[14 * 20] >= tbl[5] && *( Uint32 * )&fr[14 * 20] < tbl[5] + 14 * 20 ) *( Uint32 * )&fr[14 * 20] += ( Uint32 )( fr - ( top + tbl[5] ) ) ;	/* in the copy itself */
+	tbl[4] = ( Uint32 )( fr - top ) ;
+	fr += 14 * 20 + 4 ;
+	for( i = 0 ; i < 4 ; i ++ ) *( Sint32 * )&fr[i * 20 + 4] = 821 + i ;
+	*( Uint32 * )&fr[4 * 20] = ( Uint32 )( fr + 3 * 20 - top ) ;	/* it goes on from the heavy's first drawing, which showed at the end */
+	tbl[7] = ( Uint32 )( fr - top ) ;
+	sfa3_sprite( PL35_SPR_HEAD, pl_w->spr_adrs ) ;	/* the drawings of the grab are read now, not in the fight */
+	memcpy( &pl_w->hit_data_tbl[pl35_at_mephisto], blk_grab, 28 ) ;
+	for( i = 0 ; i < sizeof( blk_val ) / sizeof( blk_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[blk_val[i].no] )[blk_val[i].at] = blk_val[i].val ;
+}
+
+/*==============================================================*/
+/*			Storm. The numbers of X-Men vs. Street Fighter		*/
+/*			where they are better; her moves are in s_pl2a.c	*/
+/*==============================================================*/
+static const struct { Uint8 no, at, val ; } sto_val[] = {
+	{ 0x02, R_STOP, 10 }, { 0x05, R_STOP, 10 },	/* standing HP and HK; was 12 */
+	{ 0x0e, R_STOP, 10 }, { 0x11, R_STOP, 10 },	/* jumping HP and HK; was 11, 12 */
+	{ 0x30, R_DAMAGE, 6 }, { 0x31, R_DAMAGE, 7 }, { 0x32, R_DAMAGE, 8 },	/* Typhoon: 5, 6, 7 */
+	{ 0x5b, R_DAMAGE, 6 },	/* Double Typhoon: 5 */
+} ;
+
+static const struct { Uint8 group, no, startup, recovery ; } sto_time[] = {
+	{ 7, 1, 6, 9 },		/* standing MP */
+	{ 8, 1, 0, 7 },		/* standing MK */
+	{ 9, 0, 3, 5 }, { 9, 1, 5, 0 },		/* crouching LP, MP */
+	{ 10, 0, 3, 4 }, { 10, 1, 6, 0 }, { 10, 2, 0, 8 },	/* crouching LK, MK, HK */
+} ;
+
+static void sto_set( PLAYER_WORK *pl_w )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ), *tbl ;
+	unsigned i ;
+
+	if( !mod_ultimate( PL_STORM ) ) return ;
+	for( i = 0 ; i < sizeof( sto_val ) / sizeof( sto_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[sto_val[i].no] )[sto_val[i].at] = sto_val[i].val ;
+	for( i = 0 ; i < sizeof( sto_time ) / sizeof( sto_time[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + dir[sto_time[i].group] ) ;
+		box_retime( pl_w, top + tbl[sto_time[i].no], sto_time[i].startup, sto_time[i].recovery ) ;
+	}
+}
+
+/*==============================================================*/
+/*			Sabretooth. The numbers of X-Men vs. Street			*/
+/*			Fighter where they are better, and its quicker		*/
+/*			ground normals. Air normals and the launcher keep	*/
+/*			this game's knockback								*/
+/*==============================================================*/
+static const struct { Uint8 no, at, val ; } sab_val[] = {
+	{ 0x00, R_DAMAGE, 5 }, { 0x19, R_DAMAGE, 5 },	/* standing LP, both hits: 3, 2 */
+	{ 0x01, R_DAMAGE, 10 },	/* standing MP: 7 */
+	{ 0x1a, R_DAMAGE, 7 },	/* standing HP's second hit: 4 */
+	{ 0x03, R_DAMAGE, 5 }, { 0x04, R_DAMAGE, 10 }, { 0x05, R_DAMAGE, 14 },	/* standing LK, MK, HK: 4, 7, 13 */
+	{ 0x06, R_DAMAGE, 5 }, { 0x07, R_DAMAGE, 10 }, { 0x08, R_DAMAGE, 14 }, { 0x0a, R_DAMAGE, 8 },	/* crouching LP, MP, HP, MK: 4, 7, 12, 7 */
+	{ 0x12, R_DAMAGE, 14 },	/* the launcher: 13 */
+	{ 0x01, R_STOP, 10 }, { 0x02, R_STOP, 10 }, { 0x04, R_STOP, 10 }, { 0x05, R_STOP, 10 }, { 0x07, R_STOP, 10 },
+	{ 0x08, R_STOP, 10 }, { 0x0a, R_STOP, 10 }, { 0x0b, R_STOP, 10 }, { 0x0e, R_STOP, 10 }, { 0x11, R_STOP, 10 }, { 0x1a, R_STOP, 10 },	/* 11, 12 */
+	{ 0x02, R_GUARD_TIME, 18 }, { 0x0e, R_GUARD_TIME, 18 },	/* the HPs' block stun */
+	{ 0x03, R_POWER, 2 }, { 0x04, R_POWER, 3 }, { 0x05, R_POWER, 4 },	/* standing kicks' knockback: 4, 4, 8 */
+	{ 0x20, R_DAMAGE, 15 }, { 0x21, R_DAMAGE, 24 },	/* ground throw's toss (24 with the three slams) and air throw: 7, 16 */
+	{ 0x30, R_DAMAGE, 20 }, { 0x31, R_DAMAGE, 20 },	/* Berserker Claw: 16, 18 */
+	{ 0x34, R_DAMAGE, 28 },	/* Wild Fang's catch: 15 */
+	{ 0x35, R_DAMAGE, 12 }, { 0x36, R_DAMAGE, 12 }, { 0x37, R_DAMAGE, 12 },	/* Berserker Claw X's rushes: 8 */
+	{ 0x41, R_DAMAGE, 20 },	/* Weapon X Rush's last blow: 15 */
+} ;
+
+static const struct { Uint8 group, no, startup, recovery ; } sab_time[] = {
+	{ 8, 1, 7, 16 }, { 8, 2, 8, 22 },	/* standing MK, HK */
+	{ 9, 1, 8, 0 }, { 9, 2, 7, 0 },		/* crouching MP, HP */
+	{ 10, 0, 0, 10 }, { 10, 1, 7, 17 },	/* crouching LK, MK */
+} ;
+
+static void sab_set( PLAYER_WORK *pl_w )
+{
+	Uint8 *row ;
+	unsigned i ;
+
+	if( !mod_ultimate( PL_SABRETOOTH ) ) return ;
+	for( i = 0 ; i < sizeof( sab_val ) / sizeof( sab_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[sab_val[i].no] )[sab_val[i].at] = sab_val[i].val ;
+	/* the medium Berserker Claw's row: the light's, its hit stop and push between the light's and heavy's */
+	row = ( Uint8 * )&pl_w->hit_data_tbl[pl2b_at_berserk_m] ;
+	memcpy( row, &pl_w->hit_data_tbl[0x30], 28 ) ;
+	row[R_STOP] = 13 ;
+	row[R_POWER] = 9 ;
+	for( i = 0 ; i < sizeof( sab_time ) / sizeof( sab_time[0] ) ; i ++ ) box_retime( pl_w, armor_frame( pl_w, sab_time[i].group, sab_time[i].no ), sab_time[i].startup, sab_time[i].recovery ) ;
+}
+
+/*==============================================================*/
+/*			Magneto. The numbers of X-Men vs. Street Fighter	*/
+/*			where they are better; his moves are in s_pl2c.c	*/
+/*==============================================================*/
+static const struct { Uint8 no, at, val ; } mag_val[] = {
+	{ 0x01, R_DAMAGE, 11 }, { 0x07, R_DAMAGE, 11 },	/* standing and crouching MP (and MP's small shot): 7 */
+	{ 0x04, R_DAMAGE, 11 }, { 0x0a, R_DAMAGE, 11 },	/* standing and crouching MK: 7 */
+	{ 0x02, R_DAMAGE, 14 }, { 0x08, R_DAMAGE, 14 },	/* standing and crouching HP: 13 */
+	{ 0x05, R_DAMAGE, 10 }, { pl2c_at_stand_hk_2, R_DAMAGE, 8 },	/* standing HK, each hit: 9, 4 */
+	{ 0x22, R_DAMAGE, 24 }, { 0x23, R_DAMAGE, 22 }, { 0x24, R_DAMAGE, 24 },	/* the kick throw, by the stick: 16 */
+	{ pl2c_at_grav_free, R_DAMAGE, 10 },	/* Hyper Grav's release: 8 */
+	{ 0x3c, R_DAMAGE, 18 },	/* the Forcefield's strike: 16 */
+	{ 0x30, R_DAMAGE, 18 }, { 0x31, R_DAMAGE, 20 }, { 0x32, R_DAMAGE, 22 },	/* EM Disruptor: 14, 16, 18 */
+	{ 0x36, R_DAMAGE, 16 }, { 0x37, R_DAMAGE, 17 }, { 0x38, R_DAMAGE, 18 },	/* Magnetic Blast: 14 each */
+	{ pl2c_at_shock, R_DAMAGE, 9 },	/* Magnetic Shockwave: 7 */
+	{ pl2c_at_tempest, R_DAMAGE, 6 },	/* Magnetic Tempest's every fourth spark: 3, the others 6 */
+} ;
+
+static const struct { Uint8 group, no, startup, recovery ; } mag_time[] = {
+	{ 8, 1, 0, 14 },		/* standing MK */
+	{ 10, 1, 0, 15 },		/* crouching MK */
+} ;
+
+static void mag_set( PLAYER_WORK *pl_w )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ), *tbl ;
+	unsigned i ;
+
+	if( !mod_ultimate( PL_MAGNETO ) ) return ;
+	for( i = 0 ; i < sizeof( mag_val ) / sizeof( mag_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[mag_val[i].no] )[mag_val[i].at] = mag_val[i].val ;
+	for( i = 0 ; i < sizeof( mag_time ) / sizeof( mag_time[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + dir[mag_time[i].group] ) ;
+		box_retime( pl_w, top + tbl[mag_time[i].no], mag_time[i].startup, mag_time[i].recovery ) ;
+	}
+}
+
+/*==============================================================*/
+/*			Juggernaut. X-Men vs. Street Fighter's numbers where	*/
+/*			they are better, its command grab, and its medium		*/
+/*			specials, which this game still has most of. His moves	*/
+/*			are in s_pl29.c										*/
+/*==============================================================*/
+static const struct { Uint8 no, at, val ; } jug_val[] = {
+	{ 0x00, R_DAMAGE, 10 }, { 0x03, R_DAMAGE, 10 }, { 0x06, R_DAMAGE, 10 },	/* light punches and standing LK: 7 */
+	{ 0x09, R_DAMAGE, 8 },	/* crouching LK: 7 */
+	{ 0x01, R_DAMAGE, 12 }, { 0x04, R_DAMAGE, 12 },	/* standing MP and MK: 10 */
+	{ 0x02, R_DAMAGE, 18 }, { 0x05, R_DAMAGE, 18 },	/* standing HP and HK: 17 */
+	{ pl29_at_crouch_mp_2, R_DAMAGE, 7 },	/* 3 */
+	{ pl29_at_throw_k, R_DAMAGE, 20 },	/* 16 */
+	{ pl29_at_throw_p_hit, R_DAMAGE, 7 },	/* 3, twice */
+	{ pl29_at_air_throw, R_DAMAGE, 18 },	/* 16 */
+	{ pl29_at_quake, R_DAMAGE, 12 }, { 0x37, R_DAMAGE, 5 },	/* Earthquake Punch 8, its heavy rocks 4 */
+} ;
+
+#define JUG_FB		160		/* frame boxes, his and the two added */
+#define JUG_GRAB_BOX	223		/* a free box of hit_box_tbl */
+static Uint32 jug_group[8][7] ;
+static Uint8 jug_buff[8][( 3 + 3 + 16 ) * 20 + 5 * 4] __attribute__(( aligned( 4 ) )) ;
+static FRAME_BOX jug_fb[8][JUG_FB] ;
+
+/* a frame as fr, with another drawing, length and box */
+#define JUG_GRUNT	4			/* cg_se: one of his attack voices */
+#define JUG_SWING	( 0x80 + SE_SWING_H )
+
+static Uint8 *jug_frame( Uint8 *to, const Uint8 *fr, int ctr, int spr, int box )
+{
+	memcpy( to, fr, 20 ) ;
+	to[0] = to[1] = 0 ;
+	to[2] = ( Uint8 )ctr ;
+	to[3] = 0 ;
+	to[12] = 0 ;	/* no sound asked for (cg_se) */
+	*( Sint32 * )( to + 4 ) = spr ;
+	*( Uint16 * )( to + 16 ) = 0 ;
+	*( Uint16 * )( to + 18 ) = ( Uint16 )box ;
+	return to + 20 ;
+}
+
+static Uint8 *jug_end( Uint8 *to, const Uint8 *top, const Uint8 *back )
+{
+	to[-20 + 3] = 0x80 ;
+	*( Uint32 * )to = ( Uint32 )( back - top ) ;
+	return to + 4 ;
+}
+
+/* where he holds each character through the grab. Those who weren't in the older game have no places for it here:
+   each takes those of the one whose place in his throws is nearest */
+static void jug_grips( PLAYER_WORK *pl_w )
+{
+	static const Uint8 need[] = { 0x18, 0x19, 0x1a, 0x1b, 0x1c, 0x1d, 0x1e, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f } ;
+	CATCH_POS *a, *b ;
+	int v, d, best, far, dx, dy ;
+	unsigned i ;
+
+	for( v = 0 ; v < 59 ; v ++ ){
+		for( i = 0 ; i < sizeof( need ) ; i ++ ){
+			a = &pl_w->catch_pos_tbl[v][need[i]] ;
+			if( a->x || a->y || a->no ) continue ;
+			best = -1 ;
+			far = 0x7fffffff ;
+			for( d = 0 ; d < 59 ; d ++ ){
+				b = &pl_w->catch_pos_tbl[d][need[i]] ;
+				if( d == v || !( b->x || b->y || b->no ) || !pl_w->catch_pos_tbl[d][0x47].x || !pl_w->catch_pos_tbl[d][0x1b].x ) continue ;
+				dx = pl_w->catch_pos_tbl[d][0x44].x - pl_w->catch_pos_tbl[v][0x44].x ;
+				dy = pl_w->catch_pos_tbl[d][0x44].y - pl_w->catch_pos_tbl[v][0x44].y ;
+				if( dx * dx + dy * dy < far ){
+					far = dx * dx + dy * dy ;
+					best = d ;
+				}
+			}
+			if( best >= 0 ) *a = pl_w->catch_pos_tbl[best][need[i]] ;
+		}
+	}
+}
+
+static void jug_set( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint8 *to = jug_buff[no & 7], *start, *fr, *tmpl ;
+	Uint32 *group = jug_group[no & 7] ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ) ;
+	Uint32 *cat = ( Uint32 * )( top + dir[Char_Catch] ) ;
+	Uint32 *sp = ( Uint32 * )( top + dir[Char_Special] ) ;
+	static const Uint8 quake_m[7] = { 3, 10, 2, 3, 4, 2, 2 }, punch_m[5] = { 1, 8, 2, 1, 7 } ;
+	static const int crack[3] = { 246, PL29_SPR_CRACK_M, PL29_SPR_CRACK_W } ;
+	HIT_BOX grab = { -18, 49, -59, 61 } ;	/* that game's */
+	FRAME_BOX *fb ;
+	Uint8 *row ;
+	int i, stand, boxes ;
+
+	if( !mod_ultimate( PL_JUGGERNAUT ) ) return ;
+
+	/* the frame boxes, with the grab's throw box, and crouching HP's last body with its attack box kept out */
+	boxes = ( int )( ( FRAME_BOX * )pl_w->hit_box_tbl - pl_w->frame_box_tbl ) ;
+	if( boxes <= 0 || boxes > JUG_FB - 2 ) return ;
+	stand = *( Uint16 * )( top + ( ( Uint32 * )( top + dir[Char_Stand] ) )[0] + 18 ) ;
+	fr = top + ( ( Uint32 * )( top + dir[Char_Crouch_P] ) )[2] ;
+	fb = jug_fb[no & 7] ;
+	memcpy( fb, pl_w->frame_box_tbl, boxes * sizeof( FRAME_BOX ) ) ;
+	fb[boxes] = fb[stand] ;
+	fb[boxes].atck_box = 0 ;
+	fb[boxes].atck_box2 = ( Sint16 )( 0x8000 | JUG_GRAB_BOX ) ;
+	fb[boxes + 1] = fb[*( Uint16 * )( fr + 6 * 20 + 18 )] ;
+	fb[boxes + 1].atck_box = fb[*( Uint16 * )( fr + 5 * 20 + 18 )].atck_box ;
+	pl_w->hit_box_tbl[JUG_GRAB_BOX] = grab ;
+	pl_w->frame_box_tbl = fb ;
+	*( Uint16 * )( fr + 6 * 20 + 18 ) = ( Uint16 )( boxes + 1 ) ;
+
+	/* Char_Catch with the grab's miss and the cracks after the throws */
+	memcpy( group, cat, 3 * 4 ) ;
+	tmpl = top + cat[0] ;
+	start = to ;
+	to = jug_frame( to, tmpl, 2, PL29_SPR_HAND, stand ) ;
+	to = jug_frame( to, tmpl, 12, PL29_SPR_HAND, boxes ) ;
+	to[-20 + 1] = 1 ;	/* cg_type: the hand can catch */
+	to[-40 + 12] = JUG_GRUNT ;
+	to[-20 + 12] = JUG_SWING ;
+	to = jug_frame( to, tmpl, 8, 209, stand ) ;
+	to = jug_end( to, top, start ) ;
+	group[pl29_ch_grab_miss] = ( Uint32 )( start - top ) ;
+	for( i = 0 ; i < 3 ; i ++ ){
+		start = to ;
+		to = jug_frame( to, tmpl, 96, crack[i], 0 ) ;
+		to = jug_end( to, top, start ) ;
+		group[pl29_ch_crack + i] = ( Uint32 )( start - top ) ;
+	}
+	dir[Char_Catch] = ( Uint32 )( ( Uint8 * )group - top ) ;
+
+	/* the hit, as that game plays it: the victim is up in his fist from the first frame. The drawing of its laugh
+	   is in place of this game's 21 */
+	{
+		const Uint8 *hit = top + sp[pl29_ch_grab_hit] ;
+
+		start = to ;
+		memcpy( to, hit, 38 * 20 ) ;
+		to[12] = 23 ;	/* the laugh, this game's voice 23 */
+		/* swings as he turns, lifts his fists, leaps and swings up; a grunt with the last */
+		to[12 * 20 + 12] = to[18 * 20 + 12] = to[25 * 20 + 12] = to[27 * 20 + 12] = to[32 * 20 + 12] = JUG_SWING ;
+		to[34 * 20 + 12] = JUG_GRUNT ;
+		for( i = 0 ; i < 12 ; i ++ )
+			if( *( Sint32 * )( to + i * 20 + 4 ) == 21 ) *( Sint32 * )( to + i * 20 + 4 ) = 218 ;
+		to = jug_end( to + 38 * 20, top, start ) ;
+		sp[pl29_ch_grab_hit] = ( Uint32 )( start - top ) ;
+	}
+
+	/* the medium Earthquake and the start of the medium Punch: animations nothing plays, at that game's lengths; its
+	   end is the heavy's, cut to that game's 57 frames */
+	for( i = 0 ; i < 7 ; i ++ ) ( top + sp[1] )[i * 20 + 2] = quake_m[i] ;
+	for( i = 0 ; i < 5 ; i ++ ) ( top + sp[6] )[i * 20 + 2] = punch_m[i] ;
+	start = to ;
+	fr = top + sp[10] ;
+	memcpy( to, fr, 13 * 20 ) ;
+	to += 13 * 20 ;
+	memcpy( to, fr + 15 * 20, 3 * 20 ) ;
+	to[2] = 8 ;
+	to[20 + 2] = 6 ;
+	to[40 + 2] = 4 ;
+	to += 3 * 20 ;
+	to = jug_end( to, top, start ) ;
+	sp[9] = ( Uint32 )( start - top ) ;
+
+	/* throws: that game's lengths */
+	( top + cat[0] )[6 * 20 + 2] = 8 ;	/* 38 */
+	( top + cat[1] )[10 * 20 + 2] = 3 ;	/* 22 */
+
+	jug_grips( pl_w ) ;
+
+	for( i = 0 ; i < ( int )( sizeof( jug_val ) / sizeof( jug_val[0] ) ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[jug_val[i].no] )[jug_val[i].at] = jug_val[i].val ;
+	/* that game's hit stop on his normals */
+	for( i = 0 ; i <= pl29_at_crouch_mp_2 ; i ++ ){
+		row = ( Uint8 * )&pl_w->hit_data_tbl[i] ;
+		if( ( i < 0x13 || i == pl29_at_crouch_mp_2 ) && row[R_STOP] > 10 ) row[R_STOP] = 10 ;
+	}
+	/* the medium rows: the rocks do 4, and the punch is the heavy's doing 24 */
+	sfa_row( pl_w, 0x36, 0x35, 4 ) ;
+	sfa_row( pl_w, pl29_at_punch_m, 0x32, 24 ) ;
+	sfa3_sprite( PL29_SPR_HAND, pl_w->spr_adrs ) ;	/* the grab's drawings are read now, not in the fight */
+}
+
+/*==============================================================*/
+/*			Cammy. X-Men vs. Street Fighter's numbers where		*/
+/*			they are better and its medium specials' rows,		*/
+/*			which this game left empty. Her moves are in		*/
+/*			s_pl24.c											*/
+/*==============================================================*/
+static const struct { Uint8 no, at, val ; } cam_val[] = {
+	{ 0x20, R_DAMAGE, 22 }, { 0x21, R_DAMAGE, 22 }, { 0x22, R_DAMAGE, 22 },	/* throws: 16 to 18 */
+	{ 0x23, R_DAMAGE, 22 }, { 0x24, R_DAMAGE, 22 }, { 0x25, R_DAMAGE, 22 },
+	{ 0x32, R_DAMAGE, 22 },	/* HK Cannon Spike: 20 */
+	{ 0x33, R_DAMAGE, 16 }, { 0x35, R_DAMAGE, 20 },	/* Spiral Arrow: 14, 16 */
+	{ 0x36, R_DAMAGE, 10 }, { 0x38, R_DAMAGE, 12 },	/* Axle Spin Knuckle: 7, 8 */
+	{ 0x39, R_DAMAGE, 8 }, { 0x3b, R_DAMAGE, 10 },	/* and its second hit */
+	{ 0x3d, R_DAMAGE, 16 }, { 0x3f, R_DAMAGE, 18 },	/* Hooligan's slide: 12, 14 */
+	{ 0x43, R_DAMAGE, 16 }, { 0x45, R_DAMAGE, 20 },	/* Cannon Drill: 14, 16 */
+	{ 0x47, R_DAMAGE, 22 }, { 0x49, R_DAMAGE, 22 },	/* Cannon Strike: 14, 16 */
+	{ 0x40, R_DAMAGE, 8 }, { 0x41, R_DAMAGE, 7 },	/* Spin Drive Smasher: 4, 6 */
+} ;
+
+static const struct { Uint8 group, no, startup, recovery ; } cam_time[] = {
+	{ Char_Stand_K, 0, 3, 4 },		/* standing LK */
+	{ Char_Stand_K, 2, 7, 25 },		/* standing HK */
+	{ Char_Crouch_P, 0, 3, 4 },		/* crouching punches */
+	{ Char_Crouch_P, 1, 5, 8 },
+	{ Char_Crouch_P, 2, 0, 20 },
+	{ Char_Crouch_K, 0, 3, 4 },		/* crouching kicks */
+	{ Char_Crouch_K, 1, 5, 8 },
+	{ Char_Crouch_K, 2, 8, 0 },
+} ;
+
+static void cam_set( PLAYER_WORK *pl_w )
+{
+	unsigned i ;
+
+	if( !mod_ultimate( PL_CAMMY ) ) return ;
+	for( i = 0 ; i < sizeof( cam_val ) / sizeof( cam_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[cam_val[i].no] )[cam_val[i].at] = cam_val[i].val ;
+	for( i = 0 ; i < sizeof( cam_time ) / sizeof( cam_time[0] ) ; i ++ ) box_retime( pl_w, armor_frame( pl_w, cam_time[i].group, cam_time[i].no ), cam_time[i].startup, cam_time[i].recovery ) ;
+	/* the medium rows: the heavy's with the medium's damage */
+	sfa_row( pl_w, 0x31, 0x32, 20 ) ;	/* Cannon Spike */
+	sfa_row( pl_w, 0x34, 0x35, 18 ) ;	/* Spiral Arrow */
+	sfa_row( pl_w, 0x37, 0x38, 11 ) ;	/* Axle Spin Knuckle, both hits */
+	sfa_row( pl_w, 0x3a, 0x3b, 9 ) ;
+	sfa_row( pl_w, 0x3e, 0x3f, 17 ) ;	/* Hooligan's slide */
+	sfa_row( pl_w, 0x44, 0x45, 18 ) ;	/* Cannon Drill */
+	sfa_row( pl_w, 0x48, 0x49, 22 ) ;	/* Cannon Strike */
+	sfa_row( pl_w, 0x27, pl24_at_revenge_spike, 15 ) ;	/* Cannon Revenge's spike */
+}
+
+/*==============================================================*/
+/*			Psylocke. Marvel Super Heroes' start-up where it	*/
+/*			is quicker and its damage on specials and supers;	*/
+/*			normals keep this game's damage. Her moves are in	*/
+/*			s_pl08.c											*/
+/*==============================================================*/
+static const struct { Uint8 no, at, val ; } psy_val[] = {
+	{ 0x3b, R_DAMAGE, 16 }, { 0x3c, R_DAMAGE, 16 }, { 0x3d, R_DAMAGE, 16 }, { 0x3e, R_DAMAGE, 16 }, { 0x3f, R_DAMAGE, 16 },	/* Psy-Blast: 14 */
+	{ 0x40, R_DAMAGE, 10 }, { 0x42, R_DAMAGE, 10 }, { 0x44, R_DAMAGE, 10 }, { 0x45, R_DAMAGE, 10 },	/* Psy-Blade: 7 */
+	{ 0x32, R_DAMAGE, 7 }, { 0x33, R_DAMAGE, 7 }, { 0x34, R_DAMAGE, 7 }, { 0x35, R_DAMAGE, 7 },	/* Psy-Thrust: 5 */
+	{ 0x36, R_DAMAGE, 7 }, { 0x37, R_DAMAGE, 7 }, { 0x38, R_DAMAGE, 7 }, { 0x39, R_DAMAGE, 7 },
+	{ 0x30, R_DAMAGE, 7 }, { 0x58, R_DAMAGE, 7 },	/* Kocho-Gakure's blades: 4 */
+	{ 0x4e, R_DAMAGE, 6 },	/* Psy-Maelstrom's repeated hits: 2 */
+} ;
+
+static const struct { Uint8 group, no, startup, recovery ; } psy_time[] = {
+	{ 7, 0, 3, 0 },		/* standing LP */
+	{ 8, 0, 2, 0 }, { 8, 1, 4, 0 }, { 8, 2, 6, 0 },	/* standing LK, MK, HK */
+	{ 9, 0, 3, 0 }, { 9, 1, 5, 0 },		/* crouching LP, MP */
+} ;
+
+static void psy_set( PLAYER_WORK *pl_w )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ), *tbl ;
+	unsigned i ;
+
+	if( !mod_ultimate( PL_PSYLOCKE ) ) return ;
+	for( i = 0 ; i < sizeof( psy_val ) / sizeof( psy_val[0] ) ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[psy_val[i].no] )[psy_val[i].at] = psy_val[i].val ;
+	for( i = 0 ; i < sizeof( psy_time ) / sizeof( psy_time[0] ) ; i ++ ){
+		tbl = ( Uint32 * )( top + dir[psy_time[i].group] ) ;
+		box_retime( pl_w, top + tbl[psy_time[i].no], psy_time[i].startup, psy_time[i].recovery ) ;
+	}
+}
+
+/*==============================================================*/
+/*			Doctor Doom. Marvel Super Heroes's quicker ground	*/
+/*			normals, by frames to the first hit and after the	*/
+/*			last. Damage stays this game's; his MP and MK		*/
+/*			throws are in s_pl0f.c								*/
+/*==============================================================*/
+static const struct { Uint8 group, no, startup, recovery ; } doom_time[] = {
+	{ 7, 0, 3, 0 }, { 7, 1, 5, 0 }, { 7, 2, 7, 20 },		/* standing LP, MP, HP */
+	{ 8, 0, 0, 8 }, { 8, 1, 5, 20 }, { 8, 2, 11, 0 },		/* standing LK, MK, HK */
+	{ 9, 0, 3, 6 }, { 9, 1, 3, 6 }, { 9, 2, 0, 22 },		/* crouching LP, MP, HP */
+	{ 10, 0, 3, 9 }, { 10, 1, 3, 9 }, { 10, 2, 7, 0 },		/* crouching LK, MK, HK */
+	{ Char_Special, 3, 15, 42 },		/* Photon Shot on the ground */
+} ;
+
+static void doom_set( PLAYER_WORK *pl_w )
+{
+	unsigned i ;
+
+	if( !mod_ultimate( PL_DOOM ) ) return ;
+	for( i = 0 ; i < sizeof( doom_time ) / sizeof( doom_time[0] ) ; i ++ ) box_retime( pl_w, armor_frame( pl_w, doom_time[i].group, doom_time[i].no ), doom_time[i].startup, doom_time[i].recovery ) ;
+}
+
+/*==============================================================*/
+/*			Thanos. The three heavy normals and the Time Gem's	*/
+/*			ring of Marvel Super Heroes that this game left		*/
+/*			out, with that game's lengths and boxes (its		*/
+/*			drawings are sfa3_spr.c's), and its quicker ground	*/
+/*			normals. The moves are in s_pl36.c and shl36_05.c	*/
+/*==============================================================*/
+#define THA_FB	200		/* at most, his own frame_box_tbl and the sets after it */
+#define THA_HB	200		/* free places in his hit_box_tbl */
+#define THA_CNT	15		/* the animations Char_Special has here */
+#define THA_FRAMES	120
+#define THA_END	0x40	/* atck: past the last frame that can hit */
+
+/* that game's boxes: x, width, y, height */
+static const HIT_BOX tha_pool[] = {
+	{ -15, 49, -111, 16 }, { -18, 57, -70, 35 }, { -8, 45, -19, 20 },		/* 1 the rock pillar's body */
+	{ -40, 47, -106, 16 }, { -48, 63, -66, 27 }, { -21, 61, -20, 20 },		/* 4 leaning into it */
+	{ -81, 45, -50, 50 }, { -52, 50, -132, 24 },							/* 7 the pillar */
+	{ -16, 61, -48, 53 }, { -33, 48, -97, 25 },								/* 9 the wave of rock's body */
+	{ -54, 30, -45, 50 }, { -121, 17, -48, 56 }, { -149, 16, -51, 53 },		/* 11 the wave, as it goes out */
+	{ -211, 20, -48, 55 }, { -251, 20, -34, 40 },
+	{ 9, 15, -144, 15 }, { 9, 23, -101, 35 }, { 10, 24, -39, 31 },			/* 16 the wave of fire's body */
+	{ -28, 43, -93, 17 }, { -28, 44, -59, 26 }, { -25, 48, -14, 20 },		/* 19 */
+	{ 0, 26, 6, 21 }, { -9, 23, -28, 29 }, { -43, 32, -59, 61 },			/* 22 the boulder, a flame, the ring */
+} ;
+
+/* the frames' boxes, from the pool: the attack's and three of the body's */
+enum { TB_NONE, TB_PIL, TB_PIL_A1, TB_PIL_A2, TB_PIL_LEAN, TB_WAVE, TB_WAVE_BACK, TB_WAVE_A1, TB_WAVE_A2, TB_WAVE_A3, TB_WAVE_A4, TB_WAVE_A5,
+	TB_FIRE_UP, TB_FIRE_DOWN, TB_ROCK, TB_FLAME, TB_RING, TB_ALL } ;
+static const Uint8 tha_boxes[TB_ALL][4] = {
+	{ 0, 0, 0, 0 },
+	{ 0, 1, 2, 3 }, { 7, 1, 2, 3 }, { 8, 1, 2, 3 }, { 0, 4, 5, 6 },
+	{ 0, 9, 0, 0 }, { 0, 10, 9, 0 }, { 11, 10, 9, 0 }, { 12, 10, 9, 0 }, { 13, 10, 9, 0 }, { 14, 10, 9, 0 }, { 15, 10, 9, 0 },
+	{ 0, 16, 17, 18 }, { 0, 19, 20, 21 },
+	{ 22, 22, 0, 0 }, { 23, 0, 0, 0 }, { 24, 24, 0, 0 },
+} ;
+
+typedef struct {
+	Uint8 spr, ctr, box, atck, prm, type, se ;
+} THA_FRAME ;
+
+#define THA_GRUNT	5
+#define THA_SWING	( 0x80 + SE_SWING_H )
+/* each frame: drawing (from the animation's first), length, boxes, attack flag, cg_prm, cg_type, sound */
+static const THA_FRAME tha_pillar[] = {
+	{ 0, 10, TB_PIL, ATK, 0, 0, THA_SWING }, { 1, 4, TB_PIL, ATK, PL36_ROCK_SE }, { 2, 4, TB_PIL_A1, ATK }, { 3, 5, TB_PIL_A2, ATK }, { 4, 4, TB_PIL_A2, ATK },
+	{ 5, 3, TB_PIL, ATK }, { 6, 5, TB_PIL_LEAN, ATK, 0, PL36_ROCK_SHOT, THA_GRUNT }, { 7, 5, TB_PIL_LEAN, ATK }, { 6, 5, TB_PIL_LEAN, ATK }, { 7, 5, TB_PIL_LEAN, ATK },
+	{ 6, 5, TB_PIL_LEAN, ATK }, { 7, 5, TB_PIL_LEAN, ATK }, { 8, 5, TB_PIL, ATK },
+} ;
+static const THA_FRAME tha_wave[] = {
+	{ 0, 10, TB_WAVE, ATK, 0, 0, THA_SWING }, { 1, 2, TB_WAVE, ATK }, { 2, 6, TB_WAVE_A1, ATK, PL36_ROCK_SE, 0, THA_GRUNT }, { 3, 6, TB_WAVE_A2, ATK, 0, PL36_ROCK_HIT },
+	{ 4, 6, TB_WAVE_A3, ATK, 0, PL36_ROCK_HIT }, { 5, 4, TB_WAVE_A4, ATK, 0, PL36_ROCK_HIT }, { 6, 2, TB_WAVE_BACK, ATK },
+	{ 7, 6, TB_WAVE_A5, ATK, 0, PL36_ROCK_HIT }, { 8, 3, TB_WAVE_BACK, THA_END }, { 9, 3, TB_WAVE_BACK, THA_END }, { 10, 3, TB_WAVE, THA_END },
+	{ 11, 3, TB_WAVE, THA_END }, { 12, 3, TB_WAVE, THA_END }, { 13, 2, TB_WAVE, THA_END }, { 14, 4, TB_WAVE, THA_END },
+} ;
+static const THA_FRAME tha_fire[] = {
+	{ 0, 2, TB_FIRE_UP, ATK, 0, 0, THA_SWING }, { 1, 10, TB_FIRE_UP, ATK }, { 2, 3, TB_FIRE_DOWN, ATK, 0, PL36_ROCK_SHOT, THA_GRUNT }, { 3, 3, TB_FIRE_DOWN, ATK },
+	{ 4, 3, TB_FIRE_DOWN, THA_END }, { 3, 3, TB_FIRE_DOWN, THA_END }, { 4, 3, TB_FIRE_DOWN, THA_END }, { 3, 2, TB_FIRE_DOWN, THA_END }, { 4, 8, TB_FIRE_DOWN, THA_END },
+	{ 5, 2, TB_FIRE_DOWN, THA_END },
+} ;
+static const THA_FRAME tha_boulder[] = {
+	{ 0, 4, TB_ROCK, ATK }, { 1, 4, TB_ROCK, ATK }, { 2, 4, TB_ROCK, ATK }, { 3, 4, TB_ROCK, ATK }, { 4, 4, TB_ROCK, ATK }, { 5, 4, TB_ROCK, ATK }, { 6, 4, TB_ROCK, ATK }, { 7, 4, TB_ROCK, ATK },
+} ;
+static const THA_FRAME tha_flame[] = {
+	{ 0, 1, TB_NONE, ATK }, { 1, 1, TB_NONE, ATK }, { 2, 3, TB_FLAME, ATK, PL36_ROCK_SE }, { 3, 8, TB_NONE, ATK, 0, PL36_ROCK_SHOT }, { 4, 6, TB_NONE, ATK }, { 5, 4, TB_NONE, ATK },
+} ;
+static const THA_FRAME tha_ring[] = {
+	{ 0, 2, TB_NONE, ATK }, { 1, 2, TB_RING, ATK }, { 2, 2, TB_RING, ATK }, { 3, 2, TB_RING, ATK }, { 4, 2, TB_RING, ATK }, { 5, 2, TB_RING, ATK }, { 6, 2, TB_RING, ATK },
+	{ 7, 2, TB_RING, ATK }, { 8, 2, TB_RING, ATK }, { 9, 2, TB_RING, ATK }, { 10, 2, TB_RING, ATK }, { 11, 2, TB_RING, ATK }, { 12, 2, TB_RING, ATK }, { 13, 2, TB_RING, ATK },
+} ;
+static const THA_FRAME tha_ring_far[] = {
+	{ 0, 2, TB_NONE, ATK }, { 1, 2, TB_NONE, ATK }, { 2, 2, TB_NONE, ATK }, { 3, 2, TB_NONE, ATK }, { 4, 2, TB_NONE, ATK }, { 5, 2, TB_NONE, ATK }, { 6, 2, TB_NONE, ATK },
+	{ 7, 2, TB_NONE, ATK }, { 8, 2, TB_NONE, ATK },
+} ;
+static const THA_FRAME tha_ring_end[] = { { 14, 4, TB_NONE, ATK }, { 15, 4, TB_NONE, ATK } } ;
+
+/* in the order of PL36_CH_ROCK on; loop: the frame it goes on from after the last */
+#define THA( f, spr, loop )	{ f, sizeof( f ) / sizeof( f[0] ), loop, spr }
+static const struct { const THA_FRAME *f ; Uint8 cnt, loop ; Uint16 spr ; } tha_anim[] = {
+	THA( tha_pillar, PL36_SPR_PILLAR, 12 ), THA( tha_wave, PL36_SPR_WAVE, 14 ), THA( tha_fire, PL36_SPR_FIRE, 9 ),
+	THA( tha_boulder, PL36_SPR_BOULDER, 0 ), THA( tha_flame, PL36_SPR_FLAME, 5 ),
+	THA( tha_ring, PL36_SPR_RING, 8 ), THA( tha_ring_far, PL36_SPR_RING, 8 ), THA( tha_ring_end, PL36_SPR_RING, 1 ),
+} ;
+#define THA_ANIMS	( ( int )( sizeof( tha_anim ) / sizeof( tha_anim[0] ) ) )
+
+/* that game's rows, in this game's form; they are special moves here, so they do chip damage */
+static const struct { Uint8 no, row[28] ; } tha_rows[] = {
+	{ pl36_at_pillar, { 16, 0x00, 0x10, 0x20, 1, 10, 0x10, 0, 0x1a, 10, 0x80, 2, 0x0c, 0x0b, 0, 50, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0 } },
+	{ pl36_at_rock_wave, { 7, 0x80, 0x10, 0xb0, 1, 6, 0x10, 0, 28, 8, 0x80, 2, 0x0c, 0x07, 8, 50, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0 } },
+	{ pl36_at_flame, { 10, 0x80, 0x10, 0xa2, 1, 10, 0x10, 0, 24, 12, 0x70, 2, 0x0c, 0x0b, 0, 50, 0, 0, 0, 1, 0, 0, 0, 0, 0, 4, 0, 0 } },
+} ;
+
+static const struct { Uint8 group, no, startup, recovery ; } tha_time[] = {
+	{ Char_Stand_P, 1, 9, 0 },		/* standing MP: 11 */
+	{ Char_Stand_P, 2, 15, 0 },		/* standing HP: 18 */
+	{ Char_Stand_K, 0, 0, 10 },		/* standing LK's recovery: 12 */
+	{ Char_Crouch_P, 0, 0, 8 },		/* crouching LP's: 15 */
+	{ Char_Crouch_P, 1, 7, 0 },		/* crouching MP: 8 */
+	{ Char_Crouch_K, 0, 0, 8 },		/* crouching LK's: 12 */
+	{ Char_Crouch_K, 1, 0, 16 },	/* crouching MK's: 17 */
+} ;
+
+static FRAME_BOX tha_fb[8][THA_FB] ;
+static Uint32 tha_group[8][THA_CNT + 8] ;
+static Uint8 tha_buff[8][THA_FRAMES * 20 + 8 * 4] __attribute__(( aligned( 4 ) )) ;
+
+static void tha_set( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs, *to = tha_buff[no & 7], *tmpl, *first ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ), *tbl = ( Uint32 * )( top + dir[Char_Special] ), *group = tha_group[no & 7] ;
+	FRAME_BOX *fb = tha_fb[no & 7], *f ;
+	int i, k, boxes ;
+
+	if( !mod_ultimate( PL_THANOS ) ) return ;
+	boxes = ( int )( ( FRAME_BOX * )pl_w->hit_box_tbl - pl_w->frame_box_tbl ) ;
+	if( boxes <= 0 || boxes > THA_FB - TB_ALL ) return ;
+
+	for( i = 0 ; i < ( int )( sizeof( tha_time ) / sizeof( tha_time[0] ) ) ; i ++ ) box_retime( pl_w, armor_frame( pl_w, tha_time[i].group, tha_time[i].no ), tha_time[i].startup, tha_time[i].recovery ) ;
+
+	tmpl = top + tbl[0] ;	/* Titan Crush's first frame, for what the new ones leave alone */
+	memcpy( fb, pl_w->frame_box_tbl, boxes * sizeof( FRAME_BOX ) ) ;
+	for( i = 0 ; i < ( int )( sizeof( tha_pool ) / sizeof( tha_pool[0] ) ) ; i ++ ) pl_w->hit_box_tbl[THA_HB + i] = tha_pool[i] ;
+	for( i = 0 ; i < TB_ALL ; i ++ ){
+		const Uint8 *b = tha_boxes[i] ;
+
+		f = &fb[boxes + i] ;
+		*f = fb[*( Uint16 * )( tmpl + 18 )] ;
+		if( !b[2] ) f->catch_box = 0 ;
+		if( i == TB_WAVE ) f->catch_box = fb[*( Uint16 * )( tmpl + 18 )].catch_box ;
+		f->atck_box = b[0] ? THA_HB - 1 + b[0] : 0 ;
+		f->atck_box2 = 0 ;
+		f->body_box0 = b[1] ? THA_HB - 1 + b[1] : 0 ;
+		f->body_box1 = b[2] ? THA_HB - 1 + b[2] : 0 ;
+		f->body_box2 = b[3] ? THA_HB - 1 + b[3] : 0 ;
+		f->body_box3 = 0 ;
+	}
+	pl_w->frame_box_tbl = fb ;
+
+	memcpy( group, tbl, THA_CNT * 4 ) ;
+	for( i = 0 ; i < THA_ANIMS ; i ++ ){
+		first = to ;
+		group[THA_CNT + i] = ( Uint32 )( first - top ) ;
+		for( k = 0 ; k < tha_anim[i].cnt ; k ++, to += 20 ){
+			const THA_FRAME *t = &tha_anim[i].f[k] ;
+
+			memcpy( to, tmpl, 20 ) ;
+			to[0] = t->prm ;
+			to[1] = t->type ;
+			to[2] = t->ctr ;
+			to[3] = k == tha_anim[i].cnt - 1 ? END_OF_DATA : 0 ;
+			*( Sint32 * )( to + 4 ) = tha_anim[i].spr + t->spr ;
+			to[10] = t->atck ;
+			to[11] = to[14] = to[15] = 0 ;
+			to[12] = t->se ;
+			*( Uint16 * )( to + 18 ) = ( Uint16 )( boxes + t->box ) ;
+		}
+		*( Uint32 * )to = ( Uint32 )( first + tha_anim[i].loop * 20 - top ) ;
+		to += 4 ;
+	}
+	dir[Char_Special] = ( Uint32 )( ( Uint8 * )group - top ) ;
+
+	for( i = 0 ; i < ( int )( sizeof( tha_rows ) / sizeof( tha_rows[0] ) ) ; i ++ ) memcpy( &pl_w->hit_data_tbl[tha_rows[i].no], tha_rows[i].row, 28 ) ;
+	( ( Uint8 * )&pl_w->hit_data_tbl[pl36_at_boulder] )[2] = 0x10 ;	/* a special move's */
+	( ( Uint8 * )&pl_w->hit_data_tbl[pl36_at_boulder] )[19] = 1 ;
+	sfa3_sprite( PL36_SPR_PILLAR, pl_w->spr_adrs ) ;	/* the drawings are read now, not in the fight */
+}
+
+/*==============================================================*/
+/*			Colossus. X-Men: Children of the Atom's forward +	*/
+/*			HP, the toss and lift of its Body Hold, and its		*/
+/*			ground normals' timing where it is quicker. His		*/
+/*			moves are in s_pl32.c								*/
+/*==============================================================*/
+static const struct { Uint8 group, no, startup, recovery ; } col_time[] = {
+	{ Char_Stand_P, 1, 9, 12 }, { Char_Stand_P, 2, 0, 15 },		/* standing MP 10 / 17, HP 13 / 25 */
+	{ Char_Stand_K, 1, 0, 15 }, { Char_Stand_K, 2, 0, 18 },		/* standing MK 6 / 20, HK 12 / 23 */
+	{ Char_Crouch_P, 1, 0, 12 }, { Char_Crouch_P, 2, 0, 20 },	/* crouching MP 6 / 16, HP 13 / 23 */
+	{ Char_Crouch_K, 1, 6, 15 }, { Char_Crouch_K, 2, 0, 18 },	/* crouching MK 10 / 21, HK 8 / 24 */
+} ;
+
+/* forward + HP, as there: 16 frames, 3 that hit, 37 */
+static const struct { Uint8 ctr, box ; Uint16 spr ; } col_fwd[] = {
+	{ 5, 0, 378 }, { 4, 0, 379 }, { 3, 0, 380 }, { 2, 1, 381 }, { 1, 1, 382 }, { 1, 1, 383 },
+	{ 3, 3, 384 },	/* hits */
+	{ 3, 2, 385 }, { 3, 2, 386 }, { 3, 2, 385 }, { 3, 2, 384 }, { 3, 1, 383 }, { 4, 1, 390 }, { 5, 1, 391 }, { 6, 1, 392 }, { 7, 1, 393 },
+} ;
+
+/* and its boxes there: the body's, three to a pose, then the attack's; in free boxes of hit_box_tbl */
+#define COL_BOX		193
+static const HIT_BOX col_box[] = {
+	{ 48, 13, -100, 9 }, { 43, 29, -66, 32 }, { 16, 44, -15, 21 },
+	{ -29, 15, -109, 11 }, { -21, 29, -78, 29 }, { -11, 49, -25, 29 },
+	{ -82, 13, -90, 11 }, { -66, 28, -64, 24 }, { -46, 40, -19, 24 },
+	{ -89, 33, -62, 24 },
+} ;
+
+/* where he has the lifted opponent: how far from the place this game has them on his shoulder (the grip COL_GRIP_FROM),
+   each in its own. By that game's places, with the opponent's middle in his hands */
+#define COL_GRIP_FROM	0x18
+#define COL_GRIP		0x1b		/* free grips, as many as below */
+#define COL_LIFT		14			/* frames of the small ones' lift */
+#define COL_LIFT_BIG	23			/* and the big ones' */
+static const Sint8 col_grip[][2] = {
+	/* small: the lift, then the toss: round behind him and over */
+	{ -41, -36 }, { -37, -47 }, { -39, -43 }, { -41, -33 }, { -40, -14 }, { -37, -2 }, { -35, 16 }, { -31, 26 }, { -28, 31 }, { -26, 32 }, { -29, 38 }, { -17, 47 }, { 2, 95 }, { 4, 88 },
+	{ 12, 74 }, { 32, 54 }, { 77, 9 }, { 87, 4 }, { 87, 4 }, { 27, 64 }, { -18, 79 }, { -88, 49 },
+	/* big */
+	{ -42, -36 }, { -39, -46 }, { -40, -40 }, { -40, -36 }, { -42, -37 }, { -41, -35 }, { -43, -14 }, { -44, -2 }, { -40, 0 }, { -42, -2 }, { -41, 12 }, { -37, 9 },
+	{ -38, 25 }, { -34, 25 }, { -37, 29 }, { -33, 27 }, { -32, 32 }, { -34, 30 }, { -33, 39 }, { -33, 37 }, { -16, 45 }, { 5, 93 }, { 2, 89 },
+	{ 15, 34 }, { 57, 24 }, { 82, -6 }, { -103, 64 },
+} ;
+
+#define COL_FB		200		/* frame boxes, his and the five added */
+static Uint32 col_group[8][4 + pl32_ch_catch_cnt] ;
+static Uint8 col_buff[8][( 16 + 3 + 3 * 32 + 3 * 36 ) * 20 + 8 * 4] __attribute__(( aligned( 4 ) )) ;
+static FRAME_BOX col_fb[8][COL_FB] ;
+
+/* frames as they are, holding the opponent by one grip after another; to, the first grip */
+static Uint8 *col_copy( Uint8 *to, const Uint8 *fr, int cnt, int grip )
+{
+	int i ;
+
+	memcpy( to, fr, cnt * 20 ) ;
+	for( i = 0 ; i < cnt ; i ++, to += 20 ){
+		to[3] = 0 ;
+		if( grip ){
+			to[1] = 0 ;
+			*( Uint16 * )( to + 16 ) = ( Uint16 )( grip + i ) ;
+		}
+	}
+	return to ;
+}
+
+static void col_set( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint8 *to = col_buff[no & 7], *start, *fr, *pick ;
+	Uint32 *group = col_group[no & 7] ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ) ;
+	Uint32 *cat = ( Uint32 * )( top + dir[Char_Catch] ) ;
+	FRAME_BOX *fb = col_fb[no & 7] ;
+	CATCH_POS *pos ;
+	int i, k, v, big, cnt, stand, boxes, grip ;
+
+	if( !mod_ultimate( PL_COLOSSUS ) ) return ;
+	boxes = ( int )( ( FRAME_BOX * )pl_w->hit_box_tbl - pl_w->frame_box_tbl ) ;
+	if( boxes <= 0 || boxes > COL_FB - 4 ) return ;
+
+	/* forward + HP's boxes: rising, pulling back, stretched out, and hitting */
+	for( i = 0 ; i < ( int )( sizeof( col_box ) / sizeof( col_box[0] ) ) ; i ++ ) pl_w->hit_box_tbl[COL_BOX + i] = col_box[i] ;
+	fr = armor_frame( pl_w, Char_Stand_P, 2 ) ;
+	stand = *( Uint16 * )( armor_frame( pl_w, Char_Stand, 0 ) + 18 ) ;
+	memcpy( fb, pl_w->frame_box_tbl, boxes * sizeof( FRAME_BOX ) ) ;
+	for( i = 0 ; i < 4 ; i ++ ){
+		k = COL_BOX + ( i == 3 ? 2 : i ) * 3 ;
+		fb[boxes + i] = fb[*( Uint16 * )( fr + 18 )] ;	/* the standing HP's start: what throws can catch */
+		fb[boxes + i].atck_box = i == 3 ? COL_BOX + 9 : 0 ;
+		fb[boxes + i].atck_box2 = 0 ;
+		fb[boxes + i].body_box0 = ( Sint16 )( ( fb[boxes + i].body_box0 & ~BOX_MASK ) | k ) ;
+		fb[boxes + i].body_box1 = ( Sint16 )( ( fb[boxes + i].body_box1 & ~BOX_MASK ) | ( k + 1 ) ) ;
+		fb[boxes + i].body_box2 = ( Sint16 )( ( fb[boxes + i].body_box2 & ~BOX_MASK ) | ( k + 2 ) ) ;
+		fb[boxes + i].body_box3 = 0 ;
+	}
+	pl_w->frame_box_tbl = fb ;
+
+	/* forward + HP, after the standing punches */
+	memcpy( group, top + dir[Char_Stand_P], pl32_ch_fwd_hp * 4 ) ;
+	start = to ;
+	for( i = 0 ; i < ( int )( sizeof( col_fwd ) / sizeof( col_fwd[0] ) ) ; i ++ ){
+		to = jug_frame( to, fr, col_fwd[i].ctr, col_fwd[i].spr, boxes + col_fwd[i].box ) ;
+		if( i == 0 ) to[-20 + 12] = fr[7 * 20 + 12] ;	/* the standing HP's voice and swing */
+		if( i == 5 ) to[-20 + 12] = JUG_SWING ;
+		if( i > 6 ) to[-20 + 10] = ( fr + 11 * 20 )[10] ;	/* its recovery */
+	}
+	to = jug_end( to, top, start + 20 ) ;	/* not to the first frame: its voice would be heard again at the end */
+	group[pl32_ch_fwd_hp] = ( Uint32 )( start - top ) ;
+	dir[Char_Stand_P] = ( Uint32 )( ( Uint8 * )group - top ) ;
+
+	/* the throws, and after them Body Hold: the reach, then the lift into each throw */
+	group += 4 ;
+	memcpy( group, cat, pl32_ch_grab_miss * 4 ) ;
+	pick = top + cat[11] ;
+	start = to ;
+	to = jug_frame( to, pick, 2, 362, stand ) ;
+	to = jug_frame( to, pick, 14, 363, stand ) ;
+	to[-20 + 1] = 1 ;	/* cg_type: his hands can catch */
+	to = jug_frame( to, pick, 10, 362, stand ) ;
+	to = jug_end( to, top, start ) ;
+	group[pl32_ch_grab_miss] = ( Uint32 )( start - top ) ;
+	for( big = 0 ; big < 2 ; big ++ ){
+		pick = top + cat[big ? 10 : 11] ;
+		cnt = big ? COL_LIFT_BIG : COL_LIFT ;
+		grip = big ? COL_GRIP + COL_LIFT + 8 : COL_GRIP ;
+		for( i = 0 ; i < 3 ; i ++ ){
+			static const Uint8 tail[2][3] = { { 22, 24, 23 }, { 19, 24, 23 } } ;	/* the toss, behind him, the piledriver */
+
+			start = to ;
+			k = i == 1 ? cnt - 2 : cnt ;	/* thrown behind him, they go no higher than his chest */
+			to = col_copy( to, pick, k, grip ) ;
+			to[-( k - k / 2 ) * 20 + 12] = 5 ;	/* his throws' voice as he lifts */
+			fr = top + cat[tail[big][i]] ;
+			for( k = 0 ; !( fr[k * 20 + 3] & END_OF_DATA ) ; k ++ ) ;
+			k ++ ;
+			if( i == 0 ){
+				v = big ? 4 : 8 ;	/* held till it lets go */
+				to = col_copy( to, fr, v, grip + cnt ) ;
+				to[-20 + 12] = 6 ;	/* the voice of his throw behind him */
+				to = col_copy( to, fr + v * 20, k - v, 0 ) ;
+				if( big ) to[-20 + 1] = 0 ;
+			} else to = col_copy( to, fr, k, 0 ) ;
+			to = jug_end( to, top, start ) ;
+			group[pl32_ch_lift + big * 3 + i] = ( Uint32 )( start - top ) ;
+		}
+	}
+	dir[Char_Catch] = ( Uint32 )( ( Uint8 * )group - top ) ;
+	for( v = 0 ; v < 59 ; v ++ ){
+		for( i = 0 ; i < ( int )( sizeof( col_grip ) / sizeof( col_grip[0] ) ) ; i ++ ){
+			pos = &pl_w->catch_pos_tbl[v][COL_GRIP + i] ;
+			*pos = pl_w->catch_pos_tbl[v][COL_GRIP_FROM] ;
+			pos->x += col_grip[i][0] ;
+			pos->y += col_grip[i][1] ;
+		}
+	}
+
+	for( i = 0 ; i < ( int )( sizeof( col_time ) / sizeof( col_time[0] ) ) ; i ++ ) box_retime( pl_w, armor_frame( pl_w, col_time[i].group, col_time[i].no ), col_time[i].startup, col_time[i].recovery ) ;
+	sfa_row( pl_w, pl32_at_fwd_hp, ATCK_STAND_HP, 12 ) ;
+	sfa_row( pl_w, pl32_at_toss, pl32_at_throw_p, 16 ) ;
+	( ( Uint8 * )&pl_w->hit_data_tbl[pl32_at_toss] )[R_VECTOR] = 28 ;	/* up and forward, as there */
+}
+
+/*==============================================================*/
+/*			Iceman. Children of the Atom's ground normals'		*/
+/*			frame lengths (the pictures and boxes stay this		*/
+/*			game's). His moves are in s_pl09.c					*/
+/*==============================================================*/
+static const struct { Uint8 group, no, cnt, dur[9] ; } ice_time[] = {
+	{ Char_Stand_P, 0, 5, { 1, 1, 4, 6, 2 } },
+	{ Char_Stand_P, 1, 6, { 3, 6, 1, 2, 3, 4 } },
+	{ Char_Stand_P, 2, 9, { 4, 2, 2, 6, 2, 3, 3, 4, 6 } },
+	{ Char_Stand_K, 0, 6, { 1, 1, 4, 2, 2, 4 } },
+	{ Char_Stand_K, 1, 7, { 2, 2, 6, 2, 2, 3, 3 } },
+	{ Char_Crouch_P, 0, 5, { 1, 1, 4, 2, 2 } },
+	{ Char_Crouch_P, 1, 5, { 3, 1, 6, 4, 6 } },
+	{ Char_Crouch_P, 2, 7, { 3, 2, 1, 8, 5, 5, 4 } },
+	{ Char_Crouch_K, 0, 5, { 2, 4, 2, 2, 2 } },
+} ;
+
+/* The Ice Beam's other two aims, X-Men: COTA's: down on the ground and up in the air. This game
+   never shows them but still has their drawings, each set in the order of one it does show:
+   ground down is 0x18 past ground straight, air up 0x0d past air straight. The animations are
+   copies of those with the drawings moved on, and go in as 32-35 after the 32 it has */
+static const struct { Uint8 to, from, add ; } ice_pose[] = {
+	{ 32, 6, 0x18 }, { 33, 10, 0x18 }, { 34, 9, 0x0d }, { 35, 13, 0x0d },
+} ;
+static Uint32 ice_buff[8][400] ;
+
+static void ice_poses( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs, *to ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ), *tbl, *nt = ice_buff[no & 7] ;
+	unsigned i ;
+	int k, n ;
+
+	tbl = ( Uint32 * )( top + dir[Char_Special] ) ;
+	if( tbl == nt ) return ;	/* already there */
+	for( i = 0 ; i < 32 ; i ++ ) nt[i] = tbl[i] ;
+	to = ( Uint8 * )( nt + 36 ) ;
+	for( i = 0 ; i < sizeof( ice_pose ) / sizeof( ice_pose[0] ) ; i ++ ){
+		const Uint8 *from = top + tbl[ice_pose[i].from] ;
+		Uint32 loop ;
+
+		for( n = 1 ; !( from[( n - 1 ) * 20 + 3] & END_OF_DATA ) ; n ++ ) ;
+		memcpy( to, from, n * 20 + 4 ) ;	/* and the word after the last frame: where it goes on from */
+		for( k = 0 ; k < n ; k ++ ) *( Sint32 * )&to[k * 20 + 4] += ice_pose[i].add ;
+		loop = *( const Uint32 * )&from[n * 20] ;
+		if( loop >= tbl[ice_pose[i].from] && loop < tbl[ice_pose[i].from] + n * 20 ) loop += ( Uint32 )( to - from ) ;	/* in the copy itself */
+		*( Uint32 * )&to[n * 20] = loop ;
+		nt[ice_pose[i].to] = ( Uint32 )( to - top ) ;
+		to += n * 20 + 4 ;
+	}
+	dir[Char_Special] = ( Uint32 )( ( Uint8 * )nt - top ) ;
+}
+
+static void ice_set( PLAYER_WORK *pl_w, int no )
+{
+	unsigned i, k ;
+	Uint8 *fr ;
+
+	if( !mod_ultimate( PL_ICEMAN ) ) return ;
+	ice_poses( pl_w, no ) ;
+	for( i = 0 ; i < sizeof( ice_time ) / sizeof( ice_time[0] ) ; i ++ ){
+		fr = armor_frame( pl_w, ice_time[i].group, ice_time[i].no ) ;
+		for( k = 0 ; k < ice_time[i].cnt ; k ++ ) fr[k * 20 + 2] = ice_time[i].dur[k] ;
+	}
+}
+
+/*==============================================================*/
+/*			Guile: the medium Somersault Kick's row, between	*/
+/*			the light's and the heavy's. His moves are in s_pl02.c	*/
+/*==============================================================*/
+static void guile_set( PLAYER_WORK *pl_w )
+{
+	Uint8 *row ;
+
+	if( !mod_ultimate( PL_GUILE ) ) return ;
+	sfa_row( pl_w, pl02_at_smr_med, 0x32, 17 ) ;	/* 18 the heavy, 16 the light */
+	row = ( Uint8 * )&pl_w->hit_data_tbl[pl02_at_smr_med] ;
+	row[R_POWER] = 10 ;		/* 9 and 11 */
+	row[R_METER] = 3 ;		/* 4 and 2 */
+}
+
+/*==============================================================*/
+/*			Silver Samurai. Children of the Atom's faster		*/
+/*			ground normals: startup and recovery (this game's	*/
+/*			pictures and boxes). A frame that passes a code to	*/
+/*			the program (a follow-up's window) keeps its length	*/
+/*==============================================================*/
+static const struct { Uint8 group, no, startup, recovery ; } sam_time[] = {
+	{ Char_Stand_P, 0, 4, 16 }, { Char_Stand_P, 1, 6, 24 }, { Char_Stand_P, 2, 9, 40 },
+	{ Char_Stand_K, 0, 0, 10 }, { Char_Stand_K, 1, 6, 16 }, { Char_Stand_K, 2, 0, 24 },
+	{ Char_Crouch_P, 1, 6, 16 }, { Char_Crouch_P, 2, 9, 37 },
+	{ Char_Crouch_K, 0, 4, 12 }, { Char_Crouch_K, 1, 6, 22 }, { Char_Crouch_K, 2, 9, 30 },
+} ;
+
+static void sam_set( PLAYER_WORK *pl_w )
+{
+	unsigned i ;
+	int n, k, t, first, last, cut ;
+	Uint8 *fr ;
+	FRAME_BOX *fb ;
+
+	if( !mod_ultimate( PL_SILVER_SAMURAI ) ) return ;
+	for( i = 0 ; i < sizeof( sam_time ) / sizeof( sam_time[0] ) ; i ++ ){
+		fr = armor_frame( pl_w, sam_time[i].group, sam_time[i].no ) ;
+		for( n = 0 ; n < 200 && !( fr[n * 20 + 3] & END_OF_DATA ) ; n ++ ) ;
+		n ++ ;
+		first = last = -1 ;
+		for( k = 0 ; k < n ; k ++ ){
+			fb = &pl_w->frame_box_tbl[fr[k * 20 + 18] | fr[k * 20 + 19] << 8] ;
+			if( fb->atck_box || fb->atck_box2 > 0 ){ if( first < 0 ) first = k ; last = k ; }
+		}
+		if( first < 0 ) continue ;
+		if( sam_time[i].startup ){
+			for( t = 0, k = 0 ; k < first ; k ++ ) t += fr[k * 20 + 2] ;
+			cut = t + 1 - sam_time[i].startup ;
+			for( k = first - 1 ; k >= 0 && cut > 0 ; k -- ) while( cut > 0 && !fr[k * 20 + 1] && fr[k * 20 + 2] > 1 ){ fr[k * 20 + 2] -- ; cut -- ; }
+		}
+		for( t = 0, k = last + 1 ; k < n ; k ++ ) t += fr[k * 20 + 2] ;
+		cut = t - sam_time[i].recovery ;
+		for( k = n - 1 ; k > last && cut > 0 ; k -- ) while( cut > 0 && !fr[k * 20 + 1] && fr[k * 20 + 2] > 1 ){ fr[k * 20 + 2] -- ; cut -- ; }
+	}
+}
+
+/*==============================================================*/
+/* Anakaris: his medium normals' damage, and Cobra Blow's hits (s_pl04.c times them) */
+#define	ANA_ROW_CNT		0x5f
+
+static HIT_DATA ana_hit[8][ANA_ROW_CNT] ;
+
+static void ana_set( PLAYER_WORK *pl_w, int no )
+{
+	static const struct { Uint8 no, dmg ; } med[] = { { 1, 9 }, { 7, 9 }, { 10, 8 }, { 13, 9 } } ;
+	/* the new rows from 0x58: the source row, the damage, and whether it is the last hit */
+	static const struct { Uint8 from, dmg, last ; } row[] = {
+		{ 52, 8, 0 }, { 52, 8, 1 },						/* light: 16 */
+		{ 52, 6, 0 }, { 52, 5, 1 },						/* medium: 17 */
+		{ 53, 5, 0 }, { 53, 4, 0 }, { 53, 5, 1 },		/* heavy: 19, so it does not fall short of the single hit */
+	} ;
+	Uint8 *p ;
+	int i ;
+
+	if( !mod_ultimate( PL_ANAKARIS ) ) return ;
+	memcpy( ana_hit[no & 7], pl_w->hit_data_tbl, ( pl04_at_upper + 1 ) * sizeof( HIT_DATA ) ) ;
+	pl_w->hit_data_tbl = ana_hit[no & 7] ;
+	for( i = 0 ; i < 4 ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[med[i].no] )[R_DAMAGE] = med[i].dmg ;
+	for( i = 0 ; i < 7 ; i ++ ){
+		p = ( Uint8 * )&pl_w->hit_data_tbl[0x58 + i] ;
+		memcpy( p, &pl_w->hit_data_tbl[row[i].from], sizeof( HIT_DATA ) ) ;
+		p[R_DAMAGE] = row[i].dmg ;
+		if( !row[i].last ){
+			pl_w->hit_data_tbl[0x58 + i].damage_type = 0 ;	/* a flinch, not knocked away */
+			p[R_VECTOR] = 0 ;
+			p[R_POWER] = 0 ;
+		}
+	}
+}
+
+/* Marrow's new light Ricochet Slash: her medium's three hits at 4 damage, in rows of their own */
+static void marrow_set( PLAYER_WORK *pl_w )
+{
+	int i ;
+
+	if( !mod_ultimate( 0x16 ) ) return ;
+	for( i = 0 ; i < 3 ; i ++ ){
+		pl_w->hit_data_tbl[0x2a + i] = pl_w->hit_data_tbl[0x36 + i] ;
+		( ( Uint8 * )&pl_w->hit_data_tbl[0x2a + i] )[R_DAMAGE] = 4 ;
+	}
+}
+
+/*==============================================================*/
+/*			Mediums mod: B.B. Hood's medium normals, half of	*/
+/*			Vampire Savior's damage (it has twice the health)	*/
+/*==============================================================*/
+static HIT_DATA bbh_hit[8][0x4c] ;
+
+static void bbh_set( PLAYER_WORK *pl_w, int no )
+{
+	static const Uint8 row[] = { 1, 4, 7, 13, 16 } ;	/* sMP, sMK, cMP, jMP, jMK; cMK is 7 already */
+	int i ;
+
+	if( !mod_ultimate( PL_BB_HOOD ) ) return ;
+	memcpy( bbh_hit[no & 7], pl_w->hit_data_tbl, sizeof( bbh_hit[0] ) ) ;
+	pl_w->hit_data_tbl = bbh_hit[no & 7] ;
+	for( i = 0 ; i < 5 ; i ++ ) ( ( Uint8 * )&pl_w->hit_data_tbl[row[i]] )[R_DAMAGE] = 8 ;
+}
+
+/*==============================================================*/
+/* Felicia: the medium normals half of Vampire Savior's damage, and after her rows the medium uppercut
+   (between 17 and 19), the medium sand (between 13 and 16) and Toy Touch */
+static HIT_DATA fel_hit[8][0x62] ;
+
+static void fel_set( PLAYER_WORK *pl_w, int no )
+{
+	static const Uint8 row[] = { 0x13, 0x16, 7, 10, 16 } ;	/* sMP, sMK, cMP, cMK, jMK; jMP hits twice */
+	HIT_DATA *t = fel_hit[no & 7] ;
+	int i ;
+
+	if( !mod_ultimate( PL_FELICIA ) ) return ;
+	{	/* her high Cat Spike (special 20, unused until now) shouts as the medium one does */
+		Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+		Uint8 *f = top + ( ( Uint32 * )( top + ( ( Uint32 * )( top + pl_w->char_ofs ) )[Char_Special] ) )[20] ;
+
+		for( i = 0 ; i < 40 ; i ++, f += 20 ){
+			if( f[12] == 28 ) f[12] = 25 ;
+			if( f[3] ) break ;
+		}
+	}
+	memcpy( t, pl_w->hit_data_tbl, 0x5f * sizeof( HIT_DATA ) ) ;
+	pl_w->hit_data_tbl = t ;
+	t[0x5f] = t[58] ;
+	( ( Uint8 * )&t[0x5f] )[R_DAMAGE] = 18 ;
+	t[0x60] = t[67] ;
+	( ( Uint8 * )&t[0x60] )[R_DAMAGE] = 15 ;
+	t[0x61] = t[10] ;	/* a low medium's */
+	( ( Uint8 * )&t[0x61] )[R_DAMAGE] = 6 ;
+	if( !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ) for( i = 0 ; i < 5 ; i ++ ) ( ( Uint8 * )&t[row[i]] )[R_DAMAGE] = 8 ;
+}
+
+/*==============================================================*/
+/* Servbot: the drill is the medium punch's alone, and does a bit more: its two rows, from 2 to 4 */
+static HIT_DATA serv_hit[8][0x80] ;
+
+static void serv_set( PLAYER_WORK *pl_w, int no )
+{
+	if( !mod_ultimate( 0x3a ) || mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ) return ;
+	memcpy( serv_hit[no & 7], pl_w->hit_data_tbl, sizeof( serv_hit[0] ) ) ;
+	pl_w->hit_data_tbl = serv_hit[no & 7] ;
+	( ( Uint8 * )&pl_w->hit_data_tbl[0x3c] )[R_DAMAGE] = 4 ;
+	( ( Uint8 * )&pl_w->hit_data_tbl[0x3d] )[R_DAMAGE] = 4 ;
+}
+
+/*==============================================================*/
+/* Hayato: the new light Shiden's rows (6 and 10 damage, under the medium's 8 and 12) and the medium
+   Guren's (7, between 6 and 8) */
+static HIT_DATA haya_hit[8][0x66] ;
+
+static void haya_set( PLAYER_WORK *pl_w, int no )
+{
+	static const struct { Uint8 to, from, dmg ; } row[] = { { 0x60, 0x30, 6 }, { 0x61, 0x32, 10 }, { 0x64, 0x34, 7 }, { 0x65, 0x52, 7 } } ;
+	int i ;
+
+	if( !mod_ultimate( 0x12 ) ) return ;
+	memcpy( haya_hit[no & 7], pl_w->hit_data_tbl, 0x57 * sizeof( HIT_DATA ) ) ;
+	pl_w->hit_data_tbl = haya_hit[no & 7] ;
+	for( i = 0 ; i < 4 ; i ++ ){
+		pl_w->hit_data_tbl[row[i].to] = pl_w->hit_data_tbl[row[i].from] ;
+		( ( Uint8 * )&pl_w->hit_data_tbl[row[i].to] )[R_DAMAGE] = row[i].dmg ;
+	}
+}
+
+/*==============================================================*/
+/*			Mediums mod: the three Darkstalkers' normals where	*/
+/*			Vampire Savior's are better (its wiki, 2026-12-29):	*/
+/*			its startup and recovery, and half its damage		*/
+/*==============================================================*/
+static void dark_best_set( PLAYER_WORK *pl_w )
+{
+	static const struct { Uint8 type, group, no, startup, recovery ; } tm[] = {
+		{ PL_FELICIA, 7, 1, 6, 0 }, { PL_FELICIA, 7, 2, 7, 0 }, { PL_FELICIA, 8, 0, 0, 7 }, { PL_FELICIA, 11, 0, 0, 4 },
+		{ PL_FELICIA, 12, 0, 0, 7 }, { PL_FELICIA, 11, 2, 0, 8 }, { PL_FELICIA, 12, 1, 0, 8 },
+		{ PL_BB_HOOD, 7, 1, 6, 0 }, { PL_BB_HOOD, 11, 0, 0, 3 }, { PL_BB_HOOD, 12, 0, 0, 3 }, { PL_BB_HOOD, 11, 2, 0, 9 },
+		{ PL_ANAKARIS, 7, 0, 0, 8 }, { PL_ANAKARIS, 7, 2, 0, 21 }, { PL_ANAKARIS, 8, 2, 0, 37 }, { PL_ANAKARIS, 9, 0, 0, 9 },
+		{ PL_ANAKARIS, 9, 2, 0, 32 }, { PL_ANAKARIS, 10, 2, 0, 25 }, { PL_ANAKARIS, 11, 1, 0, 13 }, { PL_ANAKARIS, 11, 2, 0, 23 },
+		/* Cobra Blow, ground and air: its snake is out on the same frame at every strength */
+		{ PL_ANAKARIS, 21, 4, 10, 0 }, { PL_ANAKARIS, 21, 5, 10, 0 }, { PL_ANAKARIS, 21, 6, 10, 0 }, { PL_ANAKARIS, 21, 7, 10, 0 },
+	} ;
+	static const struct { Uint8 type, row, dmg ; } dm[] = {
+		{ PL_FELICIA, 2, 12 }, { PL_FELICIA, 12, 4 }, { PL_FELICIA, 15, 4 },
+		{ PL_ANAKARIS, 4, 9 }, { PL_ANAKARIS, 12, 5 }, { PL_ANAKARIS, 15, 5 }, { PL_ANAKARIS, 16, 9 },
+	} ;
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ) ;
+	int i ;
+
+	if( !mod_ultimate( pl_w->load_type ) ) return ;
+	for( i = 0 ; i < ( int )( sizeof( tm ) / sizeof( tm[0] ) ) ; i ++ ){
+		if( tm[i].type != pl_w->load_type ) continue ;
+		box_retime( pl_w, top + ( ( Uint32 * )( top + dir[tm[i].group] ) )[tm[i].no], tm[i].startup, tm[i].recovery ) ;
+	}
+	for( i = 0 ; i < ( int )( sizeof( dm ) / sizeof( dm[0] ) ) ; i ++ ){
+		if( dm[i].type == pl_w->load_type ) ( ( Uint8 * )&pl_w->hit_data_tbl[dm[i].row] )[R_DAMAGE] = dm[i].dmg ;
+	}
+}
+
 void mod_moves_set( PLAYER_WORK *pl_w, int no )
 {
+	if( pl_w->load_type == 0x12 ) haya_set( pl_w, no ) ;
+	if( pl_w->load_type == 0x3a ) serv_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_BB_HOOD ) bbh_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_FELICIA ) fel_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_FELICIA ) fel_sfa_set( pl_w, no ) ;
+	if( pl_w->load_type == 0x16 ) marrow_set( pl_w ) ;
+	if( pl_w->load_type == PL_ANAKARIS ) ana_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_FELICIA || pl_w->load_type == PL_BB_HOOD || pl_w->load_type == PL_ANAKARIS ){
+		dark_best_set( pl_w ) ;
+	}
+	if( pl_w->load_type == PL_SILVER_SAMURAI ) sam_set( pl_w ) ;
+	if( pl_w->load_type == PL_GUILE ) guile_set( pl_w ) ;
+	if( pl_w->load_type == PL_ICEMAN ) ice_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_COLOSSUS ) col_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_THANOS ) tha_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_DOOM ) doom_set( pl_w ) ;
+	if( pl_w->load_type == PL_PSYLOCKE ) psy_set( pl_w ) ;
+	if( pl_w->load_type == PL_CAMMY ) cam_set( pl_w ) ;
+	if( pl_w->load_type == PL_JUGGERNAUT ) jug_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_MAGNETO ) mag_set( pl_w ) ;
+	if( pl_w->load_type == PL_SABRETOOTH ) sab_set( pl_w ) ;
+	if( pl_w->load_type == PL_STORM ) sto_set( pl_w ) ;
+	if( pl_w->load_type == PL_CHARLIE ) chl_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_SAKURA ) sak_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_AKUMA ) aku_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_CHUN_LI ) chun_set( pl_w, no ) ;
@@ -3270,4 +5121,30 @@ void mod_moves_set( PLAYER_WORK *pl_w, int no )
 	if( pl_w->load_type == PL_DAN ) dan_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_OMEGA_RED ) omega_set( pl_w ) ;
 	if( pl_w->load_type == PL_SHUMA_GORATH ) shu_set( pl_w ) ;
+	if( pl_w->load_type == PL_BLACKHEART ) blk_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_ZANGIEF ) zan_sfa_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_DHALSIM ) dhal_sfa_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_RYU ) ryu_sfa_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_KEN ) ken_sfa_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_CHUN_LI ) chun_sfa_set( pl_w, no ) ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: the MvC2 newcomers' medium specials.	*/
+/*			MP or MK comes through as the light strength, so	*/
+/*			the button itself is looked at, as psy_med does		*/
+/*==============================================================*/
+int mod_med_on( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( pl_w->load_type ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+int mod_med( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	if( !mod_med_on( pl_w ) || pl_w->atck_level ) return 0 ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) return ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	return ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
 }

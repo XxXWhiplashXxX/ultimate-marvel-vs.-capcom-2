@@ -63,6 +63,8 @@ typedef struct PL24_LOCAL_W {
 	Uint8	unk_0d;
 	Sint8	last_dir;	/* 0e: the last direction of Killer Bee Assault */
 	Uint8	win_flag;	/* 0f: set when the win pose at the stage's middle may go on */
+	Uint8	med;		/* 10: mediums mod: the special under way is the medium one */
+	Uint8	hold;		/* 11: mediums mod: frames the medium Cannon Revenge still waits */
 } PL24_LOCAL_W;
 
 #define	PL24_LW( pl )	( ( PL24_LOCAL_W * )&( pl )->tlocal[0] )

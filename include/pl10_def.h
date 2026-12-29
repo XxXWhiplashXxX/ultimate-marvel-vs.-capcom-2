@@ -45,6 +45,10 @@ typedef struct PL10_LOCAL_W {
 	Uint8	run_cnt;				/* 007: the Servbots of shl10_03 set in Lunch Rush */
 	Uint8	unk_8[0x40 - 0x08];
 	Sint32	claw_hop_cnt;			/* 040: hops for the Servbot of pls10_03 while the claw (shl10_04) holds */
+	/* mediums mod */
+	Uint8	var_bea;		/* the medium Beacon Bomb */
+	Uint8	var_str;		/* the medium Bonne Strike */
+	Uint8	var_kob;		/* Kobun Launch: 1 the medium (MvC2's heavy), 2 the new, farther heavy */
 } PL10_LOCAL_W;
 
 #define PL10_LW( pl )	( ( PL10_LOCAL_W * )( pl )->tlocal )

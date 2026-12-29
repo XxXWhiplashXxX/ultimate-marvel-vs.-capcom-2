@@ -115,6 +115,20 @@ static void shl16_00_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			ew->type = 1 ;
 		}
 	}
+	if( lw->var_bone ){	/* mediums mod: the new heavy */
+		if( pl_w->pl_stance == STANCE_AIR ){	/* diagonally up */
+			ew->spd.x = -15.0f ;
+			ew->spd.y = DOT_Y( 6.0f ) ;
+			ew->rot[2] = 0xf000 ;
+		}
+		else {	/* starts diagonal and curves until it goes straight up, as the flight's 16 frames end */
+			ew->spd.x = -18.0f ;
+			ew->acc.x = 18.0f / 16.0f ;
+			ew->spd.y = DOT_Y( 5.0f ) ;
+			ew->acc.y = DOT_Y( 0.2f ) ;
+		}
+		if( ew->disp_dir ) ew->acc.x = -ew->acc.x ;
+	}
 	if( ew->disp_dir ) ew->spd.x = -ew->spd.x ;
 	lw->shot_flag = 1 ;
 	ew->timer0 = 16 ;
@@ -173,6 +187,12 @@ static void shl16_00_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->dm_flag = HIT_ON | HIT_OBJ ;
 		ew->scale.x = 1.25f ;
 		ew->scale.y = 1.25f ;
+	}
+	/* mediums mod: the new ground bone tips up as it curves, from the medium's tilt to upright */
+	if( lw->var_bone && ew->type == 1 ){
+		int k = ew->timer0 > 16 || ew->routine_1 ? 16 : 16 - ew->timer0 ;
+
+		ew->rot[2] = 0x10000 - ( 0x1200 + ( 0x4000 - 0x1200 ) * k / 16 ) ;
 	}
 	pl_char_move( ew ) ;
 }

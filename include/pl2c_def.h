@@ -40,7 +40,8 @@ typedef struct PL2C_LOCAL_W {
 	Sint16	catch_ng_timer;	/* frames left that he can't be thrown */
 	Sint16	fly_timer;		/* frames of flight left */
 	Sint8	hold_flag;		/* -1: a Hyper Grav magnet has caught the opponent */
-	Uint8	unk_09[0x0c - 0x09];
+	Uint8	med_flag;		/* mediums mod: the special under way is the medium one */
+	Uint8	unk_0a[0x0c - 0x0a];
 	Uint8	shot_flag;		/* set while the first bolt of a shot is out */
 	Uint8	catch_ng_flag;	/* set: counts catch_ng_timer down */
 	Sint8	magnet_flag;	/* a bit for each Hyper Grav magnet that is out */

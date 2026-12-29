@@ -8,9 +8,10 @@
 #include "pl08_def.h"
 
 /* the speed of the carry, by his attack strength: x and y, and a spare */
-const Float pls08_00_spd_tbl[4][3] = {
+const Float pls08_00_spd_tbl[6][3] = {
 	{ -DOT_X( 128.0f ), DOT_Y( 128.0f ), 0.0f }, { DOT_X( 128.0f ), DOT_Y( 128.0f ), 0.0f },
-	{ -DOT_X( 128.0f ), 0.0f, 0.0f }, { DOT_X( 128.0f ), 0.0f, 0.0f }
+	{ -DOT_X( 128.0f ), 0.0f, 0.0f }, { DOT_X( 128.0f ), 0.0f, 0.0f },
+	{ 0.0f, DOT_Y( 128.0f ), 0.0f }, { 0.0f, 0.0f, 0.0f }	/* mediums mod: top and bottom middle */
 } ;
 
 static void pls08_00_main( PLAYER_WORK *ew );

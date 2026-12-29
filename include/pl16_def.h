@@ -38,6 +38,10 @@
 typedef struct PL16_LOCAL_W {
 	Float	scr_x;		/* 00: the screen's x last frame, while Ricochet Slash rises */
 	Uint8	shot_flag;	/* 04: a bone (shl16_00) is out */
+	/* mediums mod */
+	Uint8	var_bone;	/* the new heavy Bone-merang */
+	Uint8	var_ride;	/* the new, farther heavy Ride and Slash */
+	Uint8	var_ric;	/* the new, slower light Ricochet Slash */
 } PL16_LOCAL_W;
 
 #endif

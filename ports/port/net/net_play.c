@@ -59,13 +59,13 @@
 #include "game_id.h"
 
 #define INPUT_SIZE 4
-#define PROTO 14               /* 14: the mediums mod's characters in the welcome */
+#define PROTO 15               /* 15: the mediums mod's second word of switches in the welcome */
 #define LATE_MOST 512
 #define HELLO_FIELDS 35       /* then a tag (the room code's key's), and the joining side's public key */
 #define HELLO_BODY 75
 #define HELLO_SIZE 111        /* as long as the welcome, the end zeros */
-#define WELCOME_SIZE 111
-#define WELCOME_MAC 95
+#define WELCOME_SIZE 119
+#define WELCOME_MAC 103
 #define READY_SIZE 108
 #define READY_MAC 92
 #define GO_SIZE 38
@@ -86,7 +86,7 @@
 /* the service button too: Flycast sends it, and replays only match with it. Only test mode acts on it */
 #define PLAYER_BITS (JVS_START | JVS_UP | JVS_DOWN | JVS_LEFT | JVS_RIGHT | JVS_B1 | JVS_B2 | JVS_B3 | JVS_B4 | \
                      JVS_B5 | JVS_B6 | JVS_SERVICE | JVS_MP | JVS_MK | JVS_NO_LL | JVS_RAPID | JVS_KK_JUMP | JVS_NO_MED | \
-                     JVS_TAUNT)   /* mediums mod */
+                     JVS_TAUNT | JVS_EASY | JVS_LPLK)   /* mediums mod */
 
 enum { OFF, HOST, JOIN, STRESS };
 enum { M_HELLO = 1, M_WELCOME, M_REFUSE, M_READY = 6, M_GO, M_DATA, M_FIND, M_HERE, M_PUNCH };
@@ -160,6 +160,7 @@ static FILE* frames_file;  /* MVC2_NET_FRAMES */
 static struct {
     uint8_t dc, unlock, freeplay, limited, country;
     uint64_t ultimate;      /* mediums mod: the characters that play their ultimate version */
+    uint64_t more;          /* and the switches numbered 64 and up */
     int64_t clock;
     uint8_t window, delay;  /* the lower prediction window and the longer delay of the two sides' */
     uint8_t auto_delay;     /* either side's net_delay = auto */
@@ -702,6 +703,7 @@ static void welcome(const char* to, const unsigned char* h, const TERMS* t, uint
     p[n++] = t->auto_delay;
     memcpy(p + n, own_public, 32), n += 32;
     put64(p + n, shared.ultimate), n += 8;
+    put64(p + n, shared.more), n += 8;
     mac_put(p, n, k.mac_hj);
     crypto_wipe(&k, sizeof k);
     send_to(to, p, WELCOME_SIZE);
@@ -744,6 +746,7 @@ static void got_welcome(const unsigned char* p, int n) {
     shared.window = p[27], shared.delay = p[28], shared.rate = rate;
     shared.country = p[37];
     shared.ultimate = get64(p + 87);
+    shared.more = get64(p + 95);
     shared.auto_delay = p[54];
     welcome_time = get32(p + 33);
     ping_ms = (double)((uint32_t)now_ms() + time_base - welcome_time);
@@ -1259,6 +1262,7 @@ int net_start(const NET_FRONT* f) {
         shared.freeplay = (uint8_t)setting_on("MVC2_FREEPLAY", "freeplay", "on");
         shared.country = (uint8_t)own_country();
         shared.ultimate = config_ultimate();
+        shared.more = config_ultimate_more();
         shared.clock = e != NULL ? (int64_t)strtoll(e, NULL, 10) : (int64_t)time(NULL);
         shared.clock = shared.clock < CLOCK_LO ? CLOCK_LO : shared.clock > CLOCK_HI ? CLOCK_HI : shared.clock;
         snprintf(title, sizeof title, "Marvel vs. Capcom 2: waiting for the other player on port %u", port);
@@ -1378,7 +1382,7 @@ int net_start(const NET_FRONT* f) {
     }
     host_log("netplay: %s, the %s version, region %d, unlock %s, free play %s, %s saving, the other side %s, in %.0f ms",
              role == HOST ? "the other player joined" : "joined", shared.dc ? "Dreamcast" : "arcade", shared.country,
-             shared.unlock ? "all" : "off", shared.freeplay ? "on" : "off", shared.limited ? "limited" : "full",
+             shared.unlock ? "all" : "off", shared.freeplay & 1 ? "on" : "off", shared.limited ? "limited" : "full",
              peer_catches_up ? "catching up" : "holding only", now_ms() - start);
     host_log("netplay: %s, delay %d, prediction %d, %.3f frames a second", lockstep ? "delay-based" : "rollback",
              delay, window, shared.rate / 1000.0);
@@ -1393,12 +1397,13 @@ int net_start(const NET_FRONT* f) {
     return 1;
 }
 
-void net_settings(int* unlock, int* freeplay, int* country, uint64_t* ultimate) {
+void net_settings(int* unlock, int* freeplay, int* country, uint64_t* ultimate, uint64_t* more) {
     if (net_play()) {
         *unlock = shared.unlock;
         *freeplay = shared.freeplay;
         *country = shared.country;
         *ultimate = shared.ultimate;
+        *more = shared.more;
     }
 }
 

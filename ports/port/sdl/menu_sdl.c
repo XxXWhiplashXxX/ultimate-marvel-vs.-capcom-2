@@ -38,11 +38,11 @@ static void draw_text(int col, int line, const char* s, uint32_t color) {
 }
 
 static const char* const labels[ACTIONS] = {
-    "UP", "DOWN", "LEFT", "RIGHT", "LIGHT PUNCH", "HEAVY PUNCH", "ASSIST 1",
-    "LIGHT KICK", "HEAVY KICK", "ASSIST 2", "MEDIUM PUNCH", "MEDIUM KICK", "START", "COIN / TAUNT",
+    "UP", "DOWN", "LEFT", "RIGHT", "LIGHT PUNCH", "MEDIUM PUNCH", "HEAVY PUNCH", "ASSIST 1",
+    "LIGHT KICK", "MEDIUM KICK", "HEAVY KICK", "ASSIST 2", "START", "COIN / TAUNT",
 };
 
-/* CONTROLS has the keys and ROW_DEFAULTS, DISPLAY the picture's rows and the pacing's, ULTIMATE the mod's, SETTINGS the rest; NETPLAY is
+/* CONTROLS has the keys, ROW_SET_ALL, ROW_CLEAR and ROW_DEFAULTS, DISPLAY the picture's rows and the pacing's, ULTIMATE the mod's, SETTINGS the rest; NETPLAY is
    netmenu_sdl.c's */
 enum {
     PAGE_CONTROLS, PAGE_SETTINGS, PAGE_ULTIMATE, PAGE_DISPLAY,
@@ -52,9 +52,9 @@ enum {
     PAGES
 };
 enum {
-    ROW_DEFAULTS = ACTIONS, ROW_RENDERER, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_FULL, ROW_RATE, ROW_VSYNC, ROW_VRR,
+    ROW_SET_ALL = ACTIONS, ROW_CLEAR, ROW_DEFAULTS, ROW_RENDERER, ROW_PICTURE, ROW_SPRITES, ROW_HUD, ROW_FULL, ROW_RATE, ROW_VSYNC, ROW_VRR,
     ROW_OUTPUT, ROW_MODE, ROW_VOLUME, ROW_UNLOCK, ROW_REGION, ROW_TEST, ROW_RESTART, ROW_UPDATE, ROW_DONE,
-    ROW_EXIT, ROW_MEDIUMS, ROW_LIGHTS, ROW_JUMP, ROW_NAMES, ROW_CHARS, ROWS = ROW_CHARS + ULT_CHARS
+    ROW_EXIT, ROW_MEDIUMS, ROW_LIGHTS, ROW_JUMP, ROW_EASY, ROW_LPLK, ROW_NAMES, ROW_CHARS, ROWS = ROW_CHARS + ULT_CHARS
 };
 
 /* a row left out: the sound's mode but on Windows */
@@ -116,11 +116,32 @@ static const char* group(int a) {
 
 /* ULTIMATE's rules and characters stand two to a line (mediums mod). Of the characters' lines only CHAR_LINES show at
    once; they scroll to keep the chosen row in sight, so more characters don't squeeze every tab's lines */
-enum { RULE_LINES = (ULT_RULES + 1) / 2, CHAR_LINES = 9, GRID_COL = 27, GRID_VALUE = 17 };
+enum { RULE_LINES = (ULT_RULES + 1) / 2, CHAR_LINES = 6, GRID_COL = 27, GRID_VALUE = 17 };
 static int char_top; /* the first characters' line shown */
+static int seen_row = -1;  /* the chosen row as last drawn */
+
+/* Capcom's characters in the left column and Marvel's in the right, as on the select screen. Marvel's, by the game's
+   numbers (include/fighter.h): 0x06-0x0f, 0x16, 0x17, 0x28-0x36 and 0x39 */
+static int marvel(int a) {
+    const uint64_t those = (uint64_t)0x3FF << 6 | (uint64_t)3 << 22 | (uint64_t)0x7FFF << 40 | (uint64_t)1 << 57;
+    return (int)(those >> ultimate_chars[a - ROW_CHARS].type & 1);
+}
+
+/* a character's line in its column */
+static int char_at(int a) {
+    int b, n = 0;
+    for (b = ROW_CHARS + ULT_RULES; b < a; b++) {
+        n += marvel(b) == marvel(a);
+    }
+    return n;
+}
 
 static int all_char_lines(void) {
-    return (ULT_CHARS - ULT_RULES + 1) / 2;
+    int a, n[2] = { 0, 0 };
+    for (a = ROW_CHARS + ULT_RULES; a < ROWS; a++) {
+        n[marvel(a)]++;
+    }
+    return n[0] > n[1] ? n[0] : n[1];
 }
 
 static int grid_row(int a) {
@@ -129,7 +150,7 @@ static int grid_row(int a) {
 
 static int grid_col(int a) {
     int k = a - ROW_CHARS;
-    return grid_row(a) && (k < ULT_RULES ? k : k - ULT_RULES) % 2 ? GRID_COL : 0;
+    return grid_row(a) && (k < ULT_RULES ? k % 2 : marvel(a)) ? GRID_COL : 0;
 }
 
 /* the column of a grid row's value v: further left when it would run off the screen (RECOVERY's longest) */
@@ -147,14 +168,15 @@ static int row_line(int a) {
         if (k < ULT_RULES) {
             return row_line(ROW_NAMES) + 1 + k / 2;
         }
-        k = (k - ULT_RULES) / 2 - char_top;
-        return k < 0 || k >= CHAR_LINES ? -1 : row_line(ROW_NAMES) + 1 + RULE_LINES + 2 + k;
+        k = char_at(a) - char_top;
+        /* a line more than the rules' gap and box top: CAPCOM and MARVEL */
+        return k < 0 || k >= CHAR_LINES ? -1 : row_line(ROW_NAMES) + RULE_LINES + 4 + k;
     }
     if (a < ACTIONS) {
         return 4 + a;
     }
-    if (a == ROW_DEFAULTS) {
-        return 5 + ACTIONS;
+    if (a >= ROW_SET_ALL && a <= ROW_DEFAULTS) {
+        return 5 + a;
     }
     for (i = a >= ROW_MEDIUMS ? ROW_MEDIUMS : a >= ROW_OUTPUT ? ROW_OUTPUT : ROW_RENDERER; i <= a; i++) {
         line += group(i) == NULL ? 0 : group(i)[0] != 0 ? 2 : 1;
@@ -456,7 +478,9 @@ static const char* setting(int a, char* buf, size_t size) {
     return buf;
 }
 
-static int open_, page, player, row, waiting;   /* waiting: each control set in turn, from row down */
+/* waiting for a key or button: for the chosen control only, or (SET ALL) for each control in turn, from row down */
+enum { WAIT_ONE = 1, WAIT_ALL };
+static int open_, page, player, row, waiting;
 static int axis_held = -1;  /* a stick or trigger just set: the next waits for it to come back */
 /* a pad's button is set as it's let go. Start or Back held a moment turns the row into FINISH or SKIP,
    which happens as it's let go */
@@ -519,6 +543,8 @@ static const char* row_name(int a) {
     case ROW_MEDIUMS: return "MP AND MK";
     case ROW_LIGHTS: return "LIGHT, LIGHT";
     case ROW_JUMP: return "2 KICKS JUMP";
+    case ROW_EASY: return "EASY INPUTS";
+    case ROW_LPLK: return "LP+LK MOVES";
     case ROW_NAMES: return "ASSIST NAMES";
     case ROW_REGION: return "REGION*";
     case ROW_TEST: return "TEST MENU";
@@ -779,7 +805,7 @@ static void group_box(int first, int last_line) {
 
 static void draw_settings(int n) {
     char one[60];
-    int a, star = 0, first = -1, last = -1;
+    int a, line, star = 0, first = -1, last = -1;
     for (a = page_first(page); a < page_end(page); a++) {
         if (group(a) != NULL) {
             group_box(first, last);
@@ -791,7 +817,8 @@ static void draw_settings(int n) {
         if (row_line(a) < 0) {
             continue;
         }
-        last = row_line(a);
+        line = row_line(a);
+        last = line > last ? line : last;       /* the two columns: the box ends below the longer */
         star |= row_star(a);
         if (grid_row(a)) {
             int col = grid_col(a), chosen = a == row && !news_on;
@@ -799,46 +826,51 @@ static void draw_settings(int n) {
             if (chosen) {
                 int left = col ? LEFT + col * CW - 4 : BOX_LEFT + 4;
                 int right = col ? box_right() - 4 : LEFT + GRID_COL * CW - 8;
-                int top = line_y(last) - (line_h - 14) / 2;
+                int top = line_y(line) - (line_h - 14) / 2;
                 look_fill(dst, dst_w, dst_h, left, top, right, top + line_h - 1, group_accent(first) & 0xFFFFFFu, 96);
             }
-            draw_text(col + 1, last, row_name(a), row_off(a) ? LOOK_OFF : chosen ? LOOK_VALUE : LOOK_LABEL);
+            draw_text(col + 1, line, row_name(a), row_off(a) ? LOOK_OFF : chosen ? LOOK_VALUE : LOOK_LABEL);
             if (row_off(a)) {
-                draw_text(col + GRID_VALUE + 1, last, v, LOOK_OFF);
+                draw_text(col + GRID_VALUE + 1, line, v, LOOK_OFF);
             } else {
                 int at = grid_value(a, v);
-                draw_text(at, last, "<", LOOK_ARROW);
-                draw_text(at + 1, last, v, chosen ? LOOK_PICK : LOOK_VALUE);
-                draw_text(at + 1 + (int)strlen(v), last, ">", LOOK_ARROW);
+                draw_text(at, line, "<", LOOK_ARROW);
+                draw_text(at + 1, line, v, chosen ? LOOK_PICK : LOOK_VALUE);
+                draw_text(at + 1 + (int)strlen(v), line, ">", LOOK_ARROW);
             }
             continue;
         }
         if (a == row && !news_on) {
-            row_bar(last, group(first)[0] != 0 ? group_accent(first) : LOOK_PICK);
+            row_bar(line, group(first)[0] != 0 ? group_accent(first) : LOOK_PICK);
         }
-        draw_text(1, last, row_name(a), row_off(a) ? LOOK_OFF : a == row && !news_on ? LOOK_VALUE : LOOK_LABEL);
+        draw_text(1, line, row_name(a), row_off(a) ? LOOK_OFF : a == row && !news_on ? LOOK_VALUE : LOOK_LABEL);
         if (a == ROW_TEST) {
-            draw_text(VALUE, last, row_off(a) ? "F2  (ARCADE ONLY)" : "F2", row_off(a) ? LOOK_OFF : LOOK_ARROW);
+            draw_text(VALUE, line, row_off(a) ? "F2  (ARCADE ONLY)" : "F2", row_off(a) ? LOOK_OFF : LOOK_ARROW);
         } else if (row_off(a)) {     /* the region in the Dreamcast version; the rate and the characters in netplay */
-            draw_text(VALUE, last, a == ROW_RATE ? "NETPLAY'S" : a < ROW_CHARS ? "USA  (ARCADE ONLY)"
+            draw_text(VALUE, line, a == ROW_RATE ? "NETPLAY'S" : a < ROW_CHARS ? "USA  (ARCADE ONLY)"
                                    : host_word(a - ROW_CHARS), LOOK_OFF);
         } else if (row_value(a)) {
-            int col = draw_value(last, setting(a, one, sizeof one), a == row && !news_on);
+            int col = draw_value(line, setting(a, one, sizeof one), a == row && !news_on);
             if (row_new(a)) {
-                draw_text(col + 1, last, "(NEW)", LOOK_PICK);
+                draw_text(col + 1, line, "(NEW)", LOOK_PICK);
             }
             if (a == ROW_VOLUME) {
-                look_meter(dst, dst_w, dst_h, LEFT + (col + 1) * CW, line_y(last) + 1, 20, snd_volume());
+                look_meter(dst, dst_w, dst_h, LEFT + (col + 1) * CW, line_y(line) + 1, 20, snd_volume());
                 if (snd_volume() == 0) {
-                    draw_text(col + 14, last, "OFF", LOOK_WORD);
+                    draw_text(col + 14, line, "OFF", LOOK_WORD);
                 }
             }
             if (a == ROW_UPDATE) {
-                draw_text(col + 1, last, "WHEN THERE'S A NEW VERSION", LOOK_WORD);
+                draw_text(col + 1, line, "WHEN THERE'S A NEW VERSION", LOOK_WORD);
             }
         }
     }
     group_box(first, last);
+    if (page == PAGE_ULTIMATE) {
+        int heads = row_line(ROW_NAMES) + RULE_LINES + 3;
+        draw_text(1, heads, "CAPCOM", LOOK_PICK);
+        draw_text(GRID_COL + 1, heads, "MARVEL", LOOK_PICK);
+    }
     if (star) {
         draw_text(0, n - 2, "* NEEDS A RESTART", LOOK_WORD);
     }
@@ -866,8 +898,9 @@ static void draw_controls(int n) {
         if (a == row && !news_on) {
             row_bar(l, a < ACTIONS ? LOOK_CONTROLS : LOOK_PICK);
         }
-        if (a == ROW_DEFAULTS) {
-            draw_text(0, l, "DEFAULT CONTROLS", a == row && !news_on ? LOOK_PICK : LOOK_LABEL);
+        if (a >= ACTIONS) {
+            draw_text(0, l, a == ROW_SET_ALL ? "SET ALL CONTROLS" : a == ROW_CLEAR ? "CLEAR ALL CONTROLS" : "DEFAULT CONTROLS",
+                      a == row && !news_on ? LOOK_PICK : LOOK_LABEL);
             continue;
         }
         draw_text(1, l, labels[a], a == row && !news_on ? LOOK_VALUE : LOOK_LABEL);
@@ -884,32 +917,46 @@ static void draw_controls(int n) {
             k += snprintf(line + k, sizeof line - k, "%s%s", i > 0 ? ", " : "",
                           shown(&bindings[player][a][i], one, sizeof one));
         }
+        if (k > 34) {       /* several on one control: without "PAD ", to fit the line */
+            char* at;
+            while ((at = strstr(line, "PAD ")) != NULL) {
+                memmove(at, at + 4, strlen(at + 4) + 1);
+            }
+            k = (int)strlen(line);
+        }
         draw_text(VALUE, l, k > 0 ? line : "-", a == row && !news_on ? LOOK_PICK : LOOK_VALUE);
+    }
+    if (waiting == WAIT_ONE) {
+        look_hint(dst, dst_w, dst_h, LEFT, line_y(n), "CANCEL ESC/HOLD START", SCALE);
+        return;
     }
     if (waiting) {
         look_hint(dst, dst_w, dst_h, LEFT, line_y(n - 1), "EACH CONTROL IN TURN, DOWN TO COIN", SCALE);
         look_hint(dst, dst_w, dst_h, LEFT, line_y(n), "SKIP F2/HOLD BACK   FINISH ESC/HOLD START", SCALE);
         return;
     }
+    look_hint(dst, dst_w, dst_h, LEFT, line_y(n - 2), "SKIP F2/HOLD BACK   FINISH ESC/HOLD START", SCALE);
     look_hint(dst, dst_w, dst_h, LEFT, line_y(n - 1), "UP/DOWN CHOOSE  LEFT/RIGHT PLAYER  TAB/LB/RB PAGE", SCALE);
-    look_hint(dst, dst_w, dst_h, LEFT, line_y(n), "ENTER/A SET FROM HERE   DEL/X DEFAULT   ESC/B DONE", SCALE);
+    look_hint(dst, dst_w, dst_h, LEFT, line_y(n), "ENTER/A ADD   DEL/X CLEAR   ESC/B DONE", SCALE);
 }
 
 void menu_draw(uint32_t* frame, int w, int h) {
     int p, x, n, a;
     dst = frame, dst_w = w, dst_h = h;
     n = row_line(ROW_EXIT) + 5; /* the last line, the help's second, after the footnote: the same on every tab */
-    a = row_line(ROW_NAMES) + RULE_LINES + 2 + (all_char_lines() < CHAR_LINES ? all_char_lines() : CHAR_LINES);
+    a = row_line(ROW_NAMES) + RULE_LINES + 3 + (all_char_lines() < CHAR_LINES ? all_char_lines() : CHAR_LINES);
     if (n < a + 4) {
         n = a + 4;
     }
-    /* the chosen character's line in sight */
-    if (row >= ROW_CHARS + ULT_RULES) {
-        a = (row - ROW_CHARS - ULT_RULES) / 2;
+    /* the chosen character's line in sight, when the choice moves */
+    if (row == seen_row) {
+    } else if (row >= ROW_CHARS + ULT_RULES) {
+        a = char_at(row);
         char_top = a < char_top ? a : a >= char_top + CHAR_LINES ? a - CHAR_LINES + 1 : char_top;
     } else if (page == PAGE_ULTIMATE && row < ROW_CHARS) {
         char_top = 0;
     }
+    seen_row = row;
     line_h = (h - TOP - 7 * SCALE) / n < CH ? (h - TOP - 7 * SCALE) / n : CH;
     look_back(frame, w, h);     /* so the menu reads over anything */
     if (box != BOX_NONE) {
@@ -941,9 +988,9 @@ static void close_menu(void) {
     input_save(1);
 }
 
-/* a control set, or skipped: on to the next one down, till the last */
+/* a control set, or skipped: with SET ALL on to the next one down, till the last */
 static void wait_next(void) {
-    if (row + 1 < ACTIONS) {
+    if (waiting == WAIT_ALL && row + 1 < ACTIONS) {
         row++;
     } else {
         waiting = 0;
@@ -952,6 +999,7 @@ static void wait_next(void) {
 
 static void take(const BINDING* b) {
     input_set(player, row, b);
+    input_save(player);
     wait_next();
 }
 
@@ -1011,11 +1059,28 @@ static int closing(const SDL_Event* e) {
 
 /* up or down a row on this page, round, past the rows that are hidden or off */
 static void move(int way) {
-    int first = page_first(page), count = page_end(page) - first, was = row;
+    int order[ROWS], count = 0, a, side, at = 0, was = row, from;
+    for (a = page_first(page); a < page_end(page); a++) {
+        if (a < ROW_CHARS + ULT_RULES) {
+            order[count++] = a;
+        }
+    }
+    for (side = 0; page == PAGE_ULTIMATE && side < 2; side++) {
+        for (a = ROW_CHARS + ULT_RULES; a < ROWS; a++) {
+            if (marvel(a) == side) {
+                order[count++] = a;
+            }
+        }
+    }
+    while (at < count - 1 && order[at] != row) {
+        at++;
+    }
+    from = at;
     do {
-        row = first + (row - first + way + count) % count;
+        at = (at + way + count) % count;
+        row = order[at];
     } while (row_hidden(row) || row_off(row));
-    if (way < 0 && row > was && menu_news_take()) {
+    if (way < 0 && at > from && menu_news_take()) {
         row = was;      /* up from the top row: the news */
     }
 }
@@ -1062,14 +1127,26 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
     } else if (page == PAGE_CONTROLS) {
         if (left || right) {
             player ^= 1;
-        } else if (enter && row == ROW_DEFAULTS) {
+        } else if (enter && (row == ROW_CLEAR || row == ROW_DEFAULTS)) {
             for (a = 0; a < ACTIONS; a++) {
-                input_defaults(player, a);
+                if (row == ROW_CLEAR) {
+                    input_clear(player, a);
+                } else {
+                    input_defaults(player, a);
+                }
+            }
+            input_save(player);
+            if (row == ROW_CLEAR) {
+                row = 0;        /* ready to set them again */
             }
         } else if (enter) {
-            waiting = 1, held = -1, axis_held = -1;
+            waiting = WAIT_ONE, held = -1, axis_held = -1;
+            if (row == ROW_SET_ALL) {
+                waiting = WAIT_ALL, row = 0;
+            }
         } else if (reset && row < ACTIONS) {
-            input_defaults(player, row);
+            input_clear(player, row);
+            input_save(player);
         }
     } else if ((left || right || enter) && row == ROW_UNLOCK) {
         config_set("unlock", unlock_saved() ? "off" : "all");
@@ -1125,7 +1202,7 @@ static void act(int up, int down, int left, int right, int enter, int reset, int
 }
 
 /* ---- the mouse: the row under it chosen; a click on a tab opens it, on a row's "<" turns it back, elsewhere on the
-   row turns it on or does it; the right button turns it back (on CONTROLS, puts the default back); the wheel turns
+   row turns it on or does it; the right button turns it back (on CONTROLS, clears it); the wheel turns
    the chosen row. A click while a key is awaited stops the wait ---- */
 
 /* the row on line, on this page, that can be chosen: -1 none */
@@ -1160,12 +1237,37 @@ static int value_end(int a) {
     return VALUE + 3 + (int)strlen(setting(a, one, sizeof one)) + 1;
 }
 
+/* the wheel on ULTIMATE: the characters' list by a line. A chosen character stays in sight, in its column */
+static void scroll_chars(int way) {
+    int last = all_char_lines() - CHAR_LINES, a, at;
+    char_top += way;
+    char_top = char_top > last ? last : char_top;
+    char_top = char_top < 0 ? 0 : char_top;
+    if (row < ROW_CHARS + ULT_RULES) {
+        return;
+    }
+    at = char_at(row);
+    at = at < char_top ? char_top : at >= char_top + CHAR_LINES ? char_top + CHAR_LINES - 1 : at;
+    for (a = ROW_CHARS + ULT_RULES; a < ROWS; a++) {
+        if (marvel(a) == marvel(row) && char_at(a) == at) {
+            row = a;
+            return;
+        }
+    }
+}
+
 static int moved_x = -1, moved_y = -1;     /* where the mouse last moved to */
 
 static void mouse(SDL_Event* e) {
     int x, y, line, a, p, col, end, click;
     menu_mouse_event(e);
     if (e->type == SDL_EVENT_MOUSE_WHEEL) {
+        if (page == PAGE_ULTIMATE) {    /* scrolls the characters' list */
+            if (e->wheel.y != 0 && box == BOX_NONE) {
+                scroll_chars(e->wheel.y > 0 ? -1 : 1);
+            }
+            return;
+        }
         if (page_rows(page) && e->wheel.y != 0 && row_at(row_line(row), LEFT + grid_col(row) * CW) == row &&
             box == BOX_NONE && !news_on) {
             act(0, 0, e->wheel.y < 0, e->wheel.y > 0, 0, 0, 0);
@@ -1308,6 +1410,9 @@ int menu_event(const SDL_Event* e) {
         } else if (e->type == SDL_EVENT_GAMEPAD_AXIS_MOTION && (e->gaxis.value > 24000 || e->gaxis.value < -24000)) {
             b.type = BIND_AXIS, b.code = e->gaxis.axis, b.dir = e->gaxis.value < 0 ? -1 : 1;
             axis_held = e->gaxis.axis;
+            if (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTX || e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
+                nav_axis[e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY] = b.dir;
+            }
         }
         if (b.type != BIND_NONE) {
             take(&b);

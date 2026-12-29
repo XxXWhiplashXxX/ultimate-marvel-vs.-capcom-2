@@ -298,6 +298,12 @@ static void shl3a_01_mode_set( PLAYER_WORK *ew, PLAYER_WORK *pl_w, Uint32 no )
 		ew->acc.x = 0.0f ;
 		ew->timer0 = 20 ;
 		ew->sub_type = Rnd() % 14 * 2 + 1 ;
+		/* mediums mod: the two drills (the last two of the 14) are the medium punch's, and the light one's the other 12 */
+		{
+			extern int mod_med_on( PLAYER_WORK *pl_w ) ;
+
+			if( mod_med_on( pl_w ) ) ew->sub_type = ( PL3A_LW( pl_w )->var_engo ? 12 + ( ( ew->sub_type >> 1 ) & 1 ) : ( ew->sub_type >> 1 ) % 12 ) * 2 + 1 ;
+		}
 		ew->atck_no = ( ew->sub_type >> 1 ) + 48 ;
 		ew->hit_flag = ew->atck_attr = 0 ;
 		ew->unk_1c4 = 0 ;

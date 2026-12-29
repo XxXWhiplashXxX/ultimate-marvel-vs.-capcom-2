@@ -99,9 +99,11 @@ static void shl17_01_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL17_01_LOCAL_W 
 	ew->pos.x += ofs ;
 	ew->pos.y += shl17_01_ofs[ew->type + 1] ;
 	ofs = shl17_01_spd[ew->type + pl_w->atck_level].x ;
+	if( PL17_LW( pl_w )->med[0] && !pl_w->atck_level ) ofs = ( ofs + shl17_01_spd[ew->type + 1].x ) * 0.5f ;	/* mediums mod */
 	if( !ew->disp_dir ) ofs = -ofs ;
 	ew->spd.x = ofs ;
 	ew->spd.y = shl17_01_spd[ew->type + pl_w->atck_level].y ;
+	if( PL17_LW( pl_w )->med[0] && !pl_w->atck_level ) ew->spd.y = ( ew->spd.y + shl17_01_spd[ew->type + 1].y ) * 0.5f ;
 	ew->acc.x = 0.0f ;
 	ew->acc.y = -1.0f ;
 	ew->timer0 = shl17_01_time[ew->type >> 1] ;

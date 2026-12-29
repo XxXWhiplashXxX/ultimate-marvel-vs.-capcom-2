@@ -20,6 +20,8 @@
 
 /* where the shots start, by level, and by timer0 */
 const Uint16 pl04_coffin_x_tbl[4] = { 96, 160, 224, 288 } ;
+/* mediums mod: LP, HP, LK, HK, then MP and MK. The punches are Vampire Savior's spots */
+static const Uint16 pl04_coffin_med_x_tbl[6] = { 96, 224, 224, 288, 160, 256 } ;
 const Uint16 pl04_coffins_x_tbl[8] = { 160, 256, 112, 192, 96, 256, 144, 224 } ;
 
 void pl04_main( PLAYER_WORK *pl_w );
@@ -49,6 +51,19 @@ static Uint16 com_judgement[] = { 3, COM_AIR, pl04_sp_judgement, 0, KEY_DOWN, KE
 static Uint16 com_cobra[] = { 2, 0, pl04_sp_cobra, 0, KEY_BACK, KEY_FORWARD, KEY_PUNCH } ;	/* Cobra Blow */
 static Uint16 com_mummy[] = { 3, 0, pl04_sp_mummy, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Mummy Drop */
 static Uint16 com_magic[] = { 4, COM_HYPER, pl04_sp_magic, 0, KEY_HK, KEY_LP, KEY_DOWN, KEY_LK, KEY_HP } ;	/* Pharaoh Magic (hyper) */
+/* mediums mod: Vampire Savior's input, MK, LP, down, LK, MP */
+static Uint16 com_magic_med[] = { 4, COM_HYPER, pl04_sp_magic, 0, KEY_LK, KEY_LP, KEY_DOWN, KEY_LK, KEY_LP } ;
+extern int mod_ultimate( int type ) ;
+
+static Uint8 magic_com_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->cpu_flag || !mod_ultimate( PL_ANAKARIS ) || mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) )
+		return com_seq_ck( pl_w, com_magic, &pl_w->com_w4 ) ;
+	/* the first press has to be MK itself, the last MP itself */
+	if( !pl_w->com_w4.step && !( pl_w->pl_sw_now & KEY_MK ) ) return 0 ;
+	if( !com_seq_ck( pl_w, com_magic_med, &pl_w->com_w4 ) ) return 0 ;
+	return ( pl_w->pl_sw_now & KEY_MP ) != 0 ;
+}
 static Uint16 com_cobras[] = { 2, COM_HYPER | COM_ALL_SW, pl04_sp_cobras, 0, KEY_BACK, KEY_FORWARD, KEY_PUNCH } ;	/* Pharaoh Cobra Throw (hyper) */
 static Uint16 com_illusion[] = { 4, COM_GROUND | COM_HYPER, pl04_sp_illusion, 0, KEY_LP, KEY_LP, KEY_FORWARD, KEY_LK, KEY_HP } ;	/* Pharaoh Illusion (hyper) */
 static Uint16 com_coffins[] = { 3, COM_HYPER | COM_ALL_SW, pl04_sp_coffins, 0, KEY_DOWN, 0x0000, KEY_DOWN, KEY_PUNCH } ;	/* Coffin Fall (hyper) */
@@ -112,6 +127,86 @@ static int illusion_delay_ck( PLAYER_WORK *pl_w );
 static int coffins_delay_ck( PLAYER_WORK *pl_w );
 
 /****************************************************************/
+/*			mediums mod: the medium specials, Cobra Blow's		*/
+/*			2, 3 and 4 hits and the corner warp					*/
+/****************************************************************/
+extern int mod_ultimate( int type ) ;
+
+/* in tlocal, so a rollback takes it back too */
+typedef struct ANA_LOCAL_W {
+	Sint8	*top ;	/* the move's first frame */
+	Sint8	*at ;	/* the frame last seen */
+	Uint8	med ;	/* this special is the medium one */
+	Uint8	lv ;	/* Cobra Blow: 0 light, 1 medium, 2 heavy */
+} ANA_LOCAL_W ;
+
+#define	ANA_LW( pl )	( ( ANA_LOCAL_W * )( pl )->tlocal )
+
+static int ana_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_ANAKARIS ) ;
+}
+
+static int ana_meds( PLAYER_WORK *pl_w )
+{
+	return ana_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* from the command: MP or MK alone */
+static void ana_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	ANA_LW( pl_w )->med = 0 ;
+	if( !ana_meds( pl_w ) ) return ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) ANA_LW( pl_w )->med = ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	else ANA_LW( pl_w )->med = ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+	if( ANA_LW( pl_w )->med ) pl_w->atck_level = 0 ;
+}
+
+/* an assist or a counter is the medium one */
+static void ana_assist_med( PLAYER_WORK *pl_w )
+{
+	ANA_LW( pl_w )->med = ana_meds( pl_w ) ;
+	if( ANA_LW( pl_w )->med ) pl_w->atck_level = 0 ;
+}
+
+/* Cobra Blow's frames: the light one keeps its own (2 hits come from its two active frames) */
+static const Uint8 ana_cobra_m[20] = { 3, 2, 2, 2, 6, 6, 4, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1 } ;
+static const Uint8 ana_cobra_h[20] = { 3, 2, 2, 2, 6, 6, 10, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1 } ;
+
+/* the rows mod_moves.c adds: the hits before the last keep the opponent standing */
+#define	ana_at_l		0x58	/* 2 hits */
+#define	ana_at_m		0x5a	/* 2 hits of one row, then the last */
+#define	ana_at_h		0x5c	/* 2 hits of one row, 1 of another, then the last */
+
+/* after the animation moves on: retime the frame and open the next hit */
+static void ana_cobra_hits( PLAYER_WORK *pl_w )
+{
+	ANA_LOCAL_W *lw = ANA_LW( pl_w ) ;
+	int k, hit = -1 ;
+
+	k = ( pl_w->cg_adrs - lw->top ) / ( int )sizeof( CHAR_DATA ) ;
+	if( pl_w->cg_adrs != lw->at ){
+		lw->at = pl_w->cg_adrs ;
+		if( lw->lv == 1 && k >= 0 && k < 20 ) pl_w->cg_ctr = ana_cobra_m[k] ;
+		if( lw->lv == 2 && k >= 0 && k < 20 ) pl_w->cg_ctr = ana_cobra_h[k] ;
+		if( lw->lv == 0 && k == 4 ) hit = ana_at_l + 1 ;
+		if( lw->lv == 1 && k == 5 ) hit = ana_at_m ;
+		if( lw->lv == 1 && k == 6 ) hit = ana_at_m + 1 ;
+		if( lw->lv == 2 && k == 5 ) hit = ana_at_h ;
+		if( lw->lv == 2 && k == 6 ) hit = ana_at_h + 1 ;
+	} else if( lw->lv == 2 && k == 6 && pl_w->cg_ctr == 5 ){
+		hit = ana_at_h + 2 ;	/* the fourth, inside the last active frame */
+	}
+	if( hit >= 0 ){
+		pl_w->atck_no = hit ;
+		HIT_RESET( pl_w ) ;
+	}
+}
+
+/****************************************************************/
 void pl04_tbl_set( PLAYER_WORK *pl_w )
 {
 	int i ;
@@ -168,6 +263,7 @@ static Uint8 coffin_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	ana_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->atck_level += pl_w->atck_pk * 2 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -185,6 +281,7 @@ static Uint8 judgement_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	ana_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl04_sp_judgement ;
@@ -201,6 +298,7 @@ static Uint8 cobra_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	ana_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl04_sp_cobra ;
@@ -217,6 +315,7 @@ static Uint8 mummy_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	ana_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl04_sp_mummy ;
@@ -227,7 +326,7 @@ static Uint8 mummy_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 magic_ck( PLAYER_WORK *pl_w )
 {
-	if( !com_seq_ck( pl_w, com_magic, &pl_w->com_w4 ) ) return 0 ;
+	if( !magic_com_ck( pl_w ) ) return 0 ;
 	if( !*pl_w->gauge_level ) return 0 ;
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
@@ -320,7 +419,7 @@ int pl04_delay_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static int magic_delay_ck( PLAYER_WORK *pl_w )
 {
-	if( !com_seq_ck( pl_w, com_magic, &pl_w->com_w4 ) ) return 0 ;
+	if( !magic_com_ck( pl_w ) ) return 0 ;
 	if( !*pl_w->gauge_level ) return 0 ;
 	pl_w->delay_sp_type = 4 ;
 	return 1 ;
@@ -455,20 +554,29 @@ static void crouch_punch( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Seija no Ayumi, the overhead kick					*/
+/*==============================================================*/
+static void seija_set( PLAYER_WORK *pl_w )
+{
+	pl_w->char_no.b.no = 11 ;
+	pl_w->atck_no = pl04_at_back_lk ;
+	pl_se_req( pl_w, SE_SWING_M ) ;
+	pl_w->chain_tbl = mk_tbl ;
+	pl_w->nml_level = 1 ;
+	HIT_RESET( pl_w ) ;
+	pl_char_set( pl_w, Char_Extra, pl_w->char_no.b.no ) ;
+}
+
+/*==============================================================*/
 /*			Forward or back with the heavy kick slides him		*/
 /*==============================================================*/
 static void stand_kick( PLAYER_WORK *pl_w )
 {
 	switch( pl_w->nml_no ){
 	case 0:
-		if( pl_w->atck_lever & KEY_BACK ){
-			pl_w->char_no.b.no = 11 ;
-			pl_w->atck_no = pl04_at_back_lk ;
-			pl_se_req( pl_w, SE_SWING_M ) ;
-			pl_w->chain_tbl = mk_tbl ;
-			pl_w->nml_level = 1 ;
-			HIT_RESET( pl_w ) ;
-			pl_char_set( pl_w, Char_Extra, pl_w->char_no.b.no ) ;
+		/* mediums mod: with mediums on it is on MK, below */
+		if( ( pl_w->atck_lever & KEY_BACK ) && !ana_meds( pl_w ) ){
+			seija_set( pl_w ) ;
 			return ;
 		}
 		pl_w->char_no.b.no = 0 ;
@@ -478,6 +586,11 @@ static void stand_kick( PLAYER_WORK *pl_w )
 		pl_w->nml_level = 0 ;
 		break ;
 	case 1:
+		/* mediums mod: Vampire Savior's Seija no Ayumi */
+		if( ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && ana_meds( pl_w ) ){
+			seija_set( pl_w ) ;
+			return ;
+		}
 		pl_w->char_no.b.no = 1 ;
 		pl_w->atck_no = ATCK_STAND_MK ;
 		pl_se_req( pl_w, SE_SWING_M ) ;
@@ -977,6 +1090,21 @@ void pl04_noki( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void noki_init( PLAYER_WORK *pl_w )
 {
+	/* mediums mod: a back dash with his back to the side of the screen is Vampire Savior's warp */
+	if( ana_own( pl_w ) && ( pl_w->disp_dir ? pl_w->pos.x <= scr_work.eye[0].x - 285.0f + DOT_X( 24.0f )
+											: pl_w->pos.x >= scr_work.eye[0].x + 285.0f - DOT_X( 24.0f ) ) ){
+		pl_w->routine_2 = 4 ;
+		pl_w->timer0 = 12 ;
+		pl_w->spd.x = pl_w->disp_dir ? -DOT_X( 5.0f ) : DOT_X( 5.0f ) ;
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+		pl_w->acc.y = 0.0f ;
+		pl_w->wall_ng_timer = 3 ;
+		pl_w->catch_ng_timer = 3 ;
+		pl_w->atck_ng_timer = 3 ;
+		pl_char_set( pl_w, Char_Extra, 4 ) ;
+		return ;
+	}
 	pl_w->routine_2 ++ ;
 	pl_w->timer0 = 4 ;
 	pl_w->spd.x = 0.0f ;
@@ -1277,6 +1405,8 @@ static void sp_coffin( PLAYER_WORK *pl_w )
 			if( ew = shl04_00_set( pl_w, 0 ) ){
 				pl_w->cg_type = 0 ;
 				ew->pos.x = DOT_X( pl04_coffin_x_tbl[pl_w->atck_level] ) ;
+				/* mediums mod */
+				if( ana_meds( pl_w ) ) ew->pos.x = DOT_X( pl04_coffin_med_x_tbl[ANA_LW( pl_w )->med ? 4 + pl_w->atck_level / 2 : pl_w->atck_level] ) ;
 				if( !pl_w->disp_dir ) ew->pos.x = -ew->pos.x ;
 				ew->pos.x += pl_w->pos.x ;
 			}
@@ -1308,6 +1438,7 @@ static void sp_judgement( PLAYER_WORK *pl_w )
 		pl_w->atck_no = pl_w->atck_level + 50 ;
 		HIT_RESET( pl_w ) ;
 		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 2 ) ;
+		ANA_LW( pl_w )->top = ANA_LW( pl_w )->at = pl_w->cg_adrs ;
 	} else {
 		if( pl_w->cg_type ){
 			if( ew = shl04_01_set( pl_w, 0 ) ){
@@ -1319,7 +1450,15 @@ static void sp_judgement( PLAYER_WORK *pl_w )
 				}
 			}
 		}
-		if( pl_char_move( pl_w ) < 0 ) pl_jump_ret( pl_w ) ;
+		if( pl_char_move( pl_w ) < 0 ){
+			pl_jump_ret( pl_w ) ;
+			return ;
+		}
+		/* mediums mod: 75 frames, between the light's 59 and the heavy's 91 */
+		if( ANA_LW( pl_w )->med && pl_w->cg_adrs != ANA_LW( pl_w )->at ){
+			ANA_LW( pl_w )->at = pl_w->cg_adrs ;
+			if( ( pl_w->cg_adrs - ANA_LW( pl_w )->top ) / ( int )sizeof( CHAR_DATA ) == 6 ) pl_w->cg_ctr = 47 ;
+		}
 	}
 }
 
@@ -1352,15 +1491,31 @@ static void sp_cobra( PLAYER_WORK *pl_w )
 			HIT_RESET( pl_w ) ;
 			pl_char_set( pl_w, Char_Special, pl_w->atck_level + 6 ) ;
 		}
+		/* mediums mod: the medium one has the heavy's drawings, and all three hit more than once */
+		if( ana_own( pl_w ) ){
+			ANA_LOCAL_W *lw = ANA_LW( pl_w ) ;
+
+			lw->lv = lw->med ? 1 : pl_w->atck_level ? 2 : 0 ;
+			if( lw->lv == 1 ) pl_char_set( pl_w, Char_Special, pl_w->pl_stance == STANCE_AIR ? 7 : 5 ) ;
+			pl_w->atck_no = lw->lv == 0 ? ana_at_l : lw->lv == 1 ? ana_at_m : ana_at_h ;
+			lw->top = lw->at = pl_w->cg_adrs ;
+		}
 	} else {
 		if( pl_w->cg_type ){
 			/* nothing: the arcade keeps the empty test */
 		}
 		if( pl_w->pl_stance != STANCE_AIR ){
-			if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+			if( pl_char_move( pl_w ) < 0 ){
+				pl_stand_ret( pl_w ) ;
+				return ;
+			}
 		} else {
-			if( pl_char_move( pl_w ) < 0 ) pl_jump_ret( pl_w ) ;
+			if( pl_char_move( pl_w ) < 0 ){
+				pl_jump_ret( pl_w ) ;
+				return ;
+			}
 		}
+		if( ana_own( pl_w ) ) ana_cobra_hits( pl_w ) ;
 	}
 }
 
@@ -1400,6 +1555,7 @@ static void mummy_init( PLAYER_WORK *pl_w )
 	pl_w->dir = 0 ;
 	pl_w->spd.z = 160.0f ;
 	if( pl_w->atck_level ) pl_w->spd.z = DOT_X( 208.0f ) ;
+	if( ANA_LW( pl_w )->med ) pl_w->spd.z = DOT_X( 152.0f ) ;	/* mediums mod: Vampire Savior's */
 	if( !pl_w->disp_dir ) pl_w->spd.z = -pl_w->spd.z ;
 }
 
@@ -2358,6 +2514,7 @@ void pl04_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	ana_assist_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2379,6 +2536,7 @@ void pl04_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	ana_assist_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

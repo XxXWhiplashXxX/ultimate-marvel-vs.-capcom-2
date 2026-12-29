@@ -9,6 +9,8 @@
 #include "em_play.h"
 #include "effect.h"
 #include "pl_dmg.h"
+
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
 #include "combo.h"
 
 extern int mod_air_recover_ok( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, F1's RECOVERY */
@@ -44,6 +46,57 @@ void pl_rot_ofs_set( PLAYER_WORK *pl_w )
 	}
 }
 
+/* mediums mod: Juggernaut's command grab */
+static int mod_jug_grab( PLAYER_WORK *em )
+{
+	return em->load_type == PL_JUGGERNAUT && ( em->catch_no & CATCH_NO_MASK ) == 3 && mod_ultimate( PL_JUGGERNAUT ) ;
+}
+
+/* How far he has beaten the victim into the ground, by the grip of his frame: 1 to 3 after each blow */
+static int mod_jug_stage( Uint8 grip )
+{
+	if( grip >= 0x47 && grip <= 0x4b ) return 1 ;
+	if( grip >= 0x4c && grip <= 0x4f ) return 2 ;
+	if( grip >= 0x18 && grip <= 0x1e ) return 3 ;
+	return 0 ;
+}
+
+/* The same for sprite.c, which draws the victim that deep in the ground */
+int mod_jug_sunk( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->catch_w ;
+
+	if( pl_w->chain_no != CHAIN_PL || pl_w->char_no.b.grp != Char_Caught || !em || !mod_jug_grab( em ) ) return 0 ;
+	if( em->routine_1 != PL_CATCH ) return 0 ;
+	if( pl_w->catch_type ) return 3 ;	/* the uppercut has landed: still in the ground until they fly */
+	return pl_w->routine_1 == PL_CAUGHT ? mod_jug_stage( LO_BYTE( em->cg_rival ) ) : 0 ;
+}
+
+/* Where he holds the victim, as X-Men vs. Street Fighter has it: up in his fist, 2 pixels up and
+   1 toward him on every other frame of the laugh, dropped in front of him as he turns, then on
+   the ground */
+static CATCH_POS *mod_jug_pos( PLAYER_WORK *em, PLAYER_WORK *pl_w )
+{
+	static CATCH_POS at ;
+	CATCH_POS *tbl = em->catch_pos_tbl[pl_w->pl_type] ;
+	Uint8 grip = LO_BYTE( em->cg_rival ) ;
+
+	at = tbl[0x44] ;
+	if( grip == 0x45 ){
+		at.x += at.x > 0 ? -2 : 2 ;
+		at.y += 2 ;
+	} else if( grip == 0x46 ){
+		at.x += at.x > 0 ? 17 : -17 ;
+		at.y -= 45 ;
+	} else if( mod_jug_stage( grip ) ){
+		at.x += at.x > 0 ? 27 : -27 ;
+		at.y = 0 ;
+	}
+	at.no = 13 ;
+	at.rot = 0 ;
+	return &at ;
+}
+
 /****************************************************************/
 /*			Hold the victim pl_w where the thrower em's			*/
 /*			frame grips it										*/
@@ -54,6 +107,7 @@ void catch_pos_set( PLAYER_WORK *em, PLAYER_WORK *pl_w )
 	Sint8 prio ;
 
 	pos = &em->catch_pos_tbl[pl_w->pl_type][LO_BYTE( em->cg_rival )] ;
+	if( mod_jug_grab( em ) ) pos = mod_jug_pos( em, pl_w ) ;	/* mediums mod */
 	if( em->disp_dir ) pl_w->pos.x = em->pos.x - pos->x * 1.6666666f ;
 	else pl_w->pos.x = em->pos.x + DOT_X( pos->x ) ;
 	pl_wall_ck( pl_w ) ;
@@ -296,6 +350,8 @@ static void dm_buttobi_move( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+extern int mod_flip_palm( PLAYER_WORK *at_w, const HIT_DATA *hd ) ;	/* mediums mod: s_pl1e.c */
+
 static void dm_buttobi_init( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *at_w = pl_w->dm_at_w ;
@@ -304,8 +360,8 @@ static void dm_buttobi_init( PLAYER_WORK *pl_w )
 	pl_w->spd.x = pl_w->back_spd_x ;
 	pl_w->spd.y = pl_w->back_spd_y ;
 	pl_w->acc.x = 0.0f ;
-	/* mediums mod: Sakura Otoshi set how fast they fall (dm_blow_spd_set) */
-	if( !( at_w && at_w->load_type == PL_SAKURA && pl_w->hit_data_adrs == &at_w->hit_data_tbl[pl22_at_otoshi] ) ) pl_w->acc.y = -1.4732143f ;
+	/* mediums mod: Sakura Otoshi and the Demon Flip's palm set how fast they fall (dm_blow_spd_set) */
+	if( !( at_w && ( at_w->load_type == PL_SAKURA && pl_w->hit_data_adrs == &at_w->hit_data_tbl[pl22_at_otoshi] || mod_flip_palm( at_w, pl_w->hit_data_adrs ) ) ) ) pl_w->acc.y = -1.4732143f ;
 	pl_w->timer1 = 0 ;
 	dm_buttobi_fly( pl_w ) ;
 }

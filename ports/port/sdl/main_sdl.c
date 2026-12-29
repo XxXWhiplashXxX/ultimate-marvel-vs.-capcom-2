@@ -4,6 +4,12 @@
 
 #include <math.h>
 #include <time.h>
+#include <fcntl.h>
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -868,6 +874,29 @@ static void shot_window(const SDL_FRect* r) {
 }
 #endif
 
+/* In netplay a late frame isn't shown, so that it doesn't wait for the vsync: the time a stall cost is made up, and the
+   side that fell behind catches up. But it can't get ahead of the other side's input, so it may stay late for as long as
+   the other does; the window would keep the last frame shown (the white after the VS screen) while the game goes on.
+   So one in LATE_SHOWN is shown, and after LATE_GIVE_UP in a row the time lost is left lost. */
+enum { LATE_SHOWN = 4, LATE_GIVE_UP = 60 };
+
+static int show_now(int late) {
+    static int run, told;
+    if (!late || !netting() || holds_only()) {
+        if (run >= LATE_GIVE_UP / 2 && told < 50) {
+            told++;
+            host_log("pacing: %d frames in a row late, one in %d of them shown", run, LATE_SHOWN);
+        }
+        run = 0;
+        return 1;
+    }
+    run++;
+    if (run % LATE_GIVE_UP == 0) {
+        next_at = 0;    /* from now (pace) */
+    }
+    return run % LATE_SHOWN == 0;
+}
+
 /* t, and over (a 640 by 480 layer, or NULL) on top of it in the same place */
 static void show_over(SDL_Texture* t, SDL_Texture* over) {
 #ifdef MVC2_SDL3
@@ -907,9 +936,7 @@ static void show_over(SDL_Texture* t, SDL_Texture* over) {
         window_shot[0] = 0;
     }
 #endif
-    /* in netplay a late frame isn't shown, so that it doesn't wait for the vsync: the time a stall cost is made
-       up, and the side that fell behind catches up */
-    if (!pace() || !netting() || holds_only()) {
+    if (show_now(pace())) {
         SDL_RenderPresent(renderer);
     }
 #ifdef MVC2_SDL3
@@ -1657,7 +1684,7 @@ void* host_try_calloc(size_t n, size_t size) {
     return calloc(n, size);
 }
 
-/* mediums mod: the first run asks for the two other games' sets the mod takes things from, and copies each into the
+/* mediums mod: the first run asks for the other games' sets the mod takes things from, and copies each into the
    roms folder beside the game. Asked once (extra_roms in mvc2.cfg); not where there is no file window. */
 #if defined(MVC2_SDL3) && !defined(__ANDROID__)
 static const struct {
@@ -1666,7 +1693,12 @@ static const struct {
     const char* gives;
 } extras[EXTRA_ROMS] = {
     { "mvsc.zip", "the first Marvel vs. Capcom", "the piano and voice of Morrigan's Eternal Slumber" },
-    { "sfa3.zip", "Street Fighter Alpha 3", "M. Bison's psycho waves and auras, and the leap of Sakura Otoshi" },
+    { "sfa3.zip", "Street Fighter Alpha 3", "M. Bison's waves, and Alpha 3 moves for Ryu, Ken, Chun-Li and Sakura" },
+    { "mshvsf.zip", "Marvel Super Heroes vs. Street Fighter", "Mephisto's head for Blackheart's grab, and Akuma's older dive kick" },
+    { "xmvsf.zip", "X-Men vs. Street Fighter", "the open hand and the cracks in the ground of Juggernaut's grab" },
+    { "msh.zip", "Marvel Super Heroes", "the rocks, fire and Time Gem of Thanos's moves that this game left out" },
+    { "xmcota.zip", "X-Men: Children of the Atom", "the sound of Iceman's Ice Beam, and Spiral's sounds for Switch" },
+    { "vsav.zip", "Vampire Savior", "Felicia's Toy Touch, head ride and Hissing Charge" },
 };
 
 static SDL_AtomicInt picked;    /* 0 the file window is open, 1 a file, 2 none, 3 no file window */
@@ -1840,6 +1872,32 @@ void host_out_of_memory(const char* what, size_t bytes) {
     exit(1);
 }
 
+/* each run's own log, logs/mvc2 DATE TIME.log beside the game: never written over, also by a second copy started in the
+   same second. Without the folder (it couldn't be made), mvc2.log beside the game */
+static FILE* log_open(void) {
+    char name[80], when[32];
+    time_t now = time(NULL);
+    struct tm* t = localtime(&now);
+    int i;
+    if (t == NULL || strftime(when, sizeof when, "%Y-%m-%d %H-%M-%S", t) == 0) {
+        snprintf(when, sizeof when, "%ld", (long)now);
+    }
+    SDL_CreateDirectory(host_save_path("logs"));
+    for (i = 1; i < 10; i++) {
+        int fd;
+        if (i == 1) {
+            snprintf(name, sizeof name, "logs/mvc2 %s.log", when);
+        } else {
+            snprintf(name, sizeof name, "logs/mvc2 %s (%d).log", when, i);
+        }
+        fd = open(host_save_path(name), O_WRONLY | O_CREAT | O_EXCL, 0644);
+        if (fd >= 0) {
+            return fdopen(fd, "w");
+        }
+    }
+    return fopen(host_save_path("mvc2.log"), "w");
+}
+
 int main(int argc, char** argv) {
     int quit = 0;
     long frames_left = getenv("MVC2_FRAMES") ? atol(getenv("MVC2_FRAMES")) : -1;
@@ -1857,12 +1915,7 @@ int main(int argc, char** argv) {
 #endif
     config_read();
     if (!test_run && !config_log_off()) {
-        /* the last run's log, mvc2.log beside the game, and the one before it (log = off: neither written) */
-        char old[1100];
-        snprintf(old, sizeof old, "%s", host_save_path("mvc2.old.log"));
-        remove(old);
-        rename(host_save_path("mvc2.log"), old);
-        host_log_file = fopen(host_save_path("mvc2.log"), "w");
+        host_log_file = log_open();
     }
     {
         time_t now = time(NULL);

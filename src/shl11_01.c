@@ -27,6 +27,7 @@ typedef struct SHL11_01_LOCAL_W {
 	Sint16	voice_timer;
 	Uint8	stop_flag;
 	Uint8	hit_off_flag;
+	Uint8	med;		/* mediums mod: the medium's, dropped from above */
 } SHL11_01_LOCAL_W;
 
 static PL11_LOCAL_W *shl11_01_lw ;	/* Jill's tlocal, set each frame by the main routine */
@@ -115,6 +116,8 @@ static void shl11_01_a_main( PLAYER_WORK *ew )
 static void shl11_01_leave( PLAYER_WORK *ew );
 
 /*==============================================================*/
+static void shl11_01_go( PLAYER_WORK *ew );
+
 static void shl11_01_a_init( PLAYER_WORK *ew )
 {
 	ew->routine_0 ++ ;
@@ -149,6 +152,20 @@ static void shl11_01_a_init( PLAYER_WORK *ew )
 	shl11_01_child_set( ew ) ;
 	pl_voice_req( ew, 48 ) ;
 	shl11_01_leave( ew ) ;
+	/* mediums mod: the medium's falls from above, a little in front of her, hitting on the way down, and lies
+	   where it lands as one that was hit does */
+	shl11_01_ew_w->med = shl11_01_lw->var_zom && !ew->atck_level ;
+	if( shl11_01_ew_w->med ){
+		ew->pos.x = ew->master_w->pos.x ;	/* where she stands as she calls it: she leaps back out */
+		ew->disp_dir = ew->master_w->pl_dir ;
+		shl11_01_ew_w->fall_dir = ew->disp_dir ;	/* the face-down animations (14, 15, 17) */
+		shl11_01_go( ew ) ;
+		ew->spd.x = 0.0f ;
+		ew->spd.y = 0.0f ;
+		ew->pos.y = shl11_01_ew_w->land_y + DOT_Y( 260.0f ) ;
+		ew->atck_no = pl11_at_cerberus ;
+		HIT_RESET( ew ) ;
+	}
 }
 
 static void shl11_01_a_seek( PLAYER_WORK *ew );
@@ -178,7 +195,6 @@ static void shl11_01_a_move( PLAYER_WORK *ew )
 	shl11_01_a_move_jmp[ew->routine_1]( ew ) ;
 }
 
-static void shl11_01_go( PLAYER_WORK *ew );
 static void shl11_01_back( PLAYER_WORK *ew );
 static void shl11_01_hold( PLAYER_WORK *ew, PLAYER_WORK *em );
 
@@ -359,6 +375,10 @@ static void shl11_01_a_fall_move( PLAYER_WORK *ew )
 	ew->spd.x += ew->acc.x ;
 	ew->pos.y += ew->spd.y ;
 	ew->spd.y += ew->acc.y ;
+	if( shl11_01_ew_w->med ){	/* mediums mod: the falling frames have no box: the walking one's */
+		ew->frame_box = ew->frame_box_tbl + 53 ;
+		hit_work_set( ew ) ;
+	}
 	if( ew->pos.y <= shl11_01_ew_w->land_y ){
 		ew->routine_2 ++ ;
 		ew->pos.y = shl11_01_ew_w->land_y ;

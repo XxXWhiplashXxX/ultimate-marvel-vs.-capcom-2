@@ -16,6 +16,7 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl00_def.h"
+#include "mod_sfa3.h"
 
 extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
 extern int mod_switch( int side, int which );	/* mediums mod: the port's (nl_am.c) */
@@ -369,6 +370,16 @@ static void stand_punch( PLAYER_WORK *pl_w )
 		pl_w->routine_2 = 0 ;
 		if( pl_w->nml_no == 1 && ( pl_w->atck_lever & KEY_FORWARD ) ) goto step ;
 	}
+	if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod: forward and heavy punch: Alpha 3's elbow */
+		pl_w->routine_2 = 0 ;
+		pl_w->atck_no = pl00_at_elbow ;
+		pl_w->chain_tbl = hp_tbl ;
+		pl_w->nml_level = 2 ;
+		pl_se_req( pl_w, SE_SWING_H ) ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, 20, RYU_CH_ELBOW ) ;
+		return ;
+	}
 	switch( pl_w->nml_no ){
 	case 0:
 		pl_w->char_no.b.no = 0 ;
@@ -669,6 +680,10 @@ static void nml_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void stand_punch_move( PLAYER_WORK *pl_w )
 {
+	if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod: the elbow */
+		mod_sfa_move( pl_w ) ;
+		return ;
+	}
 	switch( ryu_btn( pl_w ) && pl_w->routine_2 ? 2 : pl_w->nml_no ){	/* mediums mod: the step and the jumping kick */
 	case 0:
 	case 1:

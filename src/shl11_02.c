@@ -149,9 +149,14 @@ static void shl11_02_a_shot( PLAYER_WORK *ew )
 	ew->acc.x = ew->disp_dir ? shl11_02_a_tbl[ew->atck_level][1] : -shl11_02_a_tbl[ew->atck_level][1] ;
 	ew->spd.y = shl11_02_a_tbl[ew->atck_level][2] ;
 	ew->acc.y = shl11_02_a_tbl[ew->atck_level][3] ;
+	if( !ew->atck_level && shl11_02_lw->var_gre ) ew->spd.y = 0.0f ;	/* mediums mod: fired level */
 	ew->rot[2] = nlArcTan2( ew->spd.y, ew->spd.x ) ;
 	ew->rot[2] = ew->disp_dir ? -ew->rot[2] : ( ew->rot[2] + 0x8000 ) & 0xffff ;
-	if( !ew->atck_level ){
+	if( !ew->atck_level && shl11_02_lw->var_gre ){	/* mediums mod: from the gun's mouth in joseph's drawing */
+		ew->pos.x = ew->master_w->pos.x + ( ew->disp_dir ? DOT_X( 52.0f ) : -DOT_X( 52.0f ) ) ;
+		ew->pos.y = ew->master_w->pos.y + DOT_Y( 57.0f ) ;
+	}
+	else if( !ew->atck_level ){
 		ew->pos.x = ew->master_w->pos.x + ( ew->disp_dir ? DOT_X( 56.0f ) : -DOT_X( 56.0f ) ) ;
 		ew->pos.y = ew->master_w->pos.y + DOT_Y( 90.0f ) ;
 	}

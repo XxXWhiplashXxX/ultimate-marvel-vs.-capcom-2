@@ -284,6 +284,7 @@ void host_clock(struct tm* out) {
 
 int host_unlock;
 uint64_t host_ultimate;     /* mediums mod */
+uint64_t host_ultimate_more;    /* mediums mod: the switches numbered 64 and up */
 
 void nlaGetRTC(NLA_RTC_DATE* date) {
     struct tm now, *tm = &now;
@@ -311,7 +312,7 @@ int mod_assist_names(void) {
 
 /* mediums mod: whether a character plays its ultimate version (F1's ULTIMATE; the host's in netplay) */
 int mod_ultimate(int type) {
-    return (int)(host_ultimate >> (type & 63) & 1);
+    return (int)((type < 64 ? host_ultimate : host_ultimate_more) >> (type & 63) & 1);
 }
 
 /* mediums mod: a player's own switch (key.h's MOD_SW_*), from this frame's controls, so netplay's two sides see the same */

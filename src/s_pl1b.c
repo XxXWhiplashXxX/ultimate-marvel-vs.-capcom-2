@@ -17,6 +17,7 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl1b_def.h"
+#include "mod_sfa3.h"
 
 /* speeds for a jump */
 typedef struct JUMP_SPD {
@@ -65,7 +66,10 @@ static Sint8 sj_mk_tbl[4] = { -1,  2, -1,  2 } ;
 static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
 
 /* commands: time or steps, kind, the special move, then the stick and buttons */
+static Uint8 sbk_ck( PLAYER_WORK *pl_w );
+
 static Uint16 com_kikou[] = { 5, COM_GROUND, pl1b_sp_kikou, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ; /* Kikou Ken */
+static Uint16 com_sbk[] = { 32, 0, pl1b_sp_sbk, 0, KEY_DOWN, KEY_UP, KEY_KICK } ; /* mediums mod: Spinning Bird Kick, charged */
 static Uint16 com_tenshou[] = { 3, COM_GROUND, pl1b_sp_tenshou, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_KICK } ; /* Tenshoukyaku */
 static Uint16 com_senen[] = { 5, COM_GROUND, pl1b_sp_senen, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ; /* Sen'en Shuu */
 static Uint16 com_kikoushou[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl1b_sp_kikoushou, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ; /* Kikoushou */
@@ -139,6 +143,7 @@ void pl1b_com_ck( PLAYER_WORK *pl_w )
 	if( senretsu_ck( pl_w ) ) return ;
 	if( kikoushou_ck( pl_w ) ) return ;
 	if( kikou_ck( pl_w ) ) return ;
+	if( sbk_ck( pl_w ) ) return ;	/* mediums mod */
 	if( tenshou_ck( pl_w ) ) return ;
 	if( senen_ck( pl_w ) ) return ;
 	if( hyakuretsu2_ck( pl_w ) ) return ;	/* mediums mod */
@@ -318,6 +323,29 @@ static Uint8 hyakuretsu2_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 1 ;
 	pl_w->pl_sp_type = pl1b_sp_hyakuretsu ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*==============================================================*/
+/*			Mediums mod: Spinning Bird Kick: down held, then	*/
+/*			up and a kick; once a jump in the air				*/
+/*==============================================================*/
+static Uint8 sbk_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->cpu_flag || !mod_ultimate( PL_CHUN_LI ) ) return 0 ;
+	if( !com_tame_ck( pl_w, com_sbk, &pl_w->com_w10 ) ) return 0 ;
+	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
+		if( pl_w->jump_com_cnt ) return 0 ;
+		pl_w->jump_com_cnt ++ ;
+	}
+	com_sw_set( pl_w, &pl_w->com_w10 ) ;
+	/* medium: by the button held, as a charge command can come in a frame after its press */
+	chun_med_flag[pl_w->work_no] = !pl_w->atck_level && ( pl_w->pl_sw_new & KEY_MK ) && !( pl_w->pl_sw_new & KEY_LK_REAL ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl1b_sp_sbk ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -546,6 +574,14 @@ static void crouch_kick( PLAYER_WORK *pl_w )
 		pl_se_req( pl_w, SE_SWING_M ) ;
 		pl_w->chain_tbl = mk_tbl ;
 		pl_w->nml_level = 1 ;
+		if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod: down-forward and MK: Alpha 3's flip kick */
+			pl_w->routine_2 = pl_w->routine_3 = 0 ;
+			pl_w->atck_no = pl1b_at_flip ;
+			HIT_RESET( pl_w ) ;
+			pl_se_req( pl_w, SE_SWING_M ) ;
+			pl_char_set( pl_w, 20, CHUN_CH_FLIP ) ;
+			return ;
+		}
 		break ;
 	case 2:
 		pl_w->chain_tbl = hk_tbl ;
@@ -806,8 +842,60 @@ static void stand_kick_move( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+static void flip_move( PLAYER_WORK *pl_w );
+
+/*==============================================================*/
+/*			Mediums mod: Alpha 3's Kouhou Kaiten Kyaku: two		*/
+/*			kicks, then over backwards to the ground			*/
+/*==============================================================*/
+static void flip_move( PLAYER_WORK *pl_w )
+{
+	if( pl_w->routine_3 == 0 ){
+		if( pl_char_move( pl_w ) < 0 ){
+			pl_stand_ret( pl_w ) ;
+			return ;
+		}
+		if( pl_w->cg_type == SFA_HIT ){
+			pl_w->cg_type = 0 ;
+			pl_w->atck_no = pl1b_at_flip + 1 ;
+			HIT_RESET( pl_w ) ;
+			pl_se_req( pl_w, SE_SWING_M ) ;
+		}
+		if( pl_w->cg_type == SFA_LEAP ){
+			pl_w->cg_type = 0 ;
+			pl_w->routine_3 = 1 ;
+			pl_w->pl_stance = STANCE_AIR ;
+			pl_w->spd.x = pl_w->pl_dir ? -DOT_X( 1.9f ) : DOT_X( 1.9f ) ;
+			pl_w->acc.x = 0.0f ;
+			pl_w->spd.y = DOT_Y( 9.7f ) ;
+			pl_w->acc.y = -DOT_Y( 0.65f ) ;
+		}
+	} else if( pl_w->routine_3 == 1 ){
+		pl_w->pos.x += pl_w->spd.x ;
+		pl_w->spd.x += pl_w->acc.x ;
+		pl_w->pos.y += pl_w->spd.y ;
+		pl_w->spd.y += pl_w->acc.y ;
+		pl_char_move( pl_w ) ;
+		if( pl_w->spd.y < 0.0f && pl_w->pos.y <= pl_w->ground_y ){
+			pl_w->routine_3 = 2 ;
+			pl_w->sjump_flag = 0 ;
+			pl_w->air_guard_cnt = 0 ;
+			pl_w->pl_stance = STANCE_STAND ;
+			pl_w->pos.y = pl_w->ground_y ;
+			pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+			pl_land_ef_set( pl_w ) ;
+			pl_char_set( pl_w, 20, CHUN_CH_FLIP_LAND ) ;
+		}
+	} else if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*==============================================================*/
 static void crouch_kick_move( PLAYER_WORK *pl_w )
 {
+	if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod */
+		flip_move( pl_w ) ;
+		return ;
+	}
 	switch( pl_w->nml_no ){
 	case 2:
 		if( pl_w->routine_2 ){
@@ -1255,6 +1343,164 @@ static void sp_shichisei( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
 
 /****************************************************************/
+/*==============================================================*/
+/*			Mediums mod: Spinning Bird Kick, as Ryu's			*/
+/*			Tatsumaki goes: up off the ground, turns by the		*/
+/*			button's strength, and down; in the air on top of	*/
+/*			the jump's speed									*/
+/*==============================================================*/
+/* light, medium, heavy */
+static int sbk_str( PLAYER_WORK *pl_w )
+{
+	return chun_med( pl_w ) ? 1 : pl_w->atck_level ? 2 : 0 ;
+}
+
+static void sbk_xy( PLAYER_WORK *pl_w )
+{
+	pl_w->pos.x += pl_w->spd.x ;
+	pl_w->pos.y += pl_w->spd.y ;
+	pl_w->spd.y += pl_w->acc.y ;
+}
+
+static void sbk_land( PLAYER_WORK *pl_w )
+{
+	pl_w->pos.y = pl_w->ground_y ;
+	pl_w->pl_stance = STANCE_STAND ;
+	pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+	pl_land_ef_set( pl_w ) ;
+}
+
+/* the last turn knocks away as Ryu's Tatsumaki; the ones before keep the opponent with her, so that all of them land */
+#define SBK_ROW( w )	( ( w )->routine_2 >= 0x10 ? ( ( w )->timer0 > 0 ? pl1b_at_jsbk_on : pl1b_at_jsbk ) : ( ( w )->timer0 > 0 ? pl1b_at_sbk_on : pl1b_at_sbk ) )
+
+#define SBK_SHOUT	0x395	/* Alpha 3's "Spinning Bird Kick" (its sound program's number) */
+extern void mvc1_snd_req( int no ) ;	/* the port's (mvc1_snd.c) */
+
+static void sp_sbk( PLAYER_WORK *pl_w )
+{
+	static const Float fwd[3] = { 3.0f, 3.2f, 3.5f } ;	/* Alpha 3's dots a frame */
+	int str = sbk_str( pl_w ), air = pl_w->routine_2 >= 0x10 ;
+	int hit = pl_w->hit_flag ;	/* the start's hit, kept into the first turn */
+	Float spd ;
+
+	switch( pl_w->routine_2 ){
+	case 0:	/* the start */
+		if( pl_w->pl_stance == STANCE_AIR ){	/* the jump's speed and fall stay */
+			pl_w->routine_2 = 0x10 ;
+			pl_gauge_add( pl_w, 5 ) ;
+			return ;
+		}
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_w->routine_2 = 1 ;
+		pl_dir_set( pl_w ) ;
+		pl_sp_ef_set( pl_w ) ;
+		pl_gauge_add( pl_w, 10 ) ;
+		pl_w->pos.y = pl_w->ground_y ;
+		mvc1_snd_req( SBK_SHOUT ) ;
+		pl_char_set( pl_w, Char_Special, CHUN_CH_SBK_START ) ;
+		pl_w->atck_no = pl1b_at_sbk_on ;	/* its last frame hits, as in Alpha 3 */
+		HIT_RESET( pl_w ) ;
+		return ;
+	case 0x10:	/* in the air: level and forward, as on the ground */
+		pl_w->routine_2 = 0x11 ;
+		pl_w->spd.x = pl_w->pl_dir ? DOT_X( fwd[str] ) : -DOT_X( fwd[str] ) ;
+		pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		mvc1_snd_req( SBK_SHOUT ) ;
+		pl_char_set( pl_w, Char_Special, CHUN_CH_SBK_JSTART ) ;
+		return ;
+	case 1:
+		if( pl_char_move( pl_w ) >= 0 ) return ;
+		pl_w->routine_2 = 2 ;
+		pl_air_set( pl_w ) ;
+		pl_w->spd.x = pl_w->pl_dir ? DOT_X( fwd[str] ) : -DOT_X( fwd[str] ) ;
+		pl_w->spd.y = DOT_Y( 4.0f ) ;
+		pl_w->acc.y = 0.0f ;
+		break ;
+	case 0x11:
+		if( pl_char_move( pl_w ) >= 0 ){
+			sbk_xy( pl_w ) ;
+			return ;
+		}
+		pl_w->routine_2 = 0x12 ;
+		break ;
+	case 2:	/* the spin */
+	case 0x12:
+		if( ( Uint8 )pl_w->cg_type == SFA_TURN_END ){
+			pl_w->cg_type = 0 ;
+			if( -- pl_w->timer0 < 0 ){
+				pl_w->routine_2 ++ ;
+				if( pl_w->routine_2 >= 0x10 ){	/* in the air she falls at once */
+					pl_char_set( pl_w, Char_Jump, 9 ) ;
+				} else {
+					pl_char_set( pl_w, Char_Special, CHUN_CH_SBK_END ) ;
+				}
+				return ;
+			}
+		}
+		if( pl_w->routine_2 == 2 ){	/* up to her height, and level */
+			pl_w->pos.x += pl_w->spd.x ;
+			if( pl_w->spd.y > 0.0f ){
+				pl_w->pos.y += pl_w->spd.y ;
+				if( pl_w->pos.y >= pl_w->ground_y + DOT_Y( 23.0f ) ) pl_w->spd.y = 0.0f ;
+			}
+		} else {
+			sbk_xy( pl_w ) ;
+			if( pl_w->pos.y <= pl_w->ground_y ){
+				sbk_land( pl_w ) ;
+				pl_w->routine_2 = 4 ;
+				pl_char_set( pl_w, Char_Jump, 3 ) ;
+				return ;
+			}
+		}
+		pl_char_move( pl_w ) ;
+		if( pl_w->cg_type == SFA_HIT ){
+			pl_w->cg_type = 0 ;
+			pl_w->atck_no = SBK_ROW( pl_w ) ;
+			/* on the ground the start's hit is the first turn's, so there are as many hits as turns */
+			if( pl_w->routine_2 >= 0x10 || pl_w->timer0 < 1 + str ) HIT_RESET( pl_w ) ;
+		}
+		return ;
+	case 3:	/* out of the spin, down to the ground */
+		pl_w->spd.x *= 0.75f ;
+		pl_w->acc.y = -DOT_Y( 0.5f ) ;
+		sbk_xy( pl_w ) ;
+		if( pl_w->pos.y <= pl_w->ground_y ){
+			sbk_land( pl_w ) ;
+			pl_w->routine_2 = 5 ;
+		}
+		pl_char_move( pl_w ) ;
+		return ;
+	case 0x13:	/* out of the spin: now she falls */
+		pl_w->acc.y = -DOT_Y( 0.5f ) ;
+		sbk_xy( pl_w ) ;
+		if( pl_w->pos.y <= pl_w->ground_y ){
+			sbk_land( pl_w ) ;
+			pl_w->routine_2 = 4 ;
+			pl_char_set( pl_w, Char_Jump, 3 ) ;
+			return ;
+		}
+		pl_char_move( pl_w ) ;
+		return ;
+	case 4:	/* the landing */
+	case 5:
+		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	/* the spin begins: two turns for the light, three, four */
+	pl_w->timer0 = 1 + str ;
+	pl_char_set( pl_w, Char_Special, CHUN_CH_SBK_SPIN ) ;
+	if( pl_w->cg_type == SFA_HIT ){
+		pl_w->cg_type = 0 ;
+		pl_w->atck_no = pl_w->routine_2 >= 0x10 ? pl1b_at_jsbk_on : pl1b_at_sbk_on ;
+		if( pl_w->routine_2 >= 0x10 ){
+			HIT_RESET( pl_w ) ;
+		} else {
+			pl_w->hit_flag = hit ;
+		}
+	}
+}
+
+/*==============================================================*/
 void	pl1b_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void (*pl_sp_tbl[])( PLAYER_WORK *pl_w ) ={
@@ -1265,7 +1511,7 @@ void	pl1b_sp_atck( PLAYER_WORK *pl_w )
 		sp_senretsu,					/* 04 Senretsukyaku (hyper) */
 		sp_hazan,					/* 05 Hazan Tenshoukyaku (hyper) */
 		sp_hyakuretsu,			/* 06 Hyakuretsukyaku */
-		sp_kikou,				/* 07 */
+		sp_sbk,					/* 07 mediums mod: Spinning Bird Kick */
 		sp_chouhatsu,					/* 08 taunt */
 		sp_kikou,				/* 09 */
 		sp_kikou,				/* 0a */

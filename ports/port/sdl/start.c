@@ -56,7 +56,7 @@ static const int built[MODES] = {
 #endif
 };
 
-#define CONFIG_KEYS 64
+#define CONFIG_KEYS 256    /* mediums mod: its switches and both players' controls pass 64 */
 static struct {
     char key[32];
     char value[1024];
@@ -589,6 +589,10 @@ const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
     { 0x18, "air_cancel", "AIR CANCEL" },   /* pl_com.c's MOD_AIR_CANCEL: the first Abyss's bit, as no one picks him */
     { 0x19, "half_step_chains", "HALF-STEP CHAINS" },   /* pl_act.c's MOD_HALF_STEP: the second Abyss's */
     { 0x1a, "command_cancel", "COMMAND CANCEL" },       /* pl_act.c's MOD_CMD_CANCEL: the third's */
+    { 64, "throw_reverse", "THROW REVERSE" },    /* pl_main.c's MOD_THROW_REVERSE: in host_ultimate_more, as are all from 64 up */
+    { 66, "pre_round_movement", "PRE-ROUND MOVES" },     /* vs_sys.h's MOD_PRE_MOVE */
+    { 65, "super_jump_options", "SUPER JUMP OPTS" },    /* pl_main.c's MOD_SUPER_JUMP */
+    { 67, "power_up_fix", "POWER UP FIX" },    /* s_pl29.c's MOD_JUG_PW_FIX */
     { 0x1b, "ultimate_chun_li", "CHUN-LI" },
     { 0x07, "ultimate_wolverine", "WOLVERINE" },
     { 0x39, "ultimate_bone_claw", "BONE CLAW" },
@@ -616,6 +620,33 @@ const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
     { 0x30, "ultimate_omega_red", "OMEGA RED" },
     { 0x22, "ultimate_sakura", "SAKURA" },
     { 0x2d, "ultimate_shuma", "SHUMA-GORATH" },
+    { 0x35, "ultimate_blackheart", "BLACKHEART" },
+    { 0x2a, "ultimate_storm", "STORM" },
+    { 0x21, "ultimate_charlie", "CHARLIE" },
+    { 0x29, "ultimate_juggernaut", "JUGGERNAUT" },
+    { 0x08, "ultimate_psylocke", "PSYLOCKE" },
+    { 0x0f, "ultimate_doom", "DOCTOR DOOM" },
+    { 0x2b, "ultimate_sabretooth", "SABRETOOTH" },
+    { 0x2c, "ultimate_magneto", "MAGNETO" },
+    { 0x24, "ultimate_cammy", "CAMMY" },
+    { 0x36, "ultimate_thanos", "THANOS" },
+    { 0x32, "ultimate_colossus", "COLOSSUS" },
+    { 0x09, "ultimate_iceman", "ICEMAN" },
+    { 0x02, "ultimate_guile", "GUILE" },
+    { 0x2f, "ultimate_silver_samurai", "SILVER SAMURAI" },
+    { 0x31, "ultimate_spiral", "SPIRAL" },
+    { 0x04, "ultimate_anakaris", "ANAKARIS" },
+    { 0x14, "ultimate_sonson", "SONSON" },
+    { 0x15, "ultimate_amingo", "AMINGO" },
+    { 0x17, "ultimate_cable", "CABLE" },
+    { 0x11, "ultimate_jill", "JILL" },
+    { 0x10, "ultimate_tron", "TRON BONNE" },
+    { 0x13, "ultimate_ruby", "RUBY HEART" },
+    { 0x16, "ultimate_marrow", "MARROW" },
+    { 0x1f, "ultimate_bb_hood", "B.B. HOOD" },
+    { 0x3a, "ultimate_servbot", "SERVBOT" },
+    { 0x12, "ultimate_hayato", "HAYATO" },
+    { 0x20, "ultimate_felicia", "FELICIA" },
 };
 
 /* mediums mod: the other games' sets. Each is looked for beside mvsc2.zip, or in the folder above it, then in the
@@ -624,13 +655,28 @@ const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
 NAOMI_ZIP* extra_rom_open(int which) {
     static const struct {
         const char* stem;
-        const char* files[10];
-        uint32_t sizes[10];
+        const char* files[12];
+        uint32_t sizes[12];
     } sets[EXTRA_ROMS] = {
         { "mvsc", { "mvc.01", "mvc.02", "mvc.11m", "mvc.12m" }, { 0x20000, 0x20000, 0x400000, 0x400000 } },
         { "sfa3",
           { "sz3.06c", "sz3.13m", "sz3.14m", "sz3.15m", "sz3.16m", "sz3.17m", "sz3.18m", "sz3.19m", "sz3.20m" },
           { 0x80000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000 } },
+        { "mshvsf",
+          { "mvs.08a", "mvs.09b", "mvs.10b", "mvs.13m", "mvs.14m", "mvs.15m", "mvs.16m", "mvs.17m", "mvs.18m", "mvs.19m", "mvs.20m" },
+          { 0x80000, 0x80000, 0x80000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000 } },
+        { "xmvsf",
+          { "xvs.07", "xvs.08", "xvs.13m", "xvs.15m", "xvs.17m", "xvs.19m" },
+          { 0x80000, 0x80000, 0x400000, 0x400000, 0x400000, 0x400000 } },
+        { "msh",
+          { "msh.01", "msh.02", "msh.09a", "msh.10b", "msh.11m", "msh.12m", "msh.14m", "msh.16m", "msh.18m", "msh.20m" },
+          { 0x20000, 0x20000, 0x80000, 0x80000, 0x200000, 0x200000, 0x400000, 0x400000, 0x400000, 0x400000 } },
+        { "xmcota",
+          { "xmn.01a", "xmn.02a", "xmn.11m", "xmn.12m" },
+          { 0x20000, 0x20000, 0x200000, 0x200000 } },
+        { "vsav",
+          { "vm3.01", "vm3.02", "vm3.06a", "vm3.07b", "vm3.08a", "vm3.11m", "vm3.12m", "vm3.14m", "vm3.16m", "vm3.18m", "vm3.20m" },
+          { 0x20000, 0x20000, 0x80000, 0x80000, 0x80000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000, 0x400000 } },
     };
     static const char* const places[] = { "%s/%s.zip", "%s/../%s.zip", "%s/%s/%s.zip", "%s/../%s/%s.zip" };
     const char* stem = sets[which].stem;
@@ -650,12 +696,12 @@ NAOMI_ZIP* extra_rom_open(int which) {
         if ((z = naomi_zip_open(path)) == NULL) {
             continue;
         }
-        for (k = 0; k < 10 && sets[which].files[k] != NULL; k++) {
+        for (k = 0; k < 12 && sets[which].files[k] != NULL; k++) {
             if (!naomi_zip_has(z, sets[which].files[k], sets[which].sizes[k])) {
                 break;
             }
         }
-        if (k == 10 || sets[which].files[k] == NULL) {
+        if (k == 12 || sets[which].files[k] == NULL) {
             return z;
         }
         naomi_zip_close(z);
@@ -689,7 +735,8 @@ const char* ultimate_word(int which) {
 }
 
 int ultimate_playing(int which) {
-    return host_ultimate >> ultimate_chars[which].type & 1;
+    int type = ultimate_chars[which].type;
+    return (type < 64 ? host_ultimate : host_ultimate_more) >> (type & 63) & 1;
 }
 
 /* the same, as the game plays it */
@@ -708,9 +755,26 @@ uint64_t config_ultimate(void) {
     for (i = 0; i < ULT_CHARS; i++) {
         if (i == ULT_RECOVERY && getenv("MVC2_FRAMES") == NULL) {
             bits |= (uint64_t)(recovery_saved() == 1) << 62 | (uint64_t)(recovery_saved() == 2) << 60;
-        } else {
+        } else if (ultimate_chars[i].type < 64) {
             bits |= (uint64_t)(getenv("MVC2_FRAMES") != NULL || ultimate_on(i)) << ultimate_chars[i].type;
         }
+    }
+    return e != NULL ? strtoull(e, NULL, 16) : bits;
+}
+
+/* the switches numbered 64 and up. MVC2_ULTIMATE_MORE=hex, or MVC2_THROW_REVERSE=0 or 1: a test run's */
+uint64_t config_ultimate_more(void) {
+    const char* e = getenv("MVC2_ULTIMATE_MORE");
+    const char* t = getenv("MVC2_THROW_REVERSE");
+    uint64_t bits = 0;
+    int i;
+    for (i = 0; i < ULT_CHARS; i++) {
+        if (ultimate_chars[i].type >= 64) {
+            bits |= (uint64_t)(getenv("MVC2_FRAMES") != NULL || ultimate_on(i)) << (ultimate_chars[i].type - 64);
+        }
+    }
+    if (t != NULL) {
+        bits = (bits & ~(uint64_t)1) | (atoi(t) != 0);
     }
     return e != NULL ? strtoull(e, NULL, 16) : bits;
 }
@@ -724,6 +788,7 @@ void ultimate_turn(int which, int step) {
         config_set(ultimate_chars[which].key, ultimate_on(which) ? "off" : "on");
     }
     host_ultimate = config_ultimate();
+    host_ultimate_more = config_ultimate_more();
 }
 
 int start_game(void) {
@@ -759,8 +824,9 @@ int start_game(void) {
                         strcmp(config_get("freeplay"), "on") == 0;
     }
     host_ultimate = config_ultimate();
+    host_ultimate_more = config_ultimate_more();
 #ifdef MVC2_NETPLAY
-    net_settings(&host_unlock, &host_freeplay, &host_country, &host_ultimate);
+    net_settings(&host_unlock, &host_freeplay, &host_country, &host_ultimate, &host_ultimate_more);
 #endif
 #ifdef MVC2_ARCADE
     if (mode == ARCADE) {

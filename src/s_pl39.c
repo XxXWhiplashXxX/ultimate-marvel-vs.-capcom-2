@@ -126,6 +126,8 @@ static Uint8 weapon_x_ck( PLAYER_WORK *pl_w );
 static Uint8 berserker_x_ck( PLAYER_WORK *pl_w );
 static Uint8 snapback_ck( PLAYER_WORK *pl_w );
 static Uint8 chouhatsu_ck( PLAYER_WORK *pl_w );
+static Uint8 fatal_ck( PLAYER_WORK *pl_w );
+static int fatal_delay_ck( PLAYER_WORK *pl_w );
 static int weapon_x_delay_ck( PLAYER_WORK *pl_w );
 static int berserker_x_delay_ck( PLAYER_WORK *pl_w );
 
@@ -209,6 +211,7 @@ void pl39_com_ck( PLAYER_WORK *pl_w )
 	if( pl_vcounter_ck( pl_w ) ) return ;
 	if( weapon_x_ck( pl_w ) ) return ;
 	if( berserker_x_ck( pl_w ) ) return ;
+	if( fatal_ck( pl_w ) ) return ;	/* mediums mod */
 	if( tornado_ck( pl_w ) ) return ;
 	if( berserker_ck( pl_w ) ) return ;
 	if( drill_ck( pl_w ) ) return ;
@@ -236,11 +239,12 @@ static Uint8 tornado_ck( PLAYER_WORK *pl_w )
 /*			A dash in one of eight directions, chosen by the	*/
 /*			stick												*/
 /*==============================================================*/
-/* mediums mod: any punch and any kick of different strengths. The computer's is as before */
+/* mediums mod: any punch and any kick of different strengths; with F1's LP+LK MOVES, both lights. The computer's is as before */
 static int drill_sw_ck( PLAYER_WORK *pl_w, Uint16 *sw )
 {
 	Uint16 w = pl_w->pl_now_lvbt ;
 
+	if( !pl_w->cpu_flag && MOD_SW_LPLK_ON( pl_w->pl_no ) ) return ( pl_w->pl_now_lvbt & ( KEY_LP_REAL | KEY_LK_REAL ) ) == ( KEY_LP_REAL | KEY_LK_REAL ) ;
 	if( !bone_own( pl_w ) ) return sw_now_ck( pl_w, 0x0140, sw, 1 ) ;
 	if( ( w & KEY_LP_REAL ) && ( w & ( KEY_MK | KEY_HK ) ) ) return 1 ;
 	if( ( w & KEY_MP ) && ( w & ( KEY_LK_REAL | KEY_HK ) ) ) return 1 ;
@@ -353,8 +357,38 @@ static Uint8 chouhatsu_ck( PLAYER_WORK *pl_w )
 /****************************************************************/
 int pl39_delay_ck( PLAYER_WORK *pl_w )
 {
-	if( weapon_x_delay_ck( pl_w ) || berserker_x_delay_ck( pl_w ) ) return 1 ;
+	if( weapon_x_delay_ck( pl_w ) || berserker_x_delay_ck( pl_w ) || fatal_delay_ck( pl_w ) ) return 1 ;
 	return 0 ;
+}
+
+/*==============================================================*/
+/*			mediums mod: Fatal Claw, which this game gave only	*/
+/*			Wolverine. All of it was here but the command. On	*/
+/*			the ground, or in a jump with no air special done	*/
+/*			yet, or in a super jump								*/
+/*==============================================================*/
+static Uint8 fatal_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->cpu_flag || !mod_ultimate( PL_BONE_WOLVERINE ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_fatal, &pl_w->com_w6 ) ) return 0 ;
+	if( !*pl_w->gauge_level ) return 0 ;
+	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag && pl_w->jump_com_cnt ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w6 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = 0 ;
+	pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl39_sp_fatal ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+static int fatal_delay_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->cpu_flag || !mod_ultimate( PL_BONE_WOLVERINE ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_fatal, &pl_w->com_w6 ) ) return 0 ;
+	if( !*pl_w->gauge_level ) return 0 ;
+	pl_w->delay_sp_type = 6 ;
+	return 1 ;
 }
 
 /*==============================================================*/

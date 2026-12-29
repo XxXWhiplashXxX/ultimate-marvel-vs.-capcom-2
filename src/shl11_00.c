@@ -136,6 +136,14 @@ static void shl11_00_a_fly( PLAYER_WORK *ew )
 	ew->pos.y += ew->spd.y ;
 	ew->spd.y += ew->acc.y ;
 	pl_char_move( ew ) ;
+	if( !shl11_00_lw->cerberus_near_flag && shl11_00_lw->var_dog && shl11_00_near( ew, ew->master_w, 128 ) ){
+		/* mediums mod: straight into the leap, over her */
+		ew->routine_1 += 2 ;
+		shl11_00_lw->cerberus_near_flag = 1 ;
+		ew->spd.y = DOT_Y( 6.0f ) ;
+		ew->acc.y = -DOT_Y( 0.25f ) ;
+		pl_char_set( ew, Char_Effect, 1 ) ;
+	}
 	if( !shl11_00_lw->cerberus_near_flag && shl11_00_near( ew, ew->master_w, 96 ) ){
 		ew->routine_1 ++ ;
 		shl11_00_lw->cerberus_near_flag = 1 ;

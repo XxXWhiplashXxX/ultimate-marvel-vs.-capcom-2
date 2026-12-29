@@ -51,7 +51,8 @@ typedef struct PL1F_LOCAL_W {
 	Uint8	unk_08[0x40 - 0x08];
 	Sint32	dish_hit;	/* Apple for You: set by a dish (shl1f_03) as it hits, -1 for the last */
 	Sint32	unk_44;
-	Uint8	unk_48[0x4c - 0x48];
+	Uint8	med;		/* mediums mod: the special under way is the medium one */
+	Uint8	unk_49[0x4c - 0x49];
 	Sint32	ef_char_no;	/* Apple for You: the animation for pls1f_03 to show */
 	Sint32	spark_end_flag;	/* set when the spark (shl1f_00) is done */
 	Sint32	shot_flag;	/* the shot (shl1f_01) is out */

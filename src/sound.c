@@ -621,6 +621,8 @@ void pl_voice_req( PLAYER_WORK *pl_w, Uint8 no )
 void cg_se_req( PLAYER_WORK *pl_w )
 {
 	if( !pl_w->cg_se ) return ;
+	/* mediums mod: M. Bison's Final Psycho Crusher (the Psycho Crusher hyper's routine 2): no shout as he flies in, so his laugh is heard out */
+	if( pl_w->pl_type == PL_BISON && pl_w->cg_se == 29 && pl_w->act_st == N_SUPER && pl_w->pl_sp_type == 6 && pl_w->routine_2 == 2 ) return ;
 	if( pl_w->cg_se < 0x80 ){
 		if( pl_w->cg_se > 63 ) return ;
 		voice_req( pl_w, pl_w->cg_se ) ;

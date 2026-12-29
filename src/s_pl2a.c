@@ -18,6 +18,10 @@
 #include "pl2a_def.h"
 #ifdef HOST_PORT
 #include "load.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
 #endif
 
 void pl2a_main( PLAYER_WORK *pl_w );
@@ -42,6 +46,45 @@ void pl2a_sp_assist( PLAYER_WORK *pl_w );
 void pl2a_sp_zero( PLAYER_WORK *pl_w );
 void pl2a_float( PLAYER_WORK *pl_w );
 static void stand_ret( PLAYER_WORK *pl_w );
+
+/*==============================================================*/
+/*			mediums mod: the ultimate version					*/
+/*==============================================================*/
+static int sto_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_STORM ) ;
+}
+
+/* her own moves on MP and MK */
+static int sto_mp( PLAYER_WORK *pl_w )
+{
+	return sto_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* was the button just pressed a medium one? */
+static int sto_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	return sto_mp( pl_w ) && ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* a special's button: a medium one is kept in her own work, so a rollback takes it back too */
+static void sto_med_set( PLAYER_WORK *pl_w )
+{
+	pl_w->tlocal[TL_MED] = sto_med_btn( pl_w ) ;
+	if( pl_w->tlocal[TL_MED] ) pl_w->atck_level = 1 ;
+}
+
+/* which of the three versions: 0 light, 1 medium, 2 heavy. With the switch off, and for the
+   computer, the original's two */
+int pl2a_strength( PLAYER_WORK *pl_w )
+{
+	if( !mod_ultimate( PL_STORM ) ) return pl_w->atck_level ;
+	if( pl_w->tlocal[TL_MED] ) return 1 ;
+	if( pl_w->cpu_flag ) return pl_w->atck_level ;
+	return pl_w->atck_level ? 2 : 0 ;
+}
 
 /* the stick, as four bits, to one of eight ways (never used) */
 static Uint8 lattack_dir_no[16] = {
@@ -88,6 +131,8 @@ static Uint16 com_dtyphoon[] = { 5, 0, pl2a_sp_dtyphoon, 0, KEY_FORWARD, KEY_DOW
 static Uint16 com_lstorm[] = { 5, COM_HYPER | COM_ALL_SW, pl2a_sp_lstorm, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Lightning Storm */
 static Uint16 com_fly[] = { 3, COM_ALL_SW, pl2a_sp_fly, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Flight */
 static Uint16 com_hail[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl2a_sp_hail, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Hail Storm */
+static Uint16 com_gust_p[] = { 3, COM_GROUND, pl2a_sp_gust, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* mediums mod: gust, push */
+static Uint16 com_gust_k[] = { 3, COM_GROUND, pl2a_sp_gust, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* mediums mod: gust, pull */
 static Uint16 com_jsphere[] = { 3, COM_AIR, pl2a_sp_jsphere, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Lightning Sphere (air) */
 
 static void ( *pl2a_tbl[28])( PLAYER_WORK *pl_w ) = {
@@ -120,6 +165,7 @@ static void ( *pl2a_tbl[28])( PLAYER_WORK *pl_w ) = {
 
 static int hail_ck( PLAYER_WORK *pl_w );
 static int typhoon_ck( PLAYER_WORK *pl_w );
+static int gust_ck( PLAYER_WORK *pl_w );
 static int lstorm_ck( PLAYER_WORK *pl_w );
 static int dtyphoon_ck( PLAYER_WORK *pl_w );
 static int lattack_ck( PLAYER_WORK *pl_w );
@@ -153,6 +199,7 @@ void pl2a_com_ck( PLAYER_WORK *pl_w )
 	if( fly_ck( pl_w ) ) return ;
 	if( jsphere_ck( pl_w ) ) return ;
 	if( typhoon_ck( pl_w ) ) return ;
+	if( gust_ck( pl_w ) ) return ;	/* mediums mod */
 	if( dtyphoon_ck( pl_w ) ) return ;
 	if( lattack_ck( pl_w ) ) return ;
 	if( chouhatsu_ck( pl_w ) ) return ;
@@ -182,11 +229,33 @@ static int typhoon_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_typhoon, &pl_w->com_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	sto_med_set( pl_w ) ;	/* mediums mod */
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
 	}
 	pl_w->pl_sp_type = pl2a_sp_typhoon ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			mediums mod: forward, down, down-forward			*/
+/*==============================================================*/
+static int gust_ck( PLAYER_WORK *pl_w )
+{
+	int pull = 0 ;
+	int push ;
+
+	if( !sto_own( pl_w ) ) return 0 ;
+	push = com_nml_ck( pl_w, com_gust_p, &pl_w->com_w5 ) ;
+	pull = com_nml_ck( pl_w, com_gust_k, &pl_w->com_w6 ) ;
+	if( !push && !pull ) return 0 ;
+	if( pl_w->pl_stance == STANCE_AIR ) return 0 ;
+	pl_w->atck_pk = push ? 0 : 1 ;
+	pl_w->pl_sp_type = pl2a_sp_gust ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -215,6 +284,7 @@ static int dtyphoon_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_dtyphoon, &pl_w->com_w4 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w4 ) ;
+	sto_med_set( pl_w ) ;	/* mediums mod */
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
@@ -236,7 +306,17 @@ static int lattack_ck( PLAYER_WORK *pl_w )
 	} ;
 	Uint16 sw ;
 
-	if( !sw_now_ck( pl_w, 0x0140, &sw, 4 ) ) return 0 ;
+	if( !pl_w->cpu_flag && MOD_SW_LPLK_ON( pl_w->pl_no ) ){	/* mediums mod: F1's LP+LK MOVES */
+		if( ( pl_w->pl_now_lvbt & ( KEY_LP_REAL | KEY_LK_REAL ) ) != ( KEY_LP_REAL | KEY_LK_REAL ) ) return 0 ;
+		sw = 0x0140 ;
+	} else if( sto_mp( pl_w ) ){	/* mediums mod: all six pairs, as Wolverine's Drill Claw */
+		Uint16 w = pl_w->pl_now_lvbt ;
+
+		if( !( ( ( w & KEY_LP_REAL ) && ( w & ( KEY_MK | KEY_HK ) ) )
+			|| ( ( w & KEY_MP ) && ( w & ( KEY_LK_REAL | KEY_HK ) ) )
+			|| ( ( w & KEY_HP ) && ( w & ( KEY_LK_REAL | KEY_MK ) ) ) ) ) return 0 ;
+		sw = 0x0140 ;
+	} else if( !sw_now_ck( pl_w, 0x0140, &sw, 4 ) ) return 0 ;
 #ifdef HOST_PORT
 	{
 		/* cw->sw is 6 bytes past sw: on the board, the high half of the return address into pl2a_com_ck */
@@ -328,6 +408,7 @@ static int snapback_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static int jsphere_ck( PLAYER_WORK *pl_w )
 {
+	if( sto_mp( pl_w ) ) return 0 ;	/* mediums mod: it is on MP */
 	if( !com_nml_ck( pl_w, com_jsphere, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
@@ -461,7 +542,14 @@ static void jump_atck( PLAYER_WORK *pl_w )
 	pl_w->atck_no = jump_atck_no[no] ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, jump_char_grp[no], jump_char_no[no] ) ;
-	if( no == 1 ){
+	if( no == 1 && sto_mp( pl_w ) ){	/* mediums mod: Lightning Sphere is back on MP, aimed with the stick */
+		pl_w->tlocal[TL_JUMP_MP] = 2 ;
+		pl_gauge_add( pl_w, 5 ) ;
+		char_no = 8 ;
+		if( pl_w->atck_lever & KEY_UP ) char_no = 9 ;
+		if( pl_w->atck_lever & KEY_DOWN ) char_no = 7 ;
+		pl_char_set( pl_w, Char_Extra, char_no ) ;
+	} else if( no == 1 ){
 		pl_w->tlocal[TL_JUMP_MP] = 1 ;
 		char_no = 1 ;
 		if( pl_w->atck_lever & KEY_UP ) char_no = 7 ;
@@ -512,6 +600,10 @@ static void jump_move( PLAYER_WORK *pl_w )
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_jump_ret( pl_w ) ;
 		return ;
+	}
+	if( pl_w->tlocal[TL_JUMP_MP] == 2 && pl_w->act_st == N_NML_ATCK && pl_w->cg_type ){	/* mediums mod: the sphere's bolt */
+		shl2a_04_set( pl_w, pl_w->cg_type - 1 ) ;
+		pl_w->cg_type = 0 ;
 	}
 	if( pl_land_ck( pl_w ) ) pl_land_set( pl_w ) ;
 }
@@ -828,6 +920,7 @@ static void sp_09( PLAYER_WORK *pl_w );
 static void sp_10( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
 static void sp_jsphere( PLAYER_WORK *pl_w );
+static void sp_gust( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 /*			Special moves and hyper combos						*/
@@ -835,7 +928,7 @@ static void sp_jsphere( PLAYER_WORK *pl_w );
 void pl2a_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void ( *pl_sp_tbl[])( PLAYER_WORK *pl_w ) = {
-		sp_typhoon, sp_lstorm, sp_lattack, sp_fly, sp_lattack, sp_hail, sp_dtyphoon, sp_07, sp_chouhatsu, sp_09, sp_10, sp_snapback, sp_jsphere,
+		sp_typhoon, sp_lstorm, sp_lattack, sp_fly, sp_lattack, sp_hail, sp_dtyphoon, sp_07, sp_chouhatsu, sp_09, sp_10, sp_snapback, sp_jsphere, sp_gust,
 	} ;
 
 	pl_sp_tbl[pl_w->pl_sp_type]( pl_w ) ;
@@ -851,7 +944,7 @@ static void sp_typhoon( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		pl_dir_set( pl_w ) ;
 		pl_gauge_add( pl_w, 5 ) ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
+		pl_char_set( pl_w, Char_Special, pl2a_strength( pl_w ) ) ;
 		pl_w->atck_no = pl2a_at_typhoon ;
 		HIT_RESET( pl_w ) ;
 		if( pl_w->pl_stance != STANCE_AIR ){
@@ -1425,6 +1518,67 @@ static void snapback_end( PLAYER_WORK *pl_w )
 /*==============================================================*/
 /*			In the air only										*/
 /*==============================================================*/
+/*			mediums mod: a wind that pushes the opponent away	*/
+/*			(punch) or drags them in (kick). No damage. Her		*/
+/*			light Typhoon's pose, and its whirlwinds harmless	*/
+/*==============================================================*/
+/*	mediums mod: the gust, as in X-Men: Children of the Atom.	*/
+/*	Quarter circle forward + punch blows the opponent away,		*/
+/*	quarter circle back + punch draws them in: 8 board pixels a	*/
+/*	frame for 32 frames, on the ground only. No damage.	*/
+/*	The poses are COTA's own drawings, still in MvC2's files.	*/
+/*==============================================================*/
+static void sp_gust( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->target_w ;
+	Float step ;
+	VEC3 pos ;
+	int far ;
+
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 ++ ;
+		pl_w->timer0 = 0 ;
+		pl_dir_set( pl_w ) ;
+		pl_gauge_add( pl_w, 5 ) ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->spd.x = pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_sp_ef_set( pl_w ) ;
+		/* COTA's call for both (its sound 0x137): the same one is her voice 36 here */
+		pl_voice_req( pl_w, 36 ) ;
+		if( pl_w->atck_pk ) pl_char_set2( pl_w, Char_Jump, 4, 2 ) ;
+		else pl_char_set( pl_w, Char_Special, 23 ) ;
+		return ;
+	}
+	if( pl_w->timer0 >= 32 ){
+		stand_ret( pl_w ) ;
+		return ;
+	}
+	if( pl_w->atck_pk ) pl_char_set2( pl_w, Char_Jump, 4, 2 + ( ( pl_w->timer0 >> 2 ) & 1 ) ) ;
+	else pl_char_move( pl_w ) ;
+	/* the dust it drags along the floor */
+	if( !( pl_w->timer0 & 3 ) ){
+		far = ( pl_w->timer0 >> 2 ) & 7 ;
+		if( pl_w->atck_pk ) far = 7 - far ;
+		/* the small puff of a slide, not the burst of a landing */
+		pos.x = DOT_X( 40.0f ) * far ;
+		pos.y = pl_w->ground_y - pl_w->pos.y ;
+		pos.z = 0.0f ;
+		dust_ofs_set( pl_w, &pos, 1.0f, 1.0f ) ;
+	}
+	pl_w->timer0 ++ ;
+	/* a special like any other: a hyper combo can cancel it */
+	pl_w->unk_27b = 0 ;
+	pl_w->cancel_timer = 2 ;
+	/* not someone on the floor, or in a throw */
+	if( em->act_st != N_DOWN && em->act_st != N_CAUGHT && em->act_st != N_CATCH ){
+		step = DOT_X( 8.0f ) ;
+		if( pl_w->atck_pk ) step = -step ;
+		em->pos.x += pl_w->disp_dir ? step : -step ;
+	}
+}
+
+/*==============================================================*/
 static void sp_jsphere( PLAYER_WORK *pl_w )
 {
 	int no ;
@@ -1530,7 +1684,7 @@ PLAYER_WORK *pl2a_catch_ck( PLAYER_WORK *pl_w )
 	if( ( catch_no = catch_tbl[pl_w->pl_stance][pl_w->atck_pk] ) ){
 		if( ( sw = pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ){
 			pl_w->dir = sw >> 10 ;
-			if( pl_w->atck_level == ATCK_H ){
+			if( pl_w->atck_level == ATCK_H || sto_med_btn( pl_w ) ){	/* mediums mod: MP and MK too */
 				if( ( em = pl_catch_ck( pl_w ) ) ) pl_w->catch_no = catch_no - 1 ;
 			}
 		}
@@ -1633,7 +1787,7 @@ void pl2a_float( PLAYER_WORK *pl_w )
 
 	if( ( sw = pl_w->pl_new_lvbt ) & 0x0c00 ){
 		x = DOT_X( 2.0f ) ;
-		if( pl_w->sjump_flag ) x = DOT_X( 0.5f ) ;
+		if( SJ_PHYS( pl_w ) ) x = DOT_X( 0.5f ) ;
 		if( sw & KEY_FORWARD ) x = -x ;
 		pl_w->pos.x += x ;
 	}
@@ -1704,6 +1858,7 @@ void pl2a_sp_assist( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = pl_w->routine_1 = PL_NORM ;
 	pl_w->pl_sp_type = assist_sp[pl_w->pl_personal][0] ;
 	pl_w->atck_level = assist_sp[pl_w->pl_personal][1] ;
+	pl_w->tlocal[TL_MED] = mod_ultimate( PL_STORM ) != 0 ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -1717,6 +1872,7 @@ void pl2a_sp_zero( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = pl_w->routine_1 = PL_NORM ;
 	pl_w->pl_sp_type = zero_sp[pl_w->pl_personal][0] ;
 	pl_w->atck_level = zero_sp[pl_w->pl_personal][1] ;
+	pl_w->tlocal[TL_MED] = mod_ultimate( PL_STORM ) != 0 ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

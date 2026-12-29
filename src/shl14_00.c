@@ -228,6 +228,7 @@ static void shl14_00_start( PLAYER_WORK *ew )
 	} else {
 		ew->spd.x = ew->atck_level ? -DOT_X( 4.0f ) : -5.0f ;
 	}
+	if( !ew->atck_level && ( ( PL14_LOCAL_W * )ew->master_w->tlocal )->unk_04[0] ) ew->spd.x *= ( 5.0f + DOT_X( 4.0f ) ) / 10.0f ;	/* mediums mod: halfway */
 	switch( ew->type ){
 	case 0 :
 		ew->timer0 = 12 ;
@@ -279,6 +280,7 @@ static void shl14_00_spin( PLAYER_WORK *ew )
 	} else {
 		ew->spd.x = ew->atck_level ? -DOT_X( 4.0f ) : -5.0f ;
 	}
+	if( !ew->atck_level && ( ( PL14_LOCAL_W * )ew->master_w->tlocal )->unk_04[0] ) ew->spd.x *= ( 5.0f + DOT_X( 4.0f ) ) / 10.0f ;	/* mediums mod: halfway */
 	switch( ew->type ){
 	case 0 :
 		ew->rot[2] = 0x2000 ;

@@ -54,7 +54,43 @@ static Sint8 j_hk_tbl[4] = { -1, -1, -1, -1 } ;
 
 /* the speeds of sp_berserk's dash and sp_fang's leap, for each strength */
 static Float berserk_spd[2][2] = { { -30.0f, 0.0f }, { -DOT_X( 26.0f ), 0.0f } } ;
-static Float fang_spd[2] = { -5.0f, -DOT_X( 7.0f ) } ;
+static Float fang_spd[3] = { -5.0f, -DOT_X( 5.0f ), -DOT_X( 7.0f ) } ;	/* mediums mod: the medium, X-Men vs. Street Fighter's */
+
+/*==============================================================*/
+/*			mediums mod: the ultimate version, the medium		*/
+/*			Berserker Claw and Wild Fang, and the third aim		*/
+/*			of Birdie. The numbers are in mod_moves.c			*/
+/*==============================================================*/
+extern int mod_ultimate( int type ) ;			/* the port's (nl_am.c): F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;	/* the port's (nl_am.c) */
+
+static int sab_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_SABRETOOTH ) ;
+}
+
+/* his own moves on MP and MK */
+int pl2b_mp( PLAYER_WORK *pl_w )
+{
+	return sab_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* was the special just asked for with a medium? kept in his own work, so a rollback takes it back too */
+static void sab_med_set( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	PL2B_LW( pl_w )->med_flag = pl2b_mp( pl_w ) && !pl_w->atck_level && ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* which of the three: 0 light, 1 medium, 2 heavy */
+int pl2b_strength( PLAYER_WORK *pl_w )
+{
+	if( PL2B_LW( pl_w )->med_flag ) return 1 ;
+	return pl_w->atck_level ? 2 : 0 ;
+}
+
+static Float berserk_med_spd = -DOT_X( 22.0f ) ;
 
 /* commands: time or steps, kind, the special move, then the stick and buttons */
 static Uint16 com_berserk[] = { 3, COM_GROUND, pl2b_sp_berserk, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Berserker Claw */
@@ -134,6 +170,7 @@ static Uint8 berserk_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_berserk, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	sab_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -150,6 +187,7 @@ static Uint8 birdie_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_birdie, &pl_w->com_w1 ) ) return 0 ;
 	if( lw->birdie_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	sab_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -163,6 +201,7 @@ static Uint8 fang_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_fang, &pl_w->com_w3 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	sab_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
@@ -1017,18 +1056,20 @@ static void berserk_init( PLAYER_WORK *pl_w )
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->timer0 = 20 ;
 	if( pl_w->atck_level ) pl_w->timer0 = 32 ;
+	if( PL2B_LW( pl_w )->med_flag ) pl_w->timer0 = 26 ;	/* mediums mod: between the two */
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_w->atck_no = pl_w->atck_level + 48 ;
+	if( PL2B_LW( pl_w )->med_flag ) pl_w->atck_no = pl2b_at_berserk_m ;	/* mediums mod */
 	pl_w->hit_flag = pl_w->atck_attr = 0 ;
 	pl_w->unk_1c4 = 0 ;
 	vs_sys_w->atck_cnt[pl_w->pl_no] ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_sp_ef_set( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
+	pl_char_set( pl_w, Char_Special, PL2B_LW( pl_w )->med_flag ? 1 : pl_w->atck_level ) ;	/* mediums mod: the medium's is the heavy's */
 }
 
 /*--------------------------------------------------------------*/
@@ -1041,6 +1082,7 @@ static void berserk_move( PLAYER_WORK *pl_w )
 		pl_w->cg_type = 0 ;
 		pl_w->spd.x = berserk_spd[pl_w->atck_level][0] ;
 		pl_w->acc.x = berserk_spd[pl_w->atck_level][1] ;
+		if( PL2B_LW( pl_w )->med_flag ) pl_w->spd.x = berserk_med_spd ;	/* mediums mod */
 		if( pl_w->pl_dir ){
 			pl_w->spd.x = -pl_w->spd.x ;
 			pl_w->acc.x = -pl_w->acc.x ;
@@ -1199,7 +1241,7 @@ static void fang_jump( PLAYER_WORK *pl_w )
 		pl_w->routine_3 ++ ;
 		pl_w->cg_type = 0 ;
 		pl_air_set( pl_w ) ;
-		pl_w->spd.x = fang_spd[pl_w->atck_level] ;
+		pl_w->spd.x = fang_spd[pl2b_strength( pl_w )] ;
 		pl_w->acc.x = 0.0f ;
 		pl_w->spd.y = DOT_Y( 12.0f ) ;
 		pl_w->acc.y = -DOT_Y( 0.625f ) ;
@@ -2173,6 +2215,16 @@ void pl2b_sp_assist( PLAYER_WORK *pl_w )
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 0 ;
 	pl_w->routine_3 = 0 ;
+	PL2B_LW( pl_w )->med_flag = 0 ;
+	if( sab_own( pl_w ) ){	/* mediums mod: the mediums, and Wild Fang for the crouching HP */
+		static const Uint8 type[3] = { pl2b_sp_berserk, pl2b_sp_birdie, pl2b_sp_fang } ;
+
+		pl_w->pl_sp_type = type[( Uint8 )pl_w->pl_personal % 3] ;
+		pl_w->atck_level = 0 ;
+		PL2B_LW( pl_w )->med_flag = 1 ;
+		act_st_set( pl_w, N_SPECIAL ) ;
+		return ;
+	}
 	switch( pl_w->pl_personal ){
 	case 0:
 		pl_w->pl_sp_type = pl2b_sp_berserk ;
@@ -2285,7 +2337,8 @@ PLAYER_WORK *pl2b_catch_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em = 0 ;
 
-	if( !pl_w->atck_level || pl_w->atck_pk || !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
+	/* mediums mod: MP throws too, as in X-Men vs. Street Fighter */
+	if( !( pl_w->atck_level || ( pl_w->nml_no == 1 && pl2b_mp( pl_w ) ) ) || pl_w->atck_pk || !( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ) return 0 ;
 	if( pl_w->pl_stance == STANCE_AIR ){
 		if( pl_w->pos.y < pl_w->ground_y + DOT_X( 64.0f ) ) return 0 ;
 		if( ( em = pl_catch_ck( pl_w ) ) ) pl_w->catch_no = 1 ;

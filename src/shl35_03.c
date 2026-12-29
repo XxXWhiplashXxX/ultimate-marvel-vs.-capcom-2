@@ -14,13 +14,14 @@
 
 /* the effect's own work, from obj_flag: where the first kind gathers */
 typedef struct SHL35_03_LOCAL_W {
-	Sint32	unk_00;
+	Sint32	look;		/* mediums mod: INFERNO_, in every kind */
 	Float	x;
 	Float	y;
 } SHL35_03_LOCAL_W;
 #define SHL35_03_LW( w )	( ( SHL35_03_LOCAL_W * )&( w )->obj_flag )
 
 static void shl35_03_main( PLAYER_WORK *ew );
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
 
 /*==============================================================*/
 /*			A new one beside his master's effect; `no` is		*/
@@ -41,6 +42,7 @@ static PLAYER_WORK *shl35_03_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 		ew->ef_no = 0x3503 ;
 		ew->type = type ;
 		ew->sub_type = no ;
+		SHL35_03_LW( ew )->look = SHL35_03_LW( pl_w )->look ;
 	}
 	return ew ;
 }
@@ -64,6 +66,7 @@ PLAYER_WORK *shl35_03_start( PLAYER_WORK *pl_w )
 			ew->ef_no = 0x3503 ;
 			ew->type = 0 ;
 			ew->sub_type = i ;
+			SHL35_03_LW( ew )->look = ( ( PL35_LOCAL_W * )pl_w->tlocal )->inferno_look ;
 		}
 	}
 	return ew ;
@@ -89,9 +92,65 @@ static PLAYER_WORK *shl35_03_set8( PLAYER_WORK *pl_w, Uint8 type, Uint8 no )
 			ew->ef_no = 0x3503 ;
 			ew->type = type ;
 			ew->sub_type = no ;
+			SHL35_03_LW( ew )->look = SHL35_03_LW( pl_w )->look ;
 		}
 	}
 	return ew ;
+}
+
+/*==============================================================*/
+/*			mediums mod: fire or lightning in place of the ice.	*/
+/*			Only the drawing changes: the animations with their	*/
+/*			times and boxes stay							*/
+/*==============================================================*/
+static void shl35_03_look_set( PLAYER_WORK *ew )
+{
+	static Sint8 bolt_tbl[15] = { 0, 1, 2, 3, 4, 5, -1, 0, 1, 2, -1, 3, 4, 5, -1 } ;
+	Sint32 no = ew->spr_no & 0xffff ;
+	int t ;
+
+	if( SHL35_03_LW( ew )->look == INFERNO_THUNDER ){
+		if( !ew->type ){	/* the ball, where they have gathered */
+			if( ew->routine_1 < 2 ) return ;
+			t = ew->timer0 ++ >> 1 ;
+			ew->spr_no = t < 21 ? PL35_SPR_INF_BALL + t : -1 ;
+			return ;
+		}
+		ew->spr_no = -1 ;
+		if( ( ew->type == 3 || ew->type == 4 ) && !ew->sub_type ){
+			t = bolt_tbl[( ew->timer1 ++ >> 1 ) % 15] ;
+			if( t >= 0 ) ew->spr_no = PL35_SPR_INF_BOLT + t ;
+		}
+		return ;
+	}
+	switch( ew->type ){
+	case 1:
+		if( no >= 704 && no <= 713 ) ew->spr_no = PL35_SPR_INF_GROUND + no - 704 ;
+		break ;
+	case 2:
+		ew->spr_no = PL35_SPR_INF_UNDER ;
+		break ;
+	case 3:
+	case 4:
+		if( ew->sub_type ) ew->spr_no = -1 ;	/* the ice's lower edge */
+		else if( no == 0x802f ) ew->spr_no = PL35_SPR_INFERNO + 1 ;
+		else if( no >= 0x801f && no < 0x802f ) ew->spr_no = PL35_SPR_INFERNO + 2 + no - 0x801f ;
+		else if( no == 0xffff ) ew->spr_no = PL35_SPR_INFERNO ;
+		break ;
+	case 5:
+		t = ew->timer1 ++ >> 1 ;
+		if( no == 0x803f || no >= PL35_SPR_INF_PIECE && no < PL35_SPR_INF_PIECE + 3 ) ew->spr_no = PL35_SPR_INF_PIECE + t % 3 ;
+		else if( no == 0x803e || no >= PL35_SPR_INF_PIECE + 3 && no < PL35_SPR_INF_PIECE + 8 ) ew->spr_no = PL35_SPR_INF_PIECE + 3 + t % 5 ;
+		else if( no == 0x803d ) ew->spr_no = PL35_SPR_INF_PIECE + 8 ;
+		break ;
+	}
+}
+
+/* and what it does to the one it hits */
+static void shl35_03_elem_set( PLAYER_WORK *ew )
+{
+	if( SHL35_03_LW( ew )->look == INFERNO_FIRE ) ew->atck_attr = ( ew->atck_attr & ~ATR_ELEM_MASK ) | ATR_FIRE ;
+	if( SHL35_03_LW( ew )->look == INFERNO_THUNDER ) ew->atck_attr = ( ew->atck_attr & ~ATR_ELEM_MASK ) | ATR_THUNDER ;
 }
 
 static void shl35_03_dummy( PLAYER_WORK *ew );
@@ -109,6 +168,7 @@ static void shl35_03_main( PLAYER_WORK *ew )
 
 	shl35_03_dummy( ew ) ;
 	shl35_03_jmp[ew->routine_0]( ew ) ;
+	if( ew->routine_0 == 1 && SHL35_03_LW( ew )->look ) shl35_03_look_set( ew ) ;
 }
 
 static void shl35_03_base_init( PLAYER_WORK *ew );
@@ -151,7 +211,12 @@ static void shl35_03_base_init( PLAYER_WORK *ew )
 	ew->pos.x -= x ;
 	ew->pos.y += 240.0f ;
 	pl_char_set( ew, Char_Effect, ew->sub_type + 12 ) ;
-	if( !pl_w->atck_level ){
+	if( mod_ultimate( PL_BLACKHEART ) ){	/* mediums mod: it never follows the opponent: near, in the middle, far */
+		x = DOT_X( 96.0f ) * ( pl35_strength( pl_w ) + 1 ) ;
+		if( !pl_w->pl_dir ) x = -x ;
+		lw->x = pl_w->pos.x + x ;
+	}
+	else if( !pl_w->atck_level ){
 		x = 160.0f ;
 		if( !pl_w->pl_dir ) x = -160.0f ;
 		lw->x = pl_w->pos.x + x ;
@@ -216,6 +281,7 @@ static void shl35_03_pillar_init( PLAYER_WORK *ew )
 			HIT_RESET( ew ) ;
 		}
 	}
+	shl35_03_elem_set( ew ) ;	/* mediums mod */
 	pl_char_set( ew, 21, ew->sub_type + 17 ) ;
 }
 
@@ -249,6 +315,7 @@ static void shl35_03_pillar_up_init( PLAYER_WORK *ew )
 			HIT_RESET( ew ) ;
 		}
 	}
+	shl35_03_elem_set( ew ) ;	/* mediums mod */
 	if( !ew->sub_type ) pl_char_set( ew, 21, 21 ) ;
 	else pl_char_set( ew, 21, ew->sub_type + 17 ) ;
 }
@@ -373,6 +440,7 @@ static void shl35_03_base_start( PLAYER_WORK *ew )
 /*--------------------------------------------------------------*/
 static void shl35_03_base_shot( PLAYER_WORK *ew )
 {
+	SHL35_03_LOCAL_W *lw = SHL35_03_LW( ew ) ;
 	PLAYER_WORK *pl_w = ew->ef_w ;
 
 	if( pl_w->routine_1 == 0 ){
@@ -385,7 +453,9 @@ static void shl35_03_base_shot( PLAYER_WORK *ew )
 			shl35_03_set( ew, 4, 0 ) ;
 			shl35_03_set( ew, 3, 1 ) ;
 			shl35_03_set( ew, 4, 1 ) ;
-			pl_se_req( ew, 76 ) ;
+			if( lw->look == INFERNO_FIRE ) mvc1_snd_req( 0x170 ) ;	/* mediums mod: their own, of that game */
+			else if( lw->look == INFERNO_THUNDER ) mvc1_snd_req( 0x16e ) ;
+			else pl_se_req( ew, 76 ) ;
 		}
 	}
 	else{
@@ -490,7 +560,7 @@ static void shl35_03_end( PLAYER_WORK *ew )
 {
 	ew->routine_0 ++ ;
 	ew->disp_flag = 0 ;
-	if( ew->type == 3 ) pl_se_req( ew, 58 ) ;
+	if( ew->type == 3 && !SHL35_03_LW( ew )->look ) pl_se_req( ew, 58 ) ;
 }
 
 /*--------------------------------------------------------------*/

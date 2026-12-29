@@ -17,6 +17,45 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl2f_def.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
+extern void sam_shadow_set( PLAYER_WORK *pl_w ) ;	/* shl2f_03.c */
+extern int sam_shadow_on( PLAYER_WORK *pl_w ) ;
+
+/*==============================================================*/
+/*			Mediums mod: his Ultimate version, with what		*/
+/*			X-Men: Children of the Atom had and MvC2 cut		*/
+/*==============================================================*/
+static int sam_on( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_SILVER_SAMURAI ) ;
+}
+
+static int sam_med_on( PLAYER_WORK *pl_w )
+{
+	return sam_on( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+static int sam_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	if( !sam_med_on( pl_w ) ) return 0 ;
+	if( pl_w->atck_pk ) return ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	return ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* the medium's level, after com_sw_set: 2 (0 light, 1 heavy) */
+static void sam_level( PLAYER_WORK *pl_w )
+{
+	if( !pl_w->atck_level && sam_med_btn( pl_w ) ) pl_w->atck_level = 2 ;
+}
+
+/* the teleport (COTA's Evasion), the shadows and the slash hyper's own input */
+static Uint16 com_evade[] = { 3, 0, pl2f_sp_09, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;
+static Uint16 com_slashes[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl2f_sp_hrapid, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;
 
 /* elem_timer as a word of the local work, the way elem_k_set hands it to Timer_Gauge_Set */
 #define TM_ELEM		6
@@ -123,6 +162,8 @@ static void ( *pl2f_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl2f_tlocal_init,
 } ;
 
+static int sam_hyper_ck( PLAYER_WORK *pl_w );
+static int sam_evade_ck( PLAYER_WORK *pl_w );
 static int hshuriken_ck( PLAYER_WORK *pl_w );
 static int raimei_ck( PLAYER_WORK *pl_w );
 static int rapid_ck( PLAYER_WORK *pl_w );
@@ -152,6 +193,44 @@ void pl2f_tbl_set( PLAYER_WORK *pl_w )
 
 /****************************************************************/
 /*			Commands											*/
+/* mediums mod: QCB + two punches, the slash hyper; QCB + two kicks, the shadows. Both use a level */
+static int sam_hyper_ck( PLAYER_WORK *pl_w )
+{
+	Uint8 no ;
+
+	if( !sam_on( pl_w ) ) return 0 ;
+	if( com_nml_ck( pl_w, com_slashes, &pl_w->com_w11 ) ) no = pl2f_sp_hrapid ;
+	else if( com_nml_ck( pl_w, com_bushin, &pl_w->com_w9 ) ) no = pl2f_sp_bushin ;
+	else return 0 ;
+	if( !*pl_w->gauge_level ) return 0 ;
+	if( no == pl2f_sp_bushin && sam_shadow_on( pl_w ) ) return 0 ;
+	com_sw_set( pl_w, no == pl2f_sp_hrapid ? &pl_w->com_w11 : &pl_w->com_w9 ) ;
+	pl_w->pl_sp_type = no ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/* mediums mod: QCB + K, the teleport, on the ground or once a jump */
+static int sam_evade_ck( PLAYER_WORK *pl_w )
+{
+	if( !sam_med_on( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_evade, &pl_w->com_w12 ) ) return 0 ;
+	if( pl_w->pl_stance == STANCE_DOWN ) return 0 ;
+	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
+		if( pl_w->jump_com_cnt ) return 0 ;
+		pl_w->jump_com_cnt ++ ;
+	}
+	com_sw_set( pl_w, &pl_w->com_w12 ) ;
+	sam_level( pl_w ) ;	/* LK, MK or HK: how far */
+	pl_w->pl_sp_type = pl2f_sp_09 ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
 /****************************************************************/
 void pl2f_com_ck( PLAYER_WORK *pl_w )
 {
@@ -163,7 +242,9 @@ void pl2f_com_ck( PLAYER_WORK *pl_w )
 	if( raimei_ck( pl_w ) ) return ;
 	if( rapid_ck( pl_w ) ) return ;
 	if( shuriken_ck( pl_w ) ) return ;
+	if( sam_hyper_ck( pl_w ) ) return ;	/* mediums mod */
 	if( elem_p_ck( pl_w ) ) return ;
+	if( sam_evade_ck( pl_w ) ) return ;	/* mediums mod */
 	if( elem_k_ck( pl_w ) ) return ;
 	if( dash_ck( pl_w ) ) return ;
 	if( rapid_rapid_ck( pl_w ) ) return ;
@@ -215,6 +296,7 @@ static int rapid_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_rapid, &pl_w->com_w8 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w8 ) ;
+	sam_level( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl2f_sp_rapid ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -236,6 +318,10 @@ static int shuriken_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	if( sam_med_on( pl_w ) ){	/* mediums mod: the heavy's third speed, the medium takes the old heavy's */
+		if( sam_med_btn( pl_w ) && !pl_w->atck_level ) pl_w->atck_level = 1 ;
+		else if( pl_w->atck_level == 1 ) pl_w->atck_level = 2 ;
+	}
 	no = pl2f_sp_jshuriken ;
 	if( pl_w->pl_stance != STANCE_AIR ) no = pl2f_sp_shuriken ;
 	pl_w->pl_sp_type = no ;
@@ -251,6 +337,7 @@ static int elem_p_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_elem_p, &pl_w->com_w7 ) ) return 0 ;
 	if( !*pl_w->gauge_level ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w7 ) ;
+	sam_level( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl2f_sp_elem_p ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -261,6 +348,7 @@ static int elem_p_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static int elem_k_ck( PLAYER_WORK *pl_w )
 {
+	if( sam_med_on( pl_w ) ) return 0 ;	/* mediums mod: the punches have all three */
 	if( !com_nml_ck( pl_w, com_elem_k, &pl_w->com_w10 ) ) return 0 ;
 	if( !*pl_w->gauge_level ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w10 ) ;
@@ -299,6 +387,7 @@ static int rapid_rapid_ck( PLAYER_WORK *pl_w )
 	if( pl_w->pl_stance == STANCE_DOWN ) return 0 ;
 	if( !sp_ok_ck( pl_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	sam_level( pl_w ) ;	/* mediums mod */
 	pl_w->pl_sp_type = pl2f_sp_rapid ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -1104,7 +1193,8 @@ static void rapid_init( PLAYER_WORK *pl_w )
 	if( !pl_w->cpu_flag || pl_w->team_no ) time = 30 ;
 	pl_w->timer0 = time ;
 	pl_gauge_add( pl_w, 10 ) ;
-	pl_char_set( pl_w, Char_Special, rapid_char_tbl[PL2F_LW( pl_w )->elem][pl_w->atck_level] ) ;
+	pl_char_set( pl_w, Char_Special, rapid_char_tbl[PL2F_LW( pl_w )->elem][pl_w->atck_level == 1] ) ;
+	if( pl_w->atck_level == 2 ) pl_w->cg_ctr = 12 ;	/* mediums mod: the medium starts between the light's 8 and the heavy's 16 */
 	pl_w->tlocal[TM_SOUND] = pl_w->cg_ctr ;
 }
 
@@ -1170,7 +1260,15 @@ static void bushin_init( PLAYER_WORK *pl_w )
 	if( work_rest_cnt < 2 ) atck_end( pl_w ) ;
 	else {
 		pl_voice_req( pl_w, 30 ) ;
-		shl2f_03_set( pl_w, pl_w ) ;
+		if( sam_on( pl_w ) ){	/* mediums mod: a level, and shadows that hit */
+			VEC3 ofs ;
+
+			ofs.x = -DOT_X( 8.0f ) ;
+			ofs.y = DOT_Y( 104.0f ) ;
+			ofs.z = 0.0f ;
+			pl_hyper_start( pl_w, &ofs, 1 ) ;
+			sam_shadow_set( pl_w ) ;
+		} else shl2f_03_set( pl_w, pl_w ) ;
 		pl_voice_req( pl_w, 21 ) ;
 		bushin_move( pl_w ) ;
 	}
@@ -1184,6 +1282,12 @@ static void bushin_move( PLAYER_WORK *pl_w )
 		pl_char_set( pl_w, Char_Special, 16 ) ;
 	}
 	pl_char_move( pl_w ) ;
+	if( sam_on( pl_w ) && pl_w->timer1 >= 28 ){	/* mediums mod: the super's pause, then it ends */
+		if( pl_w->timer1 > 28 ){
+			pl_w->delay_timer = 2 ;
+			pl_w->hyper_bg_tm = 5 ;
+		} else pl_w->delay_flag = pl_w->delay_timer = pl_w->hyper_bg = pl_w->hyper_bg_tm = 0 ;
+	}
 	if( pl_w->type >= 0 && -- pl_w->timer0 < 0 ){
 		pl_w->timer0 = 1 ;
 		if( work_rest_cnt >= 2 ) pl_w->type -- ;
@@ -1606,6 +1710,22 @@ static void sp_hshuriken( PLAYER_WORK *pl_w )
 	}
 }
 
+/* mediums mod: the teleport's reach forward by its kick (atck_level: LK 0, HK 1, MK 2): in place, middle, far. He is
+   carried there over 8 frames while he is a twist of light, so the screen follows */
+#define EVADE_GO	19	/* the first of those frames */
+#define EVADE_STEPS	8
+
+static void sam_evade_move( PLAYER_WORK *pl_w )
+{
+	static Float far_tbl[3] = { 0.0f, 200.0f, 100.0f } ;
+	Float step ;
+
+	pl_w->timer0 ++ ;
+	if( pl_w->timer0 < EVADE_GO || pl_w->timer0 >= EVADE_GO + EVADE_STEPS || pl_w->atck_level > 2 ) return ;
+	step = DOT_X( far_tbl[pl_w->atck_level] / EVADE_STEPS ) ;
+	pl_w->pos.x += pl_w->pl_dir ? step : -step ;
+}
+
 /*==============================================================*/
 /*			Special move 9, on the ground or in the air			*/
 /*==============================================================*/
@@ -1615,11 +1735,15 @@ static void sp_09( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		if( pl_w->pl_stance != STANCE_AIR ){
 			pl_w->pl_stance = STANCE_STAND ;
+			pl_w->pos.y = pl_w->ground_y ;
+			pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;	/* mediums mod */
 			pl_sp_ef_set( pl_w ) ;
 		}
 		pl_char_set( pl_w, Char_Special, 19 ) ;
 		pl_voice_req( pl_w, 30 ) ;
+		pl_w->timer0 = 0 ;	/* mediums mod: the frames into it */
 	}
+	if( sam_med_on( pl_w ) ) sam_evade_move( pl_w ) ;	/* mediums mod */
 	if( pl_char_move( pl_w ) < 0 ){
 		if( pl_w->pl_stance == STANCE_AIR ) pl_jump_ret( pl_w ) ;
 		else atck_end( pl_w ) ;
@@ -1683,6 +1807,7 @@ static void elem_k_set( PLAYER_WORK *pl_w )
 	if( pl_w->atck_pk ) no = 2 ;
 	if( pl_w->atck_level ) no ++ ;
 	if( !no ) no = 1 ;
+	if( sam_med_on( pl_w ) && !pl_w->atck_pk ) no = pl_w->atck_level == 2 ? 2 : pl_w->atck_level ? 3 : 1 ;	/* mediums mod: lightning, ice, fire */
 	if( PL2F_LW( pl_w )->elem != no ){
 		pls2f_04_set( pl_w ) ;
 		pl_w->tlocal[ELEM_LV] = 0 ;
@@ -2006,9 +2131,19 @@ PLAYER_WORK *pl2f_catch_ck( PLAYER_WORK *pl_w )
 	Uint32 sw ;
 
 	em = 0 ;
-	if( ( catch_no = catch_tbl[pl_w->pl_stance][pl_w->atck_pk] ) ){
+	catch_no = catch_tbl[pl_w->pl_stance][pl_w->atck_pk] ;
+	if( !catch_no && sam_med_on( pl_w ) && pl_w->pl_stance == STANCE_AIR && !pl_w->atck_pk ) catch_no = 3 ;	/* mediums mod */
+	if( catch_no ){
 		if( ( sw = pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ){
 			pl_w->dir = sw >> 10 ;
+			if( sam_med_on( pl_w ) ){	/* mediums mod: as COTA, on MP and HP */
+				int med = !pl_w->atck_pk && !pl_w->atck_level && sam_med_btn( pl_w ) ;
+
+				if( pl_w->atck_pk || !( med || pl_w->atck_level == ATCK_H ) ) return 0 ;
+				catch_no = pl_w->pl_stance == STANCE_AIR ? 3 : med ? 2 : 1 ;
+				if( ( em = pl_catch_ck( pl_w ) ) ) pl_w->catch_no = catch_no - 1 ;
+				return em ;
+			}
 			if( pl_w->atck_level == ATCK_H ){
 				if( ( em = pl_catch_ck( pl_w ) ) ) pl_w->catch_no = catch_no - 1 ;
 			}
@@ -2247,6 +2382,18 @@ void pl2f_hold( PLAYER_WORK *pl_w )
 /*			The moves done with a partner: a team hyper			*/
 /*			combo, a combined hyper and an assist; the third	*/
 /*			assist type uses the element's hyper combo			*/
+/* mediums mod: an assist or counter: the slashes are the medium ones, and the third is the running
+   slashes in place of a plain crouching HP */
+static void sam_call( PLAYER_WORK *pl_w )
+{
+	if( !sam_on( pl_w ) ) return ;
+	if( pl_w->pl_sp_type == pl2f_sp_rapid && sam_med_on( pl_w ) ) pl_w->atck_level = 2 ;
+	if( pl_w->pl_sp_type == pl2f_sp_crouch_hp ){
+		pl_w->pl_sp_type = pl2f_sp_dash ;
+		pl_dir_set( pl_w ) ;
+	}
+}
+
 /****************************************************************/
 void pl2f_sp_unison( PLAYER_WORK *pl_w )
 {
@@ -2287,6 +2434,7 @@ void pl2f_sp_assist( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = pl_w->routine_1 = PL_NORM ;
 	pl_w->pl_sp_type = assist_sp[pl_w->pl_personal][0] ;
 	pl_w->atck_level = assist_sp[pl_w->pl_personal][1] ;
+	sam_call( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2300,6 +2448,7 @@ void pl2f_sp_zero( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = pl_w->routine_1 = PL_NORM ;
 	pl_w->pl_sp_type = zero_sp[pl_w->pl_personal][0] ;
 	pl_w->atck_level = zero_sp[pl_w->pl_personal][1] ;
+	sam_call( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

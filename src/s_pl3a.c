@@ -103,6 +103,10 @@ static void ( *pl3a_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl3a_ko_set,
 } ;
 
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;
+extern int mod_ultimate( int type ) ;
+
 static int fire_ck( PLAYER_WORK *pl_w );
 static int engo_k_ck( PLAYER_WORK *pl_w );
 static int bull_ck( PLAYER_WORK *pl_w );
@@ -157,6 +161,8 @@ static int fire_ck( PLAYER_WORK *pl_w )
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
 	}
+	PL3A_LW( pl_w )->var_fire = mod_med( pl_w ) ;	/* mediums mod */
+	if( PL3A_LW( pl_w )->var_fire ) pl_w->atck_level = 1 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl3a_sp_fire ;
@@ -172,6 +178,7 @@ static int engo_k_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_engo_k, &pl_w->com_w4 ) ) return 0 ;
 	if( pl_w->tlocal[TM_SHOT] > 0 ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w4 ) ;
+	PL3A_LW( pl_w )->var_engo = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl3a_sp_engo_k ;
@@ -184,6 +191,12 @@ static int bull_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_bull, &pl_w->com_w5 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	{	/* mediums mod: the medium does what MvC2's heavy did, and the heavy rolls further */
+		int heavy = mod_med_on( pl_w ) && pl_w->atck_level ;
+
+		if( mod_med( pl_w ) ) pl_w->atck_level = 1 ;
+		PL3A_LW( pl_w )->var_bull = heavy ;
+	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl3a_sp_bull ;
@@ -197,6 +210,7 @@ static int engo_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_engo, &pl_w->com_w1 ) ) return 0 ;
 	if( pl_w->tlocal[TM_SHOT] > 0 ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	PL3A_LW( pl_w )->var_engo = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl3a_sp_engo ;
@@ -757,6 +771,7 @@ static void fire_move( PLAYER_WORK *pl_w )
 	if( pl_w->cg_prm ){
 		sw = 0x200 ;
 		if( pl_w->atck_level ) sw = 0x100 ;
+		if( mod_med_on( pl_w ) && PL3A_LW( pl_w )->var_fire ) sw = KEY_MP ;	/* mediums mod: held on its own button */
 		if( !( pl_w->pl_sw_new & sw ) ){
 			no = pl_w->cg_flag1 ;
 			pl_char_set( pl_w, Char_Special, pl_w->atck_level + 14 ) ;
@@ -1523,7 +1538,12 @@ static void sp_engo( PLAYER_WORK *pl_w )
 			if( !pl_w->atck_level ) shl3a_01_piece_set( pl_w, 0 ) ;
 			else shl3a_01_piece_set( pl_w, 7 ) ;
 		} else {
-			if( !pl_w->atck_level ) shl3a_01_piece_set( pl_w, 4 ) ;
+			if( !pl_w->atck_level ){
+				PLAYER_WORK *ew = shl3a_01_piece_set( pl_w, 4 ) ;
+
+				/* mediums mod: the medium drops the same way, but lands further out, around midscreen */
+				if( ew && mod_med_on( pl_w ) && PL3A_LW( pl_w )->var_engo ) ew->spd.x *= 1.8f ;
+			}
 			else shl3a_01_piece_set( pl_w, 3 ) ;
 		}
 		pl_w->unk_27b = 0 ;
@@ -1604,6 +1624,7 @@ static void bull_init( PLAYER_WORK *pl_w )
 	level <<= 1 ;
 	pl_w->spd.x = bull_spd[level] ;
 	pl_w->acc.x = bull_spd[level + 1] ;
+	if( mod_med_on( pl_w ) && PL3A_LW( pl_w )->var_bull ) pl_w->acc.x = bull_spd[3] * 2.0f / 3.0f ;	/* mediums mod: half as far again */
 	no = 8 ;
 	if( pls3a_01_set( pl_w, 0 ) ) pl_w->disp_flag = 0 ;
 	else {
@@ -2250,6 +2271,21 @@ void pl3a_sp_gattai( PLAYER_WORK *pl_w )
 	act_st_set( pl_w, N_SUPER ) ;
 }
 
+/* mediums mod: the assists are the medium Engo Kougeki punch, the heavy Kobun Fire as MvC2 has it, and
+   the medium Bull Mover */
+static void mod_assist( PLAYER_WORK *pl_w )
+{
+	PL3A_LOCAL_W *lw = PL3A_LW( pl_w ) ;
+
+	lw->var_fire = lw->var_engo = lw->var_bull = 0 ;
+	if( !mod_med_on( pl_w ) ) return ;
+	if( pl_w->pl_personal == 0 ) lw->var_engo = 1 ;
+	if( pl_w->pl_personal == 2 ){
+		pl_w->pl_sp_type = pl3a_sp_bull ;
+		pl_w->atck_level = 1 ;
+	}
+}
+
 /****************************************************************/
 /*			The special move and its strength for each			*/
 /*			assist												*/
@@ -2264,6 +2300,7 @@ void pl3a_sp_assist( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = assist_tbl[pl_w->pl_personal][0] ;
 	pl_w->atck_level = assist_tbl[pl_w->pl_personal][1] ;
+	mod_assist( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2278,6 +2315,7 @@ void pl3a_sp_zero( PLAYER_WORK *pl_w )
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = zero_tbl[pl_w->pl_personal][0] ;
 	pl_w->atck_level = zero_tbl[pl_w->pl_personal][1] ;
+	mod_assist( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

@@ -39,6 +39,7 @@ typedef struct PL15_LOCAL_W {
 	Uint8	unk_04;
 	Sint8	renda_cnt;		/* presses to make Midori no Kanki last longer */
 	Uint8	midori_long_flag;	/* Midori no Kanki's longer form has been set */
+	Uint8	med;			/* mediums mod: the special out is the medium one */
 } PL15_LOCAL_W;
 
 #endif

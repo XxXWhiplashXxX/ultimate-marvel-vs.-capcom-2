@@ -64,6 +64,12 @@ typedef struct PL13_LOCAL_W {
 	Sint16	paretonnre_wait_cnt;	/* frames Pare-tonn're's effect (kind 16) has waited, which lengthen its time */
 	Uint8	unk_12[0x14 - 0x12];
 	Uint8	sublimation_shot_flag;	/* Sublimation's strike (shl13_00 kind 2) is out */
+	/* mediums mod */
+	Uint8	var_sub;		/* Sublimation: 1 the medium, 2 the new, farther heavy */
+	Uint8	var_sch;		/* the new Schwarzaile, straight up */
+	Uint8	var_fan;		/* the new Fantome, straight up */
+	Uint8	var_raf;		/* the new Rafale Cannon, straight up */
+	Uint8	raf_t;			/* its frames so far */
 } PL13_LOCAL_W;
 
 #endif

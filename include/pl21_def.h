@@ -17,6 +17,10 @@ typedef struct PL21_LOCAL_W {
 	Uint8	renda_cnt;	/* Sonic Break: presses left; each eight add a boom */
 	Uint8	target_type;	/* Crossfire Blitz: the opponent it set out for */
 	Uint8	shot_flag;	/* a Sonic Boom is in the air */
+	Uint8	med_flag;	/* mediums mod: the special under way is the medium one */
+	Sint16	fm_t;		/* mediums mod: Final Mission: frames into its part */
+	Float	fm_dx, fm_dy;	/* and where the held one is, ahead of him and over the ground */
+	Uint8	fm_said;	/* his taunt has played through */
 } PL21_LOCAL_W;
 
 /* pl_sp_type */
@@ -28,6 +32,7 @@ typedef struct PL21_LOCAL_W {
 #define	pl21_sp_moonsault	6	/* Moonsault Slash */
 #define	pl21_sp_chouhatsu	7	/* Taunt */
 #define	pl21_sp_snapback	11	/* Snapback */
+#define	pl21_sp_mission		12	/* mediums mod: Final Mission (hyper), Shadow's */
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl21_at_fwd_hp			0x12	/* Forward + HP */
@@ -53,5 +58,16 @@ typedef struct PL21_LOCAL_W {
 #define	pl21_at_snapback		0x54	/* Snapback (sp_snapback) */
 #define	pl21_at_upper			0x55	/* Launcher */
 #define	pl21_at_break			0x56	/* Sonic Break hyper */
+
+/* mediums mod: records and animations that are filled in by mod_moves.c */
+#define	pl21_at_knee			0x16	/* forward or back + LK: Knee Bazooka */
+#define	pl21_at_smr_med			0x34	/* medium Somersault Shell */
+#define	pl21_at_moonsault_med	0x47	/* medium Moonsault Slash */
+#define	CH21_EXT_KNEE			10		/* Knee Bazooka, after group 20's own */
+#define	pl21_at_mission			0x17	/* Final Mission: the lunge */
+#define	pl21_at_mission_end		0x18	/* and the blast */
+#define	pl21_at_mission_spark	0x19	/* and each spark on the white screen */
+#define	CH21_EXT_FM				12		/* Final Mission's lunge, in group 20 */
+#define	CH21_EXT_KNEE_LAND		11
 
 #endif

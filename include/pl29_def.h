@@ -14,6 +14,18 @@
 #define	pl29_sp_08		8
 #define	pl29_sp_snapback	9	/* Snapback */
 
+/* mediums mod: the command grab's drawings from X-Men vs. Street Fighter (sfa3_spr.c): the open hand, and the two
+   wider cracks in the ground */
+#define	PL29_SPR_HAND		0x7200
+#define	PL29_SPR_CRACK_M	0x7201
+#define	PL29_SPR_CRACK_W	0x7202
+
+/* mediums mod: in Char_Catch, after the three throws (mod_moves.c): the grab's miss, then the cracks, narrow to wide */
+#define	pl29_ch_grab_miss	3
+#define	pl29_ch_crack		4
+/* and its hit, which this game still has */
+#define	pl29_ch_grab_hit	29		/* Char_Special */
+
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl29_at_fwd_hp			0x12	/* Forward + HP command normal (Char_Extra 3) */
 #define	pl29_at_crouch_mp_2		0x19	/* Second hit of the crouching MP (shakes the screen) */
@@ -21,6 +33,9 @@
 #define	pl29_at_throw_p_hit		0x21	/* P throw: the hit while holding */
 #define	pl29_at_throw_p			0x22	/* P throw: the release */
 #define	pl29_at_air_throw		0x23	/* P air throw */
+#define	pl29_at_grab			0x24	/* mediums mod: the command grab's hits */
+#define	pl29_at_grab_last		0x25	/* and its release */
+#define	pl29_at_punch_m			0x31	/* medium Juggernaut Punch */
 #define	pl29_at_headcrush		0x33	/* Juggernaut Headcrush hyper: the repeating charge */
 #define	pl29_at_headcrush_last	0x34	/* Juggernaut Headcrush: the finishing hit */
 #define	pl29_at_quake			0x38	/* Earthquake Punch */

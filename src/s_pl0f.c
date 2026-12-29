@@ -15,6 +15,7 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl0f_def.h"
+#include "key.h"
 
 void pl0f_main( PLAYER_WORK *pl_w );
 void pl0f_com_ck( PLAYER_WORK *pl_w );
@@ -2168,19 +2169,32 @@ void pl0f_sp_atck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			mediums mod: MP and MK throw too, as in Marvel		*/
+/*			Super Heroes										*/
+/*==============================================================*/
+extern int mod_ultimate( int type ) ;			/* the port's (nl_am.c): F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;	/* the port's (nl_am.c) */
+
+static int throw_btn( PLAYER_WORK *pl_w )
+{
+	if( pl_w->atck_level == 1 ) return 1 ;
+	return pl_w->nml_no == 1 && !pl_w->cpu_flag && mod_ultimate( PL_DOOM ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/*==============================================================*/
 static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && throw_btn( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && throw_btn( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -2196,14 +2210,14 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && throw_btn( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && throw_btn( pl_w ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 3 ;
 			return em ;

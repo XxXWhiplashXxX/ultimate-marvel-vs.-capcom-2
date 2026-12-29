@@ -93,6 +93,9 @@ typedef struct VS_SYS_WORK {
 #define CTRL_NO_INPUT	0x02	/* the players' input is ignored (all but START) */
 #define CTRL_WALK	0x04	/* only forward and back, at step speed; no computer moves, partner calls or delayed hypers */
 #define CTRL_NO_THROW	0x08	/* no throws */
+#define CTRL_MOVE	0x10	/* mediums mod: with CTRL_WALK, F1's PRE-ROUND MOVES: walk at full speed and jump */
+
+#define MOD_PRE_MOVE	66	/* mod_ultimate's: F1's PRE-ROUND MOVES */
 
 /* first_hit */
 #define FIRST_HIT_SET	0x80	/* a side is recorded (side 0 then reads nonzero) */

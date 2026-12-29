@@ -10,6 +10,12 @@
 #include "pl_char_old.h"
 #include "pl35_def.h"
 
+/* mediums mod: the medium one is between the light's and the heavy's: its row (52, 53, 54), its animations and which way
+   the pieces go on, all as in Marvel Super Heroes vs. Street Fighter */
+#define THUNDER_ROW( w )	( pl35_strength( w ) + 52 )
+#define THUNDER_CHAR( w )	( pl35_strength( w ) + 3 )
+#define THUNDER_END( w )	( pl35_strength( w ) + 6 )
+
 static Float shl35_01_x ;
 static Uint8 shl35_01_unused[4] ;
 
@@ -80,7 +86,7 @@ static void shl35_01_copy( PLAYER_WORK *ew );
 static void shl35_01_init( PLAYER_WORK *ew )
 {
 	static Float shl35_01_pos_tbl[][2] = {
-		{ 480.0f, -195.0f }, { DOT_X( 185.0f ), DOT_Y( 137.0f ) },
+		{ 480.0f, -195.0f }, { DOT_X( 272.0f ), 0.0f }, { DOT_X( 185.0f ), DOT_Y( 137.0f ) },
 	} ;
 	PLAYER_WORK *pl_w ;
 	Float *xp = &shl35_01_x ;
@@ -95,14 +101,14 @@ static void shl35_01_init( PLAYER_WORK *ew )
 			ew->atck_no = pl35_at_thunder_counter ;
 			HIT_RESET( ew ) ;
 		} else {
-			ew->atck_no = pl_w->atck_level * 2 + 52 ;
+			ew->atck_no = THUNDER_ROW( pl_w ) ;
 			HIT_RESET( ew ) ;
 		}
 		*xp = -DOT_X( 49.0f ) ;
 		if( !pl_w->pl_dir ) *xp = -*xp ;
 		ew->pos.x += *xp ;
 		ew->pos.y += DOT_Y( 102.0f ) ;
-		pl_char_set( ew, 21, pl_w->atck_level * 2 + 3 ) ;
+		pl_char_set( ew, 21, THUNDER_CHAR( pl_w ) ) ;
 	}
 	else{
 		if( pl_w->team_type == 3 ){
@@ -112,8 +118,8 @@ static void shl35_01_init( PLAYER_WORK *ew )
 			ew->atck_no = pl35_at_thunder_bolt ;
 			HIT_RESET( ew ) ;
 		}
-		*xp = shl35_01_pos_tbl[pl_w->atck_level][0] ;
-		ew->pos.y += shl35_01_pos_tbl[pl_w->atck_level][1] ;
+		*xp = shl35_01_pos_tbl[pl35_strength( pl_w )][0] ;
+		ew->pos.y += shl35_01_pos_tbl[pl35_strength( pl_w )][1] ;
 		pl_char_set( ew, 21, 9 ) ;
 	}
 }
@@ -155,7 +161,7 @@ static void shl35_01_move_keep( PLAYER_WORK *ew )
 	pl_w = ew->master_w ;
 	if( ! -- ew->timer0 ){
 		ew->routine_1 ++ ;
-		if( !ew->type ) no = pl_w->atck_level * 2 + 6 ;
+		if( !ew->type ) no = THUNDER_END( pl_w ) ;
 		else no = 7 ;
 		pl_char_set( ew, 21, no ) ;
 	}
@@ -218,7 +224,7 @@ static void shl35_01_dummy( PLAYER_WORK *ew )
 static void shl35_01_pos_set( PLAYER_WORK *ew )
 {
 	static Float shl35_01_ofs_tbl[][2] = {
-		{ 480.0f, -195.0f }, { DOT_X( 185.0f ), DOT_Y( 137.0f ) },
+		{ 480.0f, -195.0f }, { DOT_X( 272.0f ), 0.0f }, { DOT_X( 185.0f ), DOT_Y( 137.0f ) },
 	} ;
 	PLAYER_WORK *pl_w = ew->master_w ;
 	Float x ;
@@ -233,8 +239,8 @@ static void shl35_01_pos_set( PLAYER_WORK *ew )
 		PLAYER_WORK *bw = ew->ef_w ;
 
 		ew->pos.x = bw->pos.x ;
-		ew->pos.y = bw->pos.y + shl35_01_ofs_tbl[pl_w->atck_level][1] ;
-		x = shl35_01_ofs_tbl[pl_w->atck_level][0] ;
+		ew->pos.y = bw->pos.y + shl35_01_ofs_tbl[pl35_strength( pl_w )][1] ;
+		x = shl35_01_ofs_tbl[pl35_strength( pl_w )][0] ;
 		if( !pl_w->pl_dir ) x = -x ;
 	}
 	ew->pos.x += x ;

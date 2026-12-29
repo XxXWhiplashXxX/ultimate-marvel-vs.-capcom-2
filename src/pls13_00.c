@@ -2,6 +2,7 @@
    the ones on her as a flight turns, Sublimation's, her entrance's, and the scene of a win pose,
    whose pieces come in from the screen's edges. Each type has its own init and move; the move runs
    its steps by routine_1. */
+#include "pl13_def.h"
 #include "player.h"
 #include "vec.h"
 #include "hit_work.h"
@@ -231,7 +232,12 @@ static void pls13_00_sublimation_init( PLAYER_WORK *ew )
 	ew->pos.x = ew->master_w->pos.x ;
 	ew->pos.y = ew->master_w->pos.y ;
 	ew->pos.z = ew->master_w->pos.z ;
-	if( !ew->master_w->atck_level ) ew->pos.x += ew->disp_dir ? DOT_X( 112.0f ) : -DOT_X( 112.0f ) ;
+	if( ( ( PL13_LOCAL_W * )pl_w->tlocal )->var_sub ){	/* mediums mod: under the strike (shl13_00.c) */
+		Float d = ( ( PL13_LOCAL_W * )pl_w->tlocal )->var_sub == 1 ? DOT_X( 168.0f ) : DOT_X( 280.0f ) ;
+
+		ew->pos.x += ew->disp_dir ? d : -d ;
+	}
+	else if( !ew->master_w->atck_level ) ew->pos.x += ew->disp_dir ? DOT_X( 112.0f ) : -DOT_X( 112.0f ) ;
 	else ew->pos.x += ew->disp_dir ? DOT_X( 224.0f ) : -DOT_X( 224.0f ) ;
 	if( ew->disp_dir ){
 		if( ew->pos.x > scr_work.scr_right ) ew->pos.x = scr_work.scr_right - 80.0f ;

@@ -20,6 +20,8 @@
 #include "pl_color.h"
 #include "burst_ef_old.h"
 #include "pl14_def.h"
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod: the ultimate version is on for this player (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;		/* and the special just asked for is the medium one */
 
 /* s_pl14 declared this check as an int, where pl_main.c reads a Uint8 */
 extern int pl_nml_atck_ck( PLAYER_WORK *pl_w );
@@ -173,6 +175,7 @@ static Uint8 shienbu_ck( PLAYER_WORK *pl_w )
 	lw = ( PL14_LOCAL_W * )pl_w->tlocal ;
 	if( lw->shot_cnt ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	( ( PL14_LOCAL_W * )pl_w->tlocal )->unk_04[0] = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl14_sp_shienbu ;
@@ -190,6 +193,7 @@ static Uint8 fuusetsu_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	( ( PL14_LOCAL_W * )pl_w->tlocal )->unk_04[0] = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl14_sp_fuusetsu ;
@@ -206,6 +210,8 @@ static Uint8 seiten_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	( ( PL14_LOCAL_W * )pl_w->tlocal )->unk_04[0] = mod_med( pl_w ) ;	/* mediums mod */
+	if( ( ( PL14_LOCAL_W * )pl_w->tlocal )->unk_04[0] ) pl_w->atck_level = 1 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl14_sp_seiten ;
@@ -222,6 +228,7 @@ static Uint8 hofuku_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	( ( PL14_LOCAL_W * )pl_w->tlocal )->unk_04[0] = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl14_sp_hofuku ;
@@ -1400,6 +1407,15 @@ static void sp_fuusetsu( PLAYER_WORK *pl_w )
 	fuusetsu_jmp[pl_w->routine_2]( pl_w, ( PL14_LOCAL_W * )pl_w->tlocal ) ;
 }
 
+/* mediums mod: the medium's finisher, in a row nothing uses: the heavy's (standing MP's) with its damage
+   halfway between the light's 3 and the heavy's 6 */
+static Uint8 mid_row( PLAYER_WORK *pl_w )
+{
+	pl_w->hit_data_tbl[0x2f] = pl_w->hit_data_tbl[ATCK_STAND_MP] ;
+	*( Uint8 * )&pl_w->hit_data_tbl[0x2f] = 5 ;
+	return 0x2f ;
+}
+
 /*==============================================================*/
 static void fuusetsu_init( PLAYER_WORK *pl_w, PL14_LOCAL_W *lw )
 {
@@ -1459,7 +1475,7 @@ static void fuusetsu_end( PLAYER_WORK *pl_w, PL14_LOCAL_W *lw )
 {
 	pl_w->pos.x += pl_w->spd.x ;
 	pl_w->spd.x += pl_w->acc.x ;
-	pl_w->atck_no = pl_w->atck_level ;
+	pl_w->atck_no = lw->unk_04[0] ? mid_row( pl_w ) : pl_w->atck_level ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	if( pl_char_move( pl_w ) < 0 ){
 		if( pl_w->pl_stance == STANCE_AIR ) pl_jump_ret( pl_w ) ;
@@ -1518,6 +1534,11 @@ static void seiten_init( PLAYER_WORK *pl_w, PL14_LOCAL_W *lw )
 		pl_w->acc.y = -DOT_Y( 0.625f ) ;
 		spd = -DOT_X( 2.75f ) ;
 		if( pl_w->disp_dir ) spd = DOT_X( 2.75f ) ;
+	}
+	if( lw->unk_04[0] ){	/* mediums mod: halfway */
+		pl_w->spd.y = DOT_Y( 12.75f ) ;
+		pl_w->acc.y = ( -0.9040178f - DOT_Y( 0.625f ) ) * 0.5f ;
+		spd = pl_w->disp_dir ? DOT_X( 2.375f ) : -DOT_X( 2.375f ) ;
 	}
 	pl_w->spd.x = spd ;
 	pl_color_set( pl_w, PC_DEFAULT ) ;
@@ -1582,11 +1603,13 @@ static void hofuku_init( PLAYER_WORK *pl_w, PL14_LOCAL_W *lw )
 {
 	pl_w->routine_2 ++ ;
 	pl_w->timer0 = pl_w->atck_level ? 40 : 30 ;
+	if( mod_med_on( pl_w ) && pl_w->atck_level ) pl_w->timer0 = 90 ;	/* mediums mod: HK crosses the screen */
+	if( lw->unk_04[0] ) pl_w->timer0 = 60 ;
 	pl_dir_set( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->pos.y = pl_w->ground_y ;
-	pl_w->atck_no = pl_w->atck_level ;
+	pl_w->atck_no = lw->unk_04[0] ? mid_row( pl_w ) : pl_w->atck_level ;
 	HIT_RESET( pl_w ) ;
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
@@ -4074,6 +4097,8 @@ void	pl14_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	( ( PL14_LOCAL_W * )pl_w->tlocal )->unk_04[0] = mod_med_on( pl_w ) && pl_w->pl_sp_type != pl14_sp_peach ;	/* mediums mod: the medium ones */
+	if( ( ( PL14_LOCAL_W * )pl_w->tlocal )->unk_04[0] ) pl_w->atck_level = pl_w->pl_sp_type == pl14_sp_seiten ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -4096,6 +4121,8 @@ void	pl14_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 0 ;
 		break ;
 	}
+	( ( PL14_LOCAL_W * )pl_w->tlocal )->unk_04[0] = mod_med_on( pl_w ) && pl_w->pl_sp_type != pl14_sp_peach ;	/* mediums mod: the medium ones */
+	if( ( ( PL14_LOCAL_W * )pl_w->tlocal )->unk_04[0] ) pl_w->atck_level = pl_w->pl_sp_type == pl14_sp_seiten ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

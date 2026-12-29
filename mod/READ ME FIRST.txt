@@ -15,6 +15,8 @@ X  = light punch    Y  = medium punch    RT = heavy punch
 A  = light kick     B  = medium kick     LT = heavy kick
 RB = assist 1       LB = assist 2
 Back = coin (arcade), taunt (Dreamcast)
+In F1 > CONTROLS, setting a control adds to it, so one button can work several (a
+macro). DEL or the pad's X clears a control; CLEAR ALL CONTROLS empties them all.
 
 PLAYING.md is the original project's guide, so the controls it lists are different from this mod's.
 

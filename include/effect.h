@@ -520,6 +520,7 @@ extern PLAYER_WORK *shl36_02_set( PLAYER_WORK *pl_w, Uint16 no );
 extern PLAYER_WORK *shl36_02_set1( PLAYER_WORK *pl_w, Uint16 no );
 extern PLAYER_WORK *shl36_03_set( PLAYER_WORK *pl_w );
 extern PLAYER_WORK *shl36_04_set( PLAYER_WORK *pl_w );
+extern PLAYER_WORK *shl36_05_set( PLAYER_WORK *pl_w, Uint8 type );	/* mediums mod */
 
 extern PLAYER_WORK *pls37_00_set( PLAYER_WORK *pl_w, Uint8 type, Uint8 no );
 extern PLAYER_WORK *pls37_00_set2( PLAYER_WORK *pl_w, Uint8 type, Uint8 no );

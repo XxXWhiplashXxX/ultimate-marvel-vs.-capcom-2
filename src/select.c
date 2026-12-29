@@ -1025,7 +1025,10 @@ static const char *const veno_assist_name[2] = { "Web Throw", "" } ;	/* and Veno
 static const char *const mega_assist_name[2] = { "Equipped", "Weapon" } ;	/* and Mega Man's and Roll's */
 static const char *const jin_assist_name[2] = { "Saotome", "Crash" } ;	/* and Jin's */
 static const char *const iron_assist_name[2] = { "Smart Bomb", "" } ;	/* and Iron Man's */
+static const char *const mag_assist_name[2] = { "Magnetic", "Forcefield" } ;
 static const char *const shu_assist_name[2] = { "Devitalization", "" } ;
+static const char *const sab_assist_name[2] = { "Wild Fang", "" } ;	/* and Sabretooth's */
+static const char *const tha_assist_name[2] = { "Rock Pillar", "" } ;	/* and Thanos's */
 static const char *const dan_assist_name[2] = { "Dankuukyaku", "" } ;	/* and Dan's first */
 static const char *const assist_name_tbl[0x3b][3][2] = {
 	{ { "Shoryuken", "" }, { "Hadouken", "" }, { "Tatsumaki", "Senpuukyaku" } },	/* 00 */
@@ -1049,7 +1052,7 @@ static const char *const assist_name_tbl[0x3b][3][2] = {
 	{ { "Shiden", "" }, { "Guren", "" }, { "Shiden", "" } },	/* 12 */
 	{ { "Sublimation", "" }, { "Throw", "" }, { "Power Up", "" } },	/* 13 */
 	{ { "Healing Peach", "" }, { "Shienbu", "" }, { "Seiten", "Rengeki" } },	/* 14 */
-	{ { "Bite", "" }, { "Bite", "" }, { "Kaze no", "Sakebi" } },	/* 15 */
+	{ { "Heal", "" }, { "Defense", "Up" }, { "Kaze no", "Sakebi" } },	/* 15 */
 	{ { "Bone-merang", "" }, { "Towering", "Spine" }, { "Ricochet", "Slash" } },	/* 16 */
 	{ { "Viper Beam", "" }, { "Psimitar", "" }, { "Electrap", "" } },	/* 17 */
 	{ { "", "" }, { "", "" }, { "", "" } },	/* 18 */
@@ -1072,7 +1075,7 @@ static const char *const assist_name_tbl[0x3b][3][2] = {
 	{ { "Earthquake", "Punch" }, { "Juggernaut", "Punch" }, { "Juggernaut", "Body Press" } },	/* 29 */
 	{ { "Typhoon", "" }, { "Lightning", "Attack" }, { "Double", "Typhoon" } },	/* 2a */
 	{ { "Berserker", "Claw" }, { "Birdie", "" }, { "Crouching HP", "" } },	/* 2b */
-	{ { "EM Disruptor", "" }, { "Hyper Grav", "" }, { "Crouching HP", "" } },	/* 2c */
+	{ { "EM Disruptor", "" }, { "Hyper", "Gravitation" }, { "Crouching HP", "" } },	/* 2c */
 	{ { "Mystic Stare", "" }, { "Mystic Smash", "" }, { "Mystic Stare", "" } },	/* 2d */
 	{ { "Shoulder", "Cannon" }, { "Repulsor", "Blast" }, { "Smart Bomb", "" } },	/* 2e */
 	{ { "Hyakuretsutou", "" }, { "Shuriken", "" }, { "Crouching HP", "" } },	/* 2f */
@@ -1094,6 +1097,21 @@ extern void mod_plate_text( const char *const *line, int lines, float x0, float 
 extern void mod_plate_panel( float x0, float x1, float z0, float z1, float y, float fade ) ;	/* the port's (nl_obj.c) */
 extern void ( *mod_obj_post )( PLAYER_WORK *w ) ;	/* disp.c */
 
+static const char *const guile_assist_name[2] = { "Front", "Sweep" } ;	/* mediums mod: Guile's third */
+static const char *const chl_assist_name[2] = { "Moonsault", "Slash" } ;	/* mediums mod: Charlie's third */
+
+static const char *const col_assist_name[3][2] = { { "Giant Swing", "" }, { "Power Tackle", "" }, { "Body Hold", "" } } ;	/* mediums mod: Colossus's */
+
+static const char *const tron_assist_name[2][2] = { { "Beacon", "Bomb" }, { "Bonne", "Rush" } } ;	/* mediums mod: Tron's first two */
+
+static const char *const ice_assist_name[2] = { "Standing HK", "" } ;	/* mediums mod: Iceman's third */
+static const char *const sam_assist_name[2] = { "Running Slashes", "" } ;	/* Silver Samurai's third */
+static const char *const psy_assist_name[2] = { "Hop Kick", "" } ;	/* and Psylocke's */
+
+static const char *const haya_assist_name[2] = { "Byakko Hou", "" } ;	/* mediums mod: Hayato's third */
+static const char *const serv_assist_name[2] = { "Bull Mover", "" } ;	/* mediums mod: Servbot's third */
+static const char *const spi_assist_name[3][2] = { { "Sword Ring", "" }, { "Switch", "" }, { "Six Hand", "Grapple" } } ;	/* mediums mod: Spiral's */
+
 /* the move of the member's type i */
 static const char *const *assist_name_get( PLAYER_WORK *tw, int i )
 {
@@ -1107,6 +1125,19 @@ static const char *const *assist_name_get( PLAYER_WORK *tw, int i )
 	if( tw->load_type == PL_DAN && i == 0 && mod_ultimate( PL_DAN ) ) return dan_assist_name ;
 	if( tw->load_type == PL_SHUMA_GORATH && i == 2 && mod_ultimate( PL_SHUMA_GORATH ) ) return shu_assist_name ;
 	if( tw->load_type == PL_IRON_MAN && i == 2 && mod_ultimate( PL_IRON_MAN ) ) return iron_assist_name ;
+	if( tw->load_type == PL_MAGNETO && i == 2 && mod_ultimate( PL_MAGNETO ) ) return mag_assist_name ;
+	if( tw->load_type == PL_SABRETOOTH && i == 2 && mod_ultimate( PL_SABRETOOTH ) ) return sab_assist_name ;
+	if( tw->load_type == PL_THANOS && i == 2 && mod_ultimate( PL_THANOS ) ) return tha_assist_name ;
+	if( tw->load_type == PL_GUILE && i == 2 && mod_ultimate( PL_GUILE ) ) return guile_assist_name ;
+	if( tw->load_type == PL_CHARLIE && i == 2 && mod_ultimate( PL_CHARLIE ) ) return chl_assist_name ;
+	if( tw->load_type == PL_TRON && i < 2 && mod_ultimate( PL_TRON ) ) return tron_assist_name[i] ;
+	if( tw->load_type == PL_COLOSSUS && mod_ultimate( PL_COLOSSUS ) ) return col_assist_name[i] ;
+	if( tw->load_type == PL_SPIRAL && mod_ultimate( PL_SPIRAL ) ) return spi_assist_name[i] ;
+	if( tw->load_type == PL_ICEMAN && i == 2 && mod_ultimate( PL_ICEMAN ) ) return ice_assist_name ;
+	if( tw->load_type == PL_PSYLOCKE && i == 2 && mod_ultimate( PL_PSYLOCKE ) ) return psy_assist_name ;
+	if( tw->load_type == PL_SILVER_SAMURAI && i == 2 && mod_ultimate( PL_SILVER_SAMURAI ) ) return sam_assist_name ;
+	if( tw->load_type == PL_SERVBOT && i == 2 && mod_ultimate( PL_SERVBOT ) ) return serv_assist_name ;
+	if( tw->load_type == PL_HAYATO && i == 2 && mod_ultimate( PL_HAYATO ) ) return haya_assist_name ;
 	return assist_name_tbl[( Uint8 )tw->load_type][i] ;
 }
 

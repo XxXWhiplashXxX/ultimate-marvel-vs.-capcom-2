@@ -223,6 +223,10 @@ typedef struct PLAYER_WORK {
 	Uint8	pl_stance;		/* 1f9: STANCE_STAND and the rest */
 	Uint16	atck_lever;	/* 1fa: the stick held when the attack or command was given */
 	Uint8	sjump_flag;	/* 1fc: a super jump: 1 rising, 2 past its peak */
+/* mediums mod: F1's SUPER JUMP OPTS. A normal jump carries this bit with the rising 1, so everything that asks for a
+   super jump says yes, while SJ_PHYS, for movement and looks, still says no. Writing 0, 1 or 2 drops it */
+#define SJ_NORMAL	0x80
+#define SJ_PHYS( p )	( ( p )->sjump_flag && !( ( p )->sjump_flag & SJ_NORMAL ) )
 	Sint8	wall_flag;	/* 1fd: the screen edge the player is against (WALL_RIGHT, WALL_LEFT) */
 	Uint8	atck_pk;	/* 1fe: punch or kick for the attack under way: 0 punch, 1 kick */
 	Uint8	atck_type;	/* 1ff: the attack's kind: 0 ground, 1 jump, 2 super jump, 3 from a dash */
@@ -317,7 +321,7 @@ typedef struct PLAYER_WORK {
 	Uint8	snap_partner;	/* 29f: the partner a snapback brings in (1 or 2), set while the player is knocked off the screen by it */
 	Sint16	vital_red_wait;		/* 2a0: counted down by vital_red_timer; red vital comes back only at 0 */
 	Uint8	unk_2a2;	/* 2a2: set (1) by some characters' standing light punch; never read */
-	Uint8	unk_2a3;
+	Uint8	mash_kept;	/* 2a3: mediums mod: EASY INPUTS: 1 a press made during a hit stop waits to be counted, 2 counted already */
 	Sint32	tlocal[0x80 / 4];	/* 2a4: the character's own work */
 	Uint8	wall_wide_timer;	/* 324: frames left in which pl_wall_wide_ck keeps the player on the screen with more room (a teleport) */
 	Uint8	prio_ofs;	/* 325: taken from the player's drawing priority: the character's table entry * 2 */
@@ -489,7 +493,12 @@ typedef struct PLAYER_WORK {
 	void	*prg_adrs;		/* 554: on the Dreamcast, where the character's program file is read to */
 	Uint32	play_time;	/* 558: frames the side has played in the arcade */
 	Uint8	pic_buff_no;		/* 55c: on the Dreamcast, which of pic_adrs_tbl's buffers the player's files use */
-	Uint8	unk_55d[0x5a4 - 0x55d];
+	Uint8	unk_55d;
+	Sint16	gem_slow;	/* 55e: mediums mod: Thanos's Time Gem: frames left at half speed */
+	Sint16	gem_swap;	/* 560: mediums mod: his Mind Gem: frames left with left and right changed over */
+	Uint8	gem_flash;	/* 562: mediums mod: its colours are a gem's now */
+	Uint16	gem_sw;		/* 564: mediums mod: the buttons down in the frame the Time Gem passed over */
+	Uint8	unk_566[0x5a4 - 0x566];
 } PLAYER_WORK;
 
 /* pl_tbl: a character's routines */

@@ -23,6 +23,7 @@ typedef struct SHL10_01_DATA {
 static SHL10_01_DATA shl10_01_tbl[] = {
 	{ -0x40000, 0x38000, -84, 97, 11, 18, 28, 49 },
 	{ -0x40000, 0x38000, -84, 97, 11, 30, 28, 49 },
+	{ -0x40000, 0x25555, -84, 97, 11, 45, 28, 49 },	/* mediums mod: the new heavy, farther and no higher */
 } ;
 
 static void shl10_01_main( PLAYER_WORK *ew );

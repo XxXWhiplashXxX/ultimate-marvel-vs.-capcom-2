@@ -91,6 +91,7 @@ static void shl1f_00_spark_main( PLAYER_WORK *ew )
 			ew->timer1 = 4 ;
 			if( !ew->atck_level ) ew->timer0 = 25 ;
 			else ew->timer0 = 30 ;
+			if( PL1F_LW( pl_w )->med ) ew->timer0 = 27 ;	/* mediums mod */
 		}
 		pl_char_set( ew, Char_Effect, ew->type + 18 ) ;
 		pl_se_req( pl_w, 75 ) ;

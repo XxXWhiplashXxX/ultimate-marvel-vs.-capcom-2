@@ -1,625 +1,67 @@
 ULTIMATE MARVEL VS. CAPCOM 2: WHAT THIS MOD CHANGES
 
-The characters and tweaks can be turned off in F1 > ULTIMATE. Online, the
+Characters and rules can be turned on or off in F1 > ULTIMATE. Online, the
 host's CHARACTERS switches are used for both players.
 
-
-CHARACTERS
-Launchers, chains and combo rules stay MvC2's. Jumping attacks knock back an
-opponent in the air as in MvC2, so air combos work as before; the one exception
-is Ryu's air MP. Characters not listed here are
-as they were.
-
-CHUN-LI
-- Seven Stars (Shichisei Ranka), her air super from the first Marvel vs.
-  Capcom, is back. In the air: down, down-forward, forward + two kicks.
-- Her medium specials are back, as in that game: Kikoken with MP, and
-  Tenshokyaku, Sen'en Shu and Lightning Legs (ground and air) with MK.
-- Her assists are the medium versions too.
-- Head stomp is down + MK in the air, as in that game, not down + HK.
-- Forward or back + MP next to the opponent throws, on the ground and in the
-  air.
-- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
-  Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
-  recovery and hit stop, the longest block stun and, except for knockdowns,
-  the least knockback. Her animations, hitboxes and hit stun stay MvC2's.
-  (Fixed: her faster start-ups now take effect; before, only the recoveries
-  did.)
-- Lightning Legs can also start with down, down-forward, forward + kick; tap the
-  kick to keep it going. Tapping to start it still works.
-- Lightning Legs juggles as in that game, and the first hits of Hazan
-  Tenshokyaku no longer push the opponent away.
-- Her launcher, chains, air knockback and snapback stay MvC2's.
-
-WOLVERINE (the one with metal claws)
-- His medium specials are back, as in the first Marvel vs. Capcom: Tornado
-  Claw, Berserker Barrage and Berserker Slash with MP.
-- LP, LP is back: a second jab of its own, standing and crouching.
-- MP, standing or in any jump, keeps swinging for as long as you press it,
-  even on a whiff.
-- HP chains into HK again, on the ground and in the air.
-- Drill Claw is any punch and any kick of different strengths together: LK+MP,
-  MK+HP, HK+LP, LP+MK, MP+HK or HP+LK.
-- His dive kick is a medium, down + MK high in the air, not down + HK. It falls
-  as fast as in that game and still has to be blocked standing.
-- Crouching MK hits harder and no longer knocks down, as in that game.
-- Forward or back + MP next to the opponent throws, on the ground and in the
-  air.
-- He is the strong one of the two Wolverines: each attack does the most damage
-  either of them has in MvC2, MvC1, X-Men vs. Street Fighter or Marvel Super
-  Heroes vs. Street Fighter. His start-ups and recoveries stay MvC2's.
-- Each attack also takes the best meter, hit stop and block stun of those games
-  and, except for knockdowns, the least knockback. His animations, hitboxes and
-  hit stun stay MvC2's.
-- His Berserker Barrage and Tornado Claw assists are the medium versions. Drill
-  Claw has no strengths, so that assist is the same.
-- His launcher, chains and snapback stay MvC2's.
-
-BONE CLAW (Wolverine with bone claws)
-- His medium specials are back, as in X-Men vs. Street Fighter: Tornado Claw
-  (ground and air) and Berserker Barrage with MP.
-- LP, LP is back: a second jab of its own, standing and crouching.
-- HP chains into HK again, on the ground and in the air.
-- MP, standing or in any jump, keeps swinging for as long as you press it,
-  even on a whiff. MvC2 needed a hit, and a super jump in the air.
-- His dive kick is down + MK high in the air, as in that game, not down + HK.
-  It stays as fast as MvC2's and has to be blocked standing.
-- Drill Claw is any punch and any kick of different strengths together, as for
-  Wolverine.
-- Forward or back + MP next to the opponent throws, on the ground and in the
-  air.
-- He is the fast one of the two Wolverines: his ground normals take the shortest
-  start-up and recovery of MvC2, MvC1, X-Men vs. Street Fighter and Marvel Super
-  Heroes vs. Street Fighter. His damage stays MvC2's.
-- He also gets Wolverine's hit stop, block stun and meter from those games.
-- His assists are Berserker Barrage and Tornado Claw, both medium, and Sliding
-  Claw.
-- His normals, Drill Claw, launcher, chains and knockback stay MvC2's.
-
-GAMBIT
-- Cajun Slash is as in the first Marvel vs. Capcom: LP is the standing staff
-  swing, MP hops forward into three hits, and HP is the three slashes that go
-  forward. MvC2's extra input for that one, with HP+LK, is gone.
-- His medium specials are back: Kinetic Card (ground and air), Trick Card and
-  Cajun Strike, between the light and the heavy.
-- Forward or back + MP or MK next to the opponent throws. In the air, MK does.
-- Each attack takes the best of MvC1 and X-Men vs. Street Fighter: the most
-  damage, the shortest start-up, recovery and hit stop, and, except for
-  knockdowns, the least knockback. His animations, hitboxes and hit stun stay
-  MvC2's, and so do the timings of his air normals.
-- His throws, Cajun Strike and Royal Flush hit harder, as in X-Men vs. Street
-  Fighter.
-- Cajun Strike and Cajun Escape build meter when used, as in MvC1.
-- Standing LK and MK knock upward, as in that game.
-- His assists are Kinetic Card, Cajun Slash and Trick Card, all medium. Trick
-  Card takes the place of the crouching HP.
-- His launcher, chains and air knockback stay MvC2's.
-
-RYU
-- His step punch is forward + MP and his hop kick forward + MK, as in the first
-  Marvel vs. Capcom. Forward + HP and forward + HK are his normal HP and HK.
-- His medium specials are back: Hadouken and Tatsumaki, on the ground and in
-  the air, and Shoryuken, between the light and the heavy.
-- Forward or back + MP or MK next to the opponent throws. In the air, MP or HP
-  does, not HK.
-- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
-  Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
-  recovery and hit stop, the longest block stun and, except for knockdowns,
-  the least knockback. His animations, hitboxes and hit stun stay MvC2's, and
-  so do the timings of his air normals, step punch and hop kick. (His air
-  normals and standing MP no longer have version 1.4's own changes.)
-- His throws and his medium and heavy Shoryuken hit harder, as in X-Men vs.
-  Street Fighter. Shoryuken and his air Hadoukens recover faster, and
-  Shoryuken and Tatsumaki on the ground build more meter when used.
-- Shinkuu Hadouken hits harder and more often, and recovers faster in the air.
-  Shinkuu Tatsumaki does the damage it did in MvC1.
-- Air MP pops the opponent up, as in the older games.
-- His assists are Shoryuken, Hadouken and Tatsumaki, all medium.
-- His launcher, chains, snapback and other air knockback stay MvC2's.
-- Ken and Akuma mode are left out.
-
-ZANGIEF
-- MP grabs, as in the first Marvel vs. Capcom: forward or back + MP next to
-  the opponent is the spinning grab of his command throw, and MK is the kick
-  throw. MvC2's down, down-back, back + LP for that throw is gone.
-- His stomp is forward + MP and his dive is down + MP in the air, as in that
-  game. Back + LP and down + LP in the air are his normal LP.
-- His medium specials are back: Spinning Pile Driver (ground and air),
-  Banishing Flat, Flying Powerbomb and Aerial Russian Slam, between the light
-  and the heavy.
-- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
-  Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
-  recovery and hit stop, the longest block stun and, except for knockdowns,
-  the least knockback. His throws, Spinning Pile Driver, Flying Powerbomb and
-  Aerial Russian Slam hit as hard as in X-Men vs. Street Fighter, and Final
-  Atomic Buster as in Marvel Super Heroes vs. Street Fighter. His animations,
-  hitboxes and hit stun stay MvC2's, and so do the timings of his air normals
-  and command normals.
-- Hyper Lariat, his part of the team hyper combo, is a hyper combo of his own:
-  quarter-circle forward + two punches, one level. It keeps the opponent in the
-  spin until the last hit; in a team hyper it stays MvC2's. Not for Mecha
-  Zangief, who has Siberian Blizzard (360 + both kicks).
-- His Flying Powerbomb and Aerial Russian Slam assists are the medium versions.
-  Double Lariat has no strengths, so that assist is the same.
-- His launcher, chains, air knockback and snapback stay MvC2's.
-
-MORRIGAN
-- Eternal Slumber, her level 3 super from the first Marvel vs. Capcom, is back:
-  LP, MK, back, MP, HK on the ground. She blows a heart that can't be blocked,
-  and if it hits, the curtain closes on the two of them. Lilith and the bed of
-  bats are there too, and so are the hearts that beat over the curtain. With
-  the medium buttons off it is LP, LP, forward, LK, HP. It costs three levels,
-  hit or not. When it hits, the opponent stays down until she can move, and
-  can't roll, tech or mash out of it.
-  Its piano and voice aren't in MvC2: put your own mvsc.zip (the first Marvel
-  vs. Capcom) in the roms folder and the game plays them from it. Without it
-  that part is quiet, and everything else is the same.
-- Her medium specials are back, as in that game: Soul Fist and Shadow Blade
-  with MP, on the ground and in the air.
-- Shell Kick is down + MK in the air, not down, down-back, back + kick, and
-  still kicks up to three times if it keeps hitting.
-- Forward or back + MP or MK next to the opponent throws, and forward or back +
-  MP in the air.
-- Each attack does the most damage of the first Marvel vs. Capcom and MvC2:
-  her normals, Finishing Shower and the last hits of Darkness Illusion in the
-  air hit harder. She wasn't in the games
-  before that one. Her animations, timings, hitboxes and hit stun stay MvC2's.
-- Her assists are the medium Shadow Blade, the medium Soul Fist and Vector
-  Drain, her command grab, in place of a second Soul Fist.
-- Her launcher, chains, air knockback and snapback stay MvC2's.
-
-CAPTAIN COMMANDO
-- His medium specials are back, as in the first Marvel vs. Capcom: Captain Fire
-  (ground and air) and Captain Collider with MP, and Captain Kick with MK. The
-  medium Captain Collider lands between the light and the heavy.
-- Commando Strike has a helper on each kick again: LK, MK and HK. MvC2's extra
-  input for the third one, with HP + LK, is gone (with MP AND MK off, MvC2's
-  inputs stay).
-- Forward or back + MP or MK next to the opponent throws, and forward or back +
-  MP in the air.
-- Each attack does the most damage of the first Marvel vs. Capcom and MvC2:
-  nearly all his normals and the last hit of Captain Storm hit harder. MvC1 is
-  the only earlier game he is in, and his timings are the same in both. His
-  animations, hitboxes and hit stun stay MvC2's.
-- His assists are Captain Fire, Captain Collider and Captain Kick, all medium.
-- His launcher, chains, knockback and snapback stay MvC2's.
-
-MEGA MAN
-- His medium specials are back, as in the first Marvel vs. Capcom: Mega Uppercut
-  and Tornado Hold with MP. The medium Mega Uppercut works in the air too, at a
-  speed between the light and the heavy.
-- Jumping MK knocks a moving Rock Ball upward again, as in that game. LK still
-  sends it straight and HK down.
-- One command switches weapons: down, down-back, back + LK for the Rock Ball, MK
-  for the Tornado Hold and HK for the Leaf Shield. With MP AND MK off, MvC2's
-  three commands stay.
-- He uses every weapon in the air too, calling the Leaf Shield included, once a
-  jump like his other air specials (any number of times in a super jump). Each is
-  as fast or slow next to the Leaf Shield's throw as it is on the ground.
-- Forward or back + MP next to the opponent throws, on the ground and in the
-  air.
-- His third assist uses the weapon he has equipped, in place of a second Charged
-  Mega Buster: he sets the Rock Ball and kicks it, fires the medium Tornado Hold,
-  or calls the Leaf Shield and throws it at once. If that weapon is still out,
-  he fires the Charged Mega Buster. The Mega Uppercut assist is the medium one.
-- Each attack does the most damage of the first Marvel vs. Capcom and MvC2, and
-  the light and heavy Mega Uppercut have that game's shorter hit stop. MvC1 is
-  the only earlier game he is in, and his timings are the same in both. His
-  animations, hitboxes and hit stun stay MvC2's.
-- His launcher, chains, knockback and snapback stay MvC2's.
-
-ROLL
-- Her Flowers have three strengths again, on the ground and in the air, as in
-  the first Marvel vs. Capcom: LP short (MvC2 dropped this one), MP medium and
-  HP far. Tornado Hold has its medium back on MP too.
-- Jumping MK knocks a moving Rock Ball upward again, as in that game. LK still
-  sends it straight and HK down.
-- One command switches weapons: down, down-back, back + LK for the Rock Ball, MK
-  for the Tornado Hold and HK for the Leaf Shield. With MP AND MK off, MvC2's
-  three commands stay.
-- She uses every weapon in the air too, calling the Leaf Shield included, once a
-  jump like her other air specials (any number of times in a super jump). Each is
-  as fast or slow next to the Leaf Shield's throw as it is on the ground.
-- Forward or back + MP next to the opponent throws, on the ground and in the
-  air.
-- Her Flowers assist is the medium one. Her third assist uses the weapon she has
-  equipped, in place of a second Flowers: she sets the Rock Ball and kicks it,
-  fires the medium Tornado Hold, or calls the Leaf Shield and throws it at once.
-  If that weapon is still out, she throws the medium Flowers.
-- Roll Buster, Rock Ball, Tornado Hold, the Leaf Shield going up and Hyper
-  Roll's main fire do the first Marvel vs. Capcom's damage, which is higher.
-  Standing HK, crouching MP, jumping HK and the Roll Buster have its shorter hit
-  stop, and the Roll Buster builds more meter. Her timings are the same in both.
-- Her animations, hitboxes, hit stun, launcher, chains, knockback and snapback
-  stay MvC2's.
-
-STRIDER HIRYU
-- His medium moves from the first Marvel vs. Capcom are back: Ame no Murakumo,
-  Gram and Excalibur in the air with MP; Low Gram, Gram in the air (MP),
-  Excalibur with kicks, the kick from the wall, Vajra, the warp, the leap to
-  the wall and Formation C (its bird waits in between) with MK or MP, as each
-  move is entered.
-- Formation A, Formation B and the hyper combos are as they were: that game
-  has one version of each.
-- His Ame no Murakumo and Vajra assists and counters are the medium versions.
-  His Formation A assist stays the heavy one, the robot, which that game has
-  no medium of.
-- Forward or back + MP or MK next to the opponent throws, and MP in the air.
-- Damage is the first Marvel vs. Capcom's where it is higher: all his normals,
-  the punch throw and the touch of the Ouroboros orbs (2 to 5 a hit).
-- His animations, hitboxes, hit stun, launcher, chains and snapback stay
-  MvC2's.
-
-JIN
-- His medium specials are back, as in the first Marvel vs. Capcom: Saotome
-  Typhoon and Saotome Dynamite with MP. The medium Typhoon has that game's
-  dash and damage. Dynamite is the same move in all three strengths there.
-- Saotome Crash and the hyper combos are as they were: that game has one
-  version of each.
-- His Saotome Typhoon and Saotome Dynamite assists and counters are the medium
-  versions. His third assist and counter is Saotome Crash instead of a standing
-  MP.
-- Standing and crouching LP can be pressed again and again, hit or not, as in
-  that game: each new one comes out as the last one ends.
-- His dive (down + HK in the air) hits once for 13, as in that game, instead of
-  up to three times for 5.
-- Forward or back + MP or MK next to the opponent throws, and MP in the air.
-- Damage is the first Marvel vs. Capcom's where it is higher: standing LP (2 to
-  7) and MP, crouching MP, jumping LP, MP, LK and MK, the launcher, and the
-  second hits of standing MK, crouching MK and jumping HK.
-- His animations, timings, hitboxes, hit stun, launcher, chains and
-  snapback stay MvC2's.
-
-SPIDER-MAN
-- Every special has its medium version: Spider Sting, Web Ball and Web Throw
-  with MP, Web Swing with MK, on the ground and in the air. The attack rows
-  are the first Marvel vs. Capcom's.
-- All three Web Throws are back: LP straight, MP diagonal (this game's heavy)
-  and HP straight up, as in the first Marvel vs. Capcom.
-- Standing LP pressed again as it ends gives a second jab, hit or not, as in
-  the first Marvel vs. Capcom.
-- His Web Ball, Web Swing and Spider Sting assists and counters are the medium
-  versions.
-- Forward or back + MP or MK next to the opponent throws, and MP in the air.
-- Damage, hit stop and block stun are the best of Marvel Super Heroes vs.
-  Street Fighter and the first Marvel vs. Capcom where they beat MvC2's.
-- Faster: standing LP, LK and MK, crouching LK and light Spider Sting start
-  sooner; standing MP, HP and LK, crouching MP, HP, MK and HK and Crawler
-  Assault recover sooner.
-- His animations, hitboxes, hit stun, launchers, chains, web swings and
-  snapback stay MvC2's.
-
-VENOM
-- His medium specials from the first Marvel vs. Capcom are back: Venom Fang (on
-  the ground and in the air) and Web Throw with MP, and Venom Rush with MK.
-- Venom Web can be done in the air too, and comes out faster.
-- Venom Fang carries the opponent up with him instead of knocking them away, and
-  once it touches them it can go into a super, in the air or just after landing.
-- Web Throw has that game's three directions again: LP straight ahead, MP up at
-  an angle, HP straight up.
-- His Venom Fang and Venom Rush assists and counters are the medium versions,
-  and the third is medium Web Throw in place of a plain standing punch.
-- Forward or back + MP or MK next to the opponent throws, and MP in the air.
-- Damage is the first Marvel vs. Capcom's where it is higher: most of his
-  normals, the launcher and the bites of Venom Web. Standing MP and Web Throw's
-  slam have that game's shorter hit stop, and the second hits of standing MK,
-  standing HK and jumping HP give its meter.
-- Where this game was stronger it stays: his throws and jumping HK.
-- His animations, hitboxes, hit stun, launcher, chains and snapback stay
-  MvC2's.
-
-HULK
-- His medium specials from the first Marvel vs. Capcom are back: Gamma Charge
-  and the upward Gamma Charge with MK, with a medium version of each turn in
-  the air, and Gamma Slam and Gamma Tornado with MP.
-- LK pressed again as it ends, standing or crouching, hit or miss, gives one
-  more, as in that game.
-- Forward or back + MP throws too, on the ground and in the air.
-- His Gamma Slam and Gamma Charge assists and counters are the medium versions.
-- Each attack takes the best numbers of Marvel Super Heroes vs. Street Fighter
-  and the first Marvel vs. Capcom: more damage on most normals, the launchers,
-  the punch throw, Gamma Charge, Gamma Wave and Gamma Crush's start; faster
-  start-up or recovery on most ground normals; shorter hit stop on standing HP
-  and the jumping normals; more meter from his specials.
-- Where this game was stronger it stays. His animations, hitboxes, hit stun,
-  chains and snapback stay MvC2's.
-
-CAPTAIN AMERICA
-- Both Shield Slashes this game dropped are back, with the first Marvel vs.
-  Capcom's buttons. On the ground: LP low along the floor, MP straight, HP up.
-  In the air: LP down, MP straight, HP up. With the medium buttons off, this
-  game's two of each stay.
-- His medium specials are back: Stars & Stripes with MP and Charging Star with
-  MK. His Stars & Stripes and Charging Star assists and counters are the medium
-  versions too.
-- Jumping MP with the shield in hand swings the shield. The original has the
-  move but never plays it.
-- LP, LK, crouching LP and crouching LK pressed again as they end give one more,
-  hit or not, as in that game.
-- Forward or back + MP or MK next to the opponent throws, and MP in the air.
-- Each attack takes the best of that game and Marvel Super Heroes vs. Street
-  Fighter: the most damage, the shortest start-up, recovery and hit stop, the
-  longest block stun and, except for knockdowns, the least knockback. Using
-  Stars & Stripes gives more meter.
-- His animations, hitboxes, hit stun, launcher, chains and snapback stay MvC2's.
-
-WAR MACHINE
-- He is the strong one of the two armors. His speed stays this game's, and each
-  attack has the highest damage of his own and Iron Man's older games (Marvel
-  Super Heroes and the first Marvel vs. Capcom): standing LP, MP, HP 10, 12, 20
-  (from 4, 7, 13), Repulsor Blast 15 a shot, Smart Bomb 13, the crouching HP
-  laser 12 a hit, Proton Cannon 6 a hit and Shoulder Cannon 5 a missile.
-- He keeps this game's missiles.
-- His medium specials from the first Marvel vs. Capcom are back: Shoulder Cannon
-  with MP and crouching with MK (four missiles), and Repulsor Blast with MP.
-- Smart Bomb comes out with any punch and any kick of different strengths, as
-  Wolverine's Drill Claw. The stick still picks the distance.
-- Press LP again during a standing LP for his second jab, hit or not, as in that
-  game.
-- His assists and counters are the medium versions.
-- Forward or back + MP or MK next to the opponent throws, and MP in the air.
-- His animations, hitboxes, hit stun, launcher, chains, movement and snapback
-  stay this game's.
-
-IRON MAN
-- He is the fast one of the two armors. Each ground normal has the fastest
-  timing of this game, Marvel Super Heroes and War Machine: standing LP and LK
-  start on frame 3, MP on 5, crouching LP on 4, LK on 3 and HK on 7, and
-  standing MP and MK, crouching MP and crouching HK recover sooner. His jumping
-  normals, crouching LP and HK have Marvel Super Heroes' shorter hit stop.
-- His damage stays this game's.
-- His medium specials from Marvel Super Heroes are back: Unibeam and Repulsor
-  Blast with MP. Repulsor Blast starts sooner and Smart Bomb on the ground ends
-  sooner, as there.
-- Unibeam comes out as fast as War Machine's Shoulder Cannon did in the first
-  Marvel vs. Capcom: light on frame 10 (from 18). Crouching HP ends sooner, as
-  War Machine's.
-- Smart Bomb comes out with any punch and any kick of different strengths, as
-  Wolverine's Drill Claw. The stick still picks the distance.
-- Standing and crouching LP and LK can be pressed again and again, hit or not,
-  as in that game.
-- His Unibeam and Repulsor Blast assists and counters are the medium versions,
-  and the third is Smart Bomb in place of a plain standing HK.
-- Forward or back + MP or MK next to the opponent throws, and MP in the air.
-- His animations, hitboxes, hit stun, launcher, chains, movement and snapback
-  stay this game's.
-
-CYCLOPS
-- Optic Blast on three buttons, as in Marvel Super Heroes vs. Street Fighter:
-  LP low while crouching, MP straight (back, it was never played), HP upward.
-- Standing LP and LK and crouching LP and LK repeat for as long as you press
-  them, hit or not. The second jab and second kick are back.
-- Medium Gene Splice with MP: two extra hits.
-- Standing and crouching HP cancel into specials and supers at any point.
-- Forward or back + MP is the aimed beam throw again (the half circle back +
-  punch command is gone with the medium buttons on). MK throws from a crouch,
-  MP in the air.
-- Each attack takes the best of MvC2, Marvel Super Heroes vs. Street Fighter
-  and X-Men vs. Street Fighter: more damage, faster start-ups and recoveries,
-  less knockback, a faster Running Neckbreaker, and supers you can mash longer.
-- His assists and counters are the medium Optic Blast, medium Gene Splice and
-  Cyclone Kick.
-
-KEN
-- Medium Hadouken, air Hadouken, Shoryuken (two hits), air Shoryuken (two hits),
-  Tatsumaki, air Tatsumaki and roll, on MP and MK.
-- The roll is the older games' full tucked roll in place of the short tumble,
-  at MvC2's speed and distance. He rolls along the floor.
-- Throws also on MP and MK.
-- Each attack takes the best of MvC2, X-Men vs. Street Fighter, Marvel Super
-  Heroes vs. Street Fighter and the first Marvel vs. Capcom (Ryu's Ken mode):
-  more damage, faster start-ups and recoveries, faster and slower Hadoukens to
-  pick from, and 16 meter instead of 10 for Shoryuken and ground Tatsumaki.
-- Supers hit harder, with the smaller of the two number sets for heavy
-  Shoryuken and the supers.
-- His assists and counters are the medium Shoryuken, Hadouken and Tatsumaki.
-- His animations, hitboxes, hit stun, launcher, chains, movement and snapback
-  stay this game's.
-
-AKUMA
-- His medium specials are in: Gou Hadouken, air fireball, Gou Shoryuken,
-  Tatsumaki (ground and air) and the dive kick with MP or MK.
-- Each move takes its best real number from X-Men vs. Street Fighter, Marvel
-  Super Heroes vs. Street Fighter and Akuma mode in MvC1. Nothing is lower than
-  in MvC2.
-- Most normals do more damage; standing LP and LK and crouching LP start
-  sooner.
-- MP throws like HP, and MK is the Jigoku Guruma throw again, as in the older
-  games. While mediums are on, half-circle back + HK no longer does it. MP also
-  air throws.
-- The Gou Hadouken's fireball comes out much sooner and flies a little faster.
-- The Shoryukens recover sooner. Shoryuken, ground Tatsumaki, dive kick and
-  teleport build more meter.
-- Messatsu Gou Hadou, Tenma Gou Zankuu and Messatsu Gou Shoryu hit harder, and
-  the first and last of those three also start a little sooner.
-- His assists and counters are the medium versions.
-- His animations, hitboxes, hit stun, launcher and chains stay MvC2's.
-
-DHALSIM
-- Yoga Fire, Flame and Blast have their medium versions: MP for Fire and Flame,
-  MK for Blast. The medium Flame and Blast are back from the older games; MvC2
-  left them out. They burn for less time than the heavy ones.
-- MP next to the opponent is the hold and headbutt, as in Marvel Super Heroes
-  vs. Street Fighter, and replaces half circle back + HP (which still works
-  with mediums off). MK also kick throws, and MP also air throws.
-- More damage on many normals, the throws, and the heavy Flame and Blast.
-- Standing and crouching HP and the long-range standing LK recover sooner. The
-  heavy Flame and Blast are quicker, as in X-Men vs. Street Fighter.
-- The long-range standing MP pushes away less.
-- His assists and counters are the medium versions.
-- Yoga Inferno, movement, teleport, drills, launcher and snapback stay MvC2's.
-
-M. BISON
-- Final Psycho Crusher, the boss's super from Street Fighter Alpha 3, in place
-  of the Psycho Crusher super: quarter circle forward + two punches, three
-  levels, ground or air. He glides back and is gone, flies in from behind at
-  the opponent's height, straight across, leaves the screen at the other side
-  and teleports back in there. Nothing can hit him until he flies
-  in, and he has super armor while he flies.
-- The older games' Psycho Crusher is back as a special: charge back, forward +
-  punch, ground or air. It goes through the opponent.
-- Psycho Crusher and Double Knee Press cancel into his hyper combos, also just
-  after they end if they hit or were blocked.
-- Double Knee Press is a charge move, as in the Street Fighter games: charge
-  back, forward + kick, ground or air (the half circle is gone).
-- Standing and jumping HP are the Alpha 3 boss's big psycho waves. They and
-  both Psycho Crushers burn with psycho fire.
-- The waves and auras aren't in MvC2: put your own sfa3.zip (Street Fighter
-  Alpha 3) in the roms folder to see them. Without it he uses MvC2's flames,
-  and plays the same.
-- Medium Psycho Shot (straight), Psycho Field and Double Knee Press, on MP and
-  MK. MP also throws, on the ground and in the air.
-- Each attack takes the best of MvC2, X-Men vs. Street Fighter and Marvel Super
-  Heroes vs. Street Fighter: more damage, faster start-ups and recoveries.
-- His team super is Knee Press Nightmare, and it hits harder.
-- His assists and counters are the medium Psycho Shot, Psycho Field and Double
-  Knee Press.
-- The older games' medium warps are back: MP to the top middle of the screen,
-  MK to the bottom middle, with six images instead of four.
-- Crouching HP (his launcher), movement, flight and snapback stay this game's.
-
-OMEGA RED
-- Carbonadium Coil: LP forward, MP diagonal, HP straight up, as in X-Men:
-  Children of the Atom and Marvel Super Heroes vs. Street Fighter. In the air
-  with kicks: LK forward, MK diagonal down, HK straight down. Two punches or two
-  kicks still give straight up and straight down.
-- Omega Strike: LK forward, MK diagonal, HK straight up.
-- MP and MK next to the opponent throw, and MP also air throws.
-- More damage on several normals, the coil slams, Omega Strike (diagonal and
-  up) and Omega Destroyer. Jumping HP gives more meter.
-- The Carbonadium Coil assist is the medium, diagonal one. The Variable
-  Counters are now the same moves as the assists.
-
-DAN
-- Gadoken, Koryuken, Dankukyaku (ground and air) and Premium Sign have medium
-  versions on MP or MK, from Marvel Super Heroes vs. Street Fighter. The medium
-  Dankukyaku is two kicks.
-- His cut air Hissho Buraiken is back. In the air: down, down-back, back + two
-  kicks, one level. A small hop, then he kicks where he is and holds them
-  there, so it combos out of an air combo. Same damage as the ground one.
-- Punch and kick throws are on MP and MK.
-- Assists are medium Dankukyaku, medium Koryuken and Premium Sign, and his
-  crossover counters are the same moves.
-- Light Koryuken comes out faster, and several moves and supers do more damage.
-
-SAKURA
-- Sakura Otoshi, from Street Fighter Alpha 3: forward, down, down-forward +
-  kick, on the ground or in the air. She leaps; press punch for up to three
-  downward strikes. Each strike that hits bounces her up for the next and
-  carries the opponent along, so all three combo. The third knocks down.
-- Air Shinkuu Hadouken: her Shinkuu motion in the air. It fires downward, for
-  the same 10 hits and damage. A Sakura Otoshi strike that connects can go
-  straight into it.
-- The leap's drawings aren't in MvC2: put your own sfa3.zip (Street Fighter
-  Alpha 3) in the roms folder to see them. Without it she uses MvC2's, and the
-  move plays the same.
-- Shououken and Hadouken (ground and air) have medium versions on MP, and
-  Shunpukyaku (ground and air) on MK, from Marvel Super Heroes vs. Street
-  Fighter.
-- The medium Shououken's damage, height, timing and speed are halfway between
-  the light and the heavy.
-- Her assists and counters are the medium versions.
-- Standing HP, the punch throw and several specials and supers do more damage.
-SHUMA-GORATH
-- Chaos Split, his cut super from Marvel Super Heroes vs. Street Fighter, is
-  back: back, down-back, down, down-forward, forward + two kicks, one level.
-  He splits in two, and for 1200 frames (about 20 seconds) the clone stands in
-  front of him and does what he does 12 frames later. Its normals hit for full
-  damage. It copies his specials and supers without hitting. He can't throw,
-  use Devitalization or split again while it is out. It leaves when he is hit,
-  tags out or uses Chaos Dimension.
-- Mystic Stare on MP and Mystic Smash on MK are that game's mediums.
-- Punch and kick throws are on MP and MK, and MP also grabs during Chaos
-  Dimension.
-- Assists are medium Mystic Stare, medium Mystic Smash and Devitalization
-  instead of a second Mystic Stare. He lands closer for Devitalization, so it
-  reaches. His crossover counters are the same moves.
-- Standing MP and HK, crouching MP and MK, the air dive, the stuck eyes of
-  Mystic Stare, the end of Mystic Smash and Devitalization do that game's
-  higher damage. Crouching MP also has its longer block stun.
-
-CROSSOVER COUNTERS
-- All the characters above counter with the same move as their assist, the
-  medium one too.
+Contents: New in 1.13, Extra game files, Controls and inputs, Rules and fixes,
+Characters, Versions.
 
 
-TEAM SIZE
-On character select, press START after your first or second character to play
-solo or as a duo. Each player picks their own team size. TEAM SIZE in F1 >
-ULTIMATE turns this off, for teams of three only; online, the host's is used.
-- Trio: as in the original.
-- Duo: takes 2/3 damage (1.5x defense). Both assist buttons and both tag
-  inputs call your one partner.
-- Solo: takes 1/3 damage (3x defense). Assists and tags do nothing.
-- A solo's crossover counter is an alpha counter: the usual input while
-  guarding (or forward + assist with EASY CROSSOVER), 1 bar, and they do their
-  own counter move.
-- A solo can cancel a hyper combo into another of their own, in the same
-  windows as a team's delayed hyper combo, with the same pause and portrait.
-  Each costs its bars, up to three in a chain, and the same one may be used
-  again.
-- Solo or team, a hyper combo can't be switched out of if it is a level 3 or a
-  throw. Switching into one still works.
-- No character can be picked twice on a team, also with everything unlocked in
-  the Dreamcast version.
-- Red health for a solo works as in Skullgirls. Against a team, landing a
-  snapback gives back 2/3 of it, 1/3 if it only hits an assist, and nothing
-  from a knocked out character. A solo can hold up to 1/3 of the bar as red
-  health against a trio, or 1/2 against a duo.
-- A team that lands a snapback on a solo removes all of their red health.
-- Solo against solo has no red health.
+==================== NEW IN 1.13 ====================
+
+27 more characters have their new versions, so 54 are done. Only Sentinel and
+Rogue are left.
+- Blackheart, Charlie (with Shadow), Storm, Sabretooth, Magneto, Juggernaut,
+  Psylocke, Doctor Doom, Cammy, Thanos, Iceman, Colossus, Silver Samurai, Guile,
+  Spiral.
+- Felicia, B.B. Hood, Anakaris.
+- Amingo, SonSon, Cable, Jill, Tron Bonne, Ruby Heart, Marrow, Servbot, Hayato.
+
+Also new:
+- More Street Fighter Alpha 3 moves for Chun-Li, Ryu, Ken, Akuma (Demon Flip),
+  Dhalsim and M. Bison.
+- LP+LK MOVES: MP+MK and HP+HK tag, and LP+LK is free for moves.
+- EASY INPUTS, SUPER JUMP OPTIONS, PRE-ROUND MOVES, POWER UP FIX, THROW REVERSE.
+- One button can do several controls (macros).
+- Fixes for online play, button settings and RECOVERY's white flash.
 
 
-RECOVERY
-How you tech knockdowns and throws. RECOVERY in F1 > ULTIMATE picks one of
-three; online, the host's is used. The original back, down-back, down + any
-attack still works in all three.
-- OFF: as in the original. Air recovery is automatic.
-- EASY: hold HP or HK when knocked down or thrown. Stick neutral
-  gets up in place, back rolls away, forward rolls through the opponent. Air
-  recovery is automatic.
-- FIGHTERZ (the default): Dragon Ball FighterZ's recovery, with its timing.
-  - In the air you only recover by holding any attack (light, medium or
-    heavy). Hold it early, or wait. With a direction held too (diagonals
-    count) you go that way; with no direction you keep the momentum you
-    were knocked with. 20 frames, invincible, and no throws for 8 frames
-    after.
-  - On the ground, hold as you land: forward rolls through the opponent, back
-    rolls away (21 frames, invincible, with a white flash), up flips you into
-    the air (21 frames invincible).
-  - Down lies on the floor for 34 frames. Then forward, back or up recovers
-    that way, holding down lies on (up to 31 frames more), and anything else
-    gets up in 15 frames.
-  - No direction: an ordinary knockdown.
-  - Snapbacks and other moves that stop teching still do.
+==================== EXTRA GAME FILES ====================
+
+All optional. Put your own copies in the roms folder; no game files are included.
+Without one, the move still works but may use stand-in drawings or no sound.
+- mvsc.zip (Marvel vs. Capcom): Morrigan's Eternal Slumber piano and voice.
+- sfa3.zip (Street Fighter Alpha 3): the Alpha 3 moves' drawings and shouts.
+- mshvsf.zip: Blackheart's Mephisto grab and fire and lightning Inferno,
+  Akuma's older dive kick.
+- xmvsf.zip: the drawings of Juggernaut's grab.
+- msh.zip: Thanos's rocks, fire and Time Gem.
+- xmcota.zip: Iceman's Ice Beam sound, Spiral's Switch sounds.
+- vsav.zip (Vampire Savior): Felicia's new moves.
 
 
-EASY CROSSOVER
-Crossover counter like FighterZ's guard cancel: while blocking, forward + an
-assist button (1 bar). EASY CROSSOVER in F1 > ULTIMATE turns it off; online,
-the host's is used.
-- Assist 1 brings in your first partner, assist 2 your second, as before.
-- The original back, down-back, down + assist still works.
+==================== CONTROLS AND INPUTS ====================
+
+CONTROLS AND MENU
+- F1 > CONTROLS: one button or key can be set on several controls (a macro), and
+  setting one no longer removes what it or another control had. DEL or the pad's
+  X clears a control, and CLEAR ALL CONTROLS empties them all. ENTER or A sets
+  only the chosen control; SET ALL CONTROLS goes down the list. MEDIUM PUNCH and
+  MEDIUM KICK are listed after the lights.
+- Fixed: button settings are saved as soon as they change (closing the window or
+  hosting netplay with the menu open lost them), and a long mvc2.cfg no longer
+  loses the settings past its first 64.
+- F1 > ULTIMATE lists Capcom's characters on the left and Marvel's on the right,
+  as on the select screen.
 
 
-UNFLY FIX
-Removes the "unfly mode" bug: an air recovery or an air hit left a character
-with every jump attack allowed, even after landing, so fliers (Storm, Magneto,
-Sentinel, Iron Man, War Machine, Doom, Dhalsim, M. Bison, Morrigan's stomp)
-could chain and block freely after unflying. Now landing takes it back to a
-jump's usual attacks. The ordinary unfly is unchanged. UNFLY FIX in F1 >
-ULTIMATE turns it off; online, the host's is used.
-
-
-AIR CANCEL
-Air normals cancel into movement, as in Marvel vs. Capcom 3 or FighterZ. Once
-an air normal hits or is blocked, in the same frames it could chain into
-another normal, it can go into:
-- an air dash (characters who have one, also while flying),
-- an air jump (characters with double or triple jumps).
-A whiffed air normal doesn't cancel. Starting flight already cancels air
-normals in MvC2, whiffed ones too, and still does. AIR CANCEL in F1 > ULTIMATE
-turns it off; online, the host's is used.
+EASY INPUTS
+- Mashed moves (Fuusetsu Zan, Lightning Legs, Hyakuretsutou) take 3 presses of
+  the same button, up to 16 frames apart, instead of 4 up to 10 apart.
+- Button sequences (Raging Demon and the others like it) allow 30 frames
+  between steps.
+- Mashing during a move (extra hits, bigger throws): each tap counts twice,
+  and a press made while a hit freezes the screen is no longer lost.
 
 
 ORIGINAL COMMANDS
@@ -683,9 +125,1172 @@ TWEAKS
   controller) taunts. Start + light kick still does too.
 
 
-VERSIONS
+==================== RULES AND FIXES ====================
 
-1.5
+TEAM SIZE
+On character select, press START after your first or second character to play
+solo or as a duo. Each player picks their own team size. TEAM SIZE in F1 >
+ULTIMATE turns this off, for teams of three only; online, the host's is used.
+- Trio: as in the original.
+- Duo: takes 2/3 damage (1.5x defense). Both assist buttons and both tag
+  inputs call your one partner.
+- Solo: takes 1/3 damage (3x defense). Assists and tags do nothing.
+- A solo's crossover counter is an alpha counter: the usual input while
+  guarding (or forward + assist with EASY CROSSOVER), 1 bar, and they do their
+  own counter move.
+- A solo can cancel a hyper combo into another of their own, in the same
+  windows as a team's delayed hyper combo, with the same pause and portrait.
+  Each costs its bars, up to three in a chain, and the same one may be used
+  again.
+- A team of two gets a third hyper combo switch, back to the first.
+- Solo or team, a hyper combo can't be switched out of if it is a level 3 or a
+  throw. Switching into one still works.
+- No character can be picked twice on a team, also with everything unlocked in
+  the Dreamcast version.
+- Red health for a solo works as in Skullgirls. Against a team, landing a
+  snapback gives back 2/3 of it, 1/3 if it only hits an assist, and nothing
+  from a knocked out character. A solo can hold up to 1/3 of the bar as red
+  health against a trio, or 1/2 against a duo.
+- A team that lands a snapback on a solo removes all of their red health.
+- Solo against solo has no red health.
+
+
+RECOVERY
+How you tech knockdowns and throws. RECOVERY in F1 > ULTIMATE picks one of
+three; online, the host's is used. The original back, down-back, down + any
+attack still works in all three.
+- OFF: as in the original. Air recovery is automatic.
+- EASY: hold HP or HK when knocked down or thrown. Stick neutral
+  gets up in place, back rolls away, forward rolls through the opponent. Air
+  recovery is automatic.
+- FIGHTERZ (the default): Dragon Ball FighterZ's recovery, with its timing.
+  - In the air you only recover by holding any attack (light, medium or
+    heavy). Hold it early, or wait. With a direction held too (diagonals
+    count) you go that way; with no direction you keep the momentum you
+    were knocked with. 20 frames, invincible, and no throws for 8 frames
+    after.
+  - On the ground, hold as you land: forward rolls through the opponent, back
+    rolls away (21 frames, invincible, with a white flash), up flips you into
+    the air (21 frames invincible).
+  - Down lies on the floor for 34 frames. Then forward, back or up recovers
+    that way, holding down lies on (up to 31 frames more), and anything else
+    gets up in 15 frames.
+  - No direction: an ordinary knockdown.
+  - Snapbacks and other moves that stop teching still do.
+
+
+EASY CROSSOVER
+Crossover counter like FighterZ's guard cancel: while blocking, forward + an
+assist button (1 bar). EASY CROSSOVER in F1 > ULTIMATE turns it off; online,
+the host's is used.
+- Assist 1 brings in your first partner, assist 2 your second, as before.
+- The original back, down-back, down + assist still works.
+
+
+CROSSOVER COUNTERS
+- All the characters above counter with the same move as their assist, the
+  medium one too.
+
+
+ASSISTS THAT GRAB
+Zangief's Flying Powerbomb, Anakaris's Mummy Drop and Rogue's Power Drain
+assists now land in front of your fighter, as the other command grab assists
+do.
+
+
+GRABS
+- F1 > ULTIMATE > THROW REVERSE: turn a command grab or a grab super round by
+  pressing back just after it takes hold. A back that is already held doesn't
+  count. Normal throws already go either way (back or forward + the button).
+- Grabs that are back on MP or MK can be teched like any normal throw,
+  including Akuma's Jigoku Guruma on MK and Zangief's MP grab.
+
+
+AIR CANCEL
+Air normals cancel into movement, as in Marvel vs. Capcom 3 or FighterZ. Once
+an air normal hits or is blocked, in the same frames it could chain into
+another normal, it can go into:
+- an air dash (characters who have one, also while flying),
+- an air jump (characters with double or triple jumps).
+A whiffed air normal doesn't cancel. Starting flight already cancels air
+normals in MvC2, whiffed ones too, and still does. AIR CANCEL in F1 > ULTIMATE
+turns it off; online, the host's is used.
+
+
+SUPER JUMP OPTIONS
+- A normal jump gets everything a super jump does in the air: the same chains,
+  any number of attacks, specials and supers, and the air options after them.
+- It still moves like a normal jump: same height, speed and gravity, no
+  steering, and you keep facing the way you jumped.
+- Off: MvC2's jumps.
+
+
+PRE-ROUND MOVES
+While the start message is up, before FIGHT, you can walk at full speed and
+do normal jumps. No dashes, super jumps, air dashes, air jumps, wall jumps or
+crouching, and no attacks. PRE-ROUND MOVES in F1 > ULTIMATE turns it off
+(leaving the slow step back and forward, as before); online, the host's
+setting is used.
+
+
+UNFLY FIX
+Removes the "unfly mode" bug: an air recovery or an air hit left a character
+with every jump attack allowed, even after landing, so fliers (Storm, Magneto,
+Sentinel, Iron Man, War Machine, Doom, Dhalsim, M. Bison, Morrigan's stomp)
+could chain and block freely after unflying. Now landing takes it back to a
+jump's usual attacks. The ordinary unfly is unchanged. UNFLY FIX in F1 >
+ULTIMATE turns it off; online, the host's is used.
+
+
+POWER UP FIX
+
+- Tagging Juggernaut out after his Power-up no longer makes it permanent.
+  He keeps it for his next hit only. Turn it off to get the old glitch back.
+
+
+FIXES
+- Online: joining a host works again. With THROW REVERSE on, the join failed
+  with "The host's settings could not be read".
+- Online, Dreamcast mode: no more desync on the VS stage select.
+- THROW REVERSE no longer moves an opponent held by a projectile, such as
+  Thanos's Death Sphere. They jumped to the other side, most often in a corner.
+- RECOVERY at FIGHTERZ: the white flash always goes away.
+- Online: the screen no longer stays white (or frozen) after the VS screen
+  while the fight goes on.
+- Every launch keeps its own log in the logs folder.
+
+
+==================== CHARACTERS ====================
+
+Launchers, chains and combo rules stay MvC2's. Jumping attacks knock back an
+opponent in the air as in MvC2, so air combos work as before; the one exception
+is Ryu's air MP. Characters not listed here are
+as they were.
+
+
+SERVBOT, HAYATO
+New medium versions of their specials. Needs medium buttons on.
+Servbot
+- Kobun Fire: new MP, the HP flame aimed halfway down to the LP one.
+- Engo Kougeki punch: MP sends the drill, which does more damage (4, was 2).
+  LP's random items no longer include the drill.
+- Engo Kougeki kick: new MK, drops from above like LK but lands further out.
+- Bull Mover: MK is the old HK. HK is new and rolls half as far again.
+- Assists: the medium punch (the drill), Kobun Fire (HP) and, instead of the
+  light Kobun Fire, the medium Bull Mover.
+Hayato
+- Shiden: MP is the old LP. LP is new: half as far, 6 and 10 damage.
+- Guren: new MP between LP and HP.
+- Back + MP opens the back + LP string from his standing MP.
+- In the back + LP, LP, LP string, MK branches as HK does.
+- Assists: medium Shiden, medium Guren and, instead of the second Shiden,
+  Byakko Hou, landing in front. The second and third counters stay as before.
+
+
+JILL, TRON BONNE, RUBY HEART, MARROW
+New medium versions of their specials. Needs medium buttons on.
+Jill
+- Charging Stars: MP is the old LP. LP is new and rushes half as far.
+- Grenade Launcher: MP is the old LP. LP is new: fired level, falls, and can
+  be held like the others.
+- Zombie Summon: new MK. She dives back and a zombie drops where she stood,
+  hits on the way down, lies there and bites whoever comes close.
+- Animal Summon: new MK. She ducks and the dog jumps over her.
+Tron Bonne
+- Beacon Bomb: new MP, aimed between LP and HP.
+- Bonne Rush: new MK between LK and HK.
+- Kobun Launcher: MP is the old HP. HP is new and flies farther.
+- Assists: the throw slot is now the light Beacon Bomb, the kick slot the
+  medium Bonne Rush. Gustaff's fire stays.
+Ruby Heart
+- Sublimation: new MK between LK and HK. HK strikes farther than before. The
+  assist and counters use the medium.
+- Schwarzaile, Fantome, Rafale Cannon: the medium button is the old heavy. The
+  heavy is new and goes straight up.
+Marrow
+- Bone-merang on the ground: LP is the old LP, MP the old HP, HP is new and
+  curves until it goes straight up. In the air: LP throws down, MP straight,
+  HP is new and goes diagonally up.
+- Ride and Slash: MP is the old HP. HP is new and goes farther.
+- Ricochet Slash: MK is the old LK. LK is new: a steeper dive, 4 damage a hit.
+
+
+B.B. HOOD
+Vampire Savior's numbers, added to her MvC2 moves. Needs medium buttons on.
+- Tricky Basket: forward or back + MP (was HP).
+- Surprise & Hop: forward or back + MK (was forward + HK).
+- Stumble & Blade: MP with forward or back during a dash (was HP).
+- Punch throw: MP as well as HP.
+- Forward + HK: her mine, like plain HK.
+- Smile & Missile: MP and MK shots fly between the light and heavy speeds.
+- Hop & Missile (MP): angle between light and heavy.
+- Cheer & Fire (MP, MK): timing between light and heavy.
+- Shyness & Strike (MP): dash speed between light and heavy.
+- Medium normals: standing MP and MK, crouching MP, jumping MP and MK do 8.
+- Her assists and counters use the medium moves.
+- Where Vampire Savior's normals are better (start-up, recovery, damage), they
+  are used.
+
+
+AMINGO, SONSON, CABLE
+Medium versions of their specials, halfway between light and heavy. Needs
+medium buttons on. Assists and counters that have a medium use it.
+- Amingo: medium Kaze no Sakebi (QCF + MP, air too) and Midori no Kanki (QCB +
+  MP). Daichi no Kodomo: QCF + LK punches, MK kicks (was HK), HK is the capture
+  (was QCB + K, which is gone).
+- SonSon: medium Fuusetsu Zan, Shienbu, Seiten Rengeki and Hofuku Zenshin.
+  HK Hofuku Zenshin now crosses the screen.
+- Cable: medium Viper Beam, Psimitar, Crackdown and Electrap.
+- Amingo's alpha and beta assists are named Heal and Defense Up on character
+  select.
+
+
+ANAKARIS
+Vampire Savior's numbers, added to his MvC2 moves. Medium moves need medium
+buttons on.
+- Medium normals: standing MP and MK do 9 damage, crouching MK 8, jumping MP
+  9 (in MvC2: 7).
+- Seija no Ayumi (the standing overhead kick) is back or forward + MK.
+- Pharaoh Magic is MK, LP, down, LK, MP. With medium buttons off it stays
+  MvC2's.
+- Pharaoh Warp: back, back with his back to the side of the screen. He leaves
+  and comes back in from the other side.
+- Cobra Blow: hits 2 times with LP, 3 with MP and 4 with HP.
+- Mummy Drop: MP appears between LP and HP.
+- Coffin Dance: LP lands closest, then MP, then HP (HP now lands farther out).
+  MK lands between LK and HK.
+- Royal Judgement: MK recovers between LK and HK.
+- His assists and counters use the medium moves.
+- Where Vampire Savior is better, his normals take its recovery and damage, and
+  Cobra Blow starts sooner.
+
+
+SPIRAL
+From X-Men: Children of the Atom, added to her MvC2 moves. Needs medium
+buttons on.
+- Ground throws: MP is the punching throw, HP is Spiral Buster, MK is Leg
+  Toss. All can be teched.
+- Swords: QCF + MP throws the ring diagonally (up-forward on the ground,
+  down-forward in the air). QCF + HP in the air throws it straight down.
+- Sword kicks, as COTA's, free: QCF + LK Sword Blast (down-forward, straight,
+  up-forward), MK Sword Spiral (an expanding ring that passes
+  through the ground), HK Seekers (out in all
+  directions, then after the enemy).
+- A single sword can be thrown with LP, MP or HP, faster with strength.
+- QCB + HK: Switch, she and the opponent change places, with the drawings and
+  timing of X-Men: Children of the Atom (the game still has them, unused). She
+  shouts "Switch!" partway through, with its warp sound at the swap (needs
+  xmcota.zip).
+- Down + HP in a jump: Fast Fall, the game's own unused drop. Once a jump; after
+  that down + HP is her downward jumping HP again.
+- Forward, down, down-forward + two kicks: Invisibility Dance, one level. Lasts
+  as long as her other dances, with a timer bar, or until she is hit.
+- Forward, down, down-forward + two punches: Hyper Metamorphose, one level.
+- Teleport: hold MK to appear behind them (in front with down, above with up).
+- Six Hand Grapple: any punch after the grab and she jumps up to them and punches
+  them in the air, as in X-Men: Children of the Atom.
+- Assists and counters: alpha throws the sword ring, beta is Switch, gamma is
+  Six Hand Grapple.
+
+
+SILVER SAMURAI
+From X-Men: Children of the Atom.
+- Teleport: down, down-back, back + a kick, on the ground or in the air. LK
+  reappears in place, MK a middle distance forward, HK far.
+- Bushin Shadows: down, down-back, back + two kicks (one level). Two shadows
+  repeat his attacks for up to 10 seconds or 12 hits.
+- Swords: down, down-back, back + LP lightning, MP ice, HP fire.
+- Shuriken has three speeds, one for each punch.
+- Medium Hyakuretsutou.
+- MP throws (the old HK throw), and so does HP. HK is a plain kick. Air throw
+  on MP or HP.
+- Hyper Hyakuretsutou, before only a team-up, on down, down-back, back + two
+  punches (one level).
+- Faster ground normals.
+- Assists: medium Hyakuretsutou, medium Shuriken, Running Slashes.
+- With MEDIUMS off: MvC2's elements and throws, and no teleport.
+
+
+GUILE
+- Medium Sonic Boom (MP) and medium Somersault Kick (MK, ground and air),
+  halfway between the light and heavy ones.
+- MP and MK throws too, on the ground and in the air.
+- Reverse Spin Kick on back + HK as well as forward + HK.
+- Assists: medium Somersault Kick, medium Sonic Boom, and a new third one:
+  he lands in front of you and does his crouching HK. The third's counter
+  is the same kick.
+
+
+COLOSSUS
+From X-Men: Children of the Atom.
+- Body Hold: down, down-back, back + a punch picks up an opponent lying on the
+  floor. LP tosses them in front, MP throws them behind him, HP is the
+  Piledriver. 16 damage each. Misses anyone standing.
+- Power Tackle: LK straight, MK is the old HK one, HK goes steeply up.
+- Back + a kick stops a Power Tackle with a roll.
+- Giant Swing: MP is the old HP one, HP charges further.
+- Forward + HP: a new overhand punch with both arms, 12 damage.
+- MP throws too: the Piledriver, and his air throw.
+- Assists: Giant Swing, Power Tackle (both medium) and Body Hold (throws
+  behind him; only gets an opponent on the floor). The third's counter is the
+  light Power Tackle.
+- Faster standing and crouching MP, HP, MK and HK.
+- With MEDIUMS off, HK tackle and HP swing are Marvel vs. Capcom 2's.
+
+
+ICEMAN
+From X-Men: Children of the Atom.
+- Ice Beam has three angles, on the ground and in the air: LP down, MP
+  straight, HP up.
+  All six aims have their own poses.
+- The beam has Children of the Atom's full sound. It needs xmcota.zip in the
+  roms folder; without it, the sound is as it was.
+- Ice Avalanche: all three start in the same place. LK falls diagonally back
+  toward him, MK drops straight (the old light one), HK as before.
+- Throws: MP is Freeze Grab (MvC2's HP throw), HP is Ice Drop (MvC2's HK
+  throw), and HK is a plain kick. MP throws in the air too.
+- Faster ground normals (Children of the Atom's frame lengths).
+- The Ice Beam and Ice Avalanche assists use the medium ones. The third assist
+  and its counter are his standing HK. The assist lands in front
+  of your fighter.
+- With MEDIUMS off, the beam and throws are MvC2's.
+
+
+THANOS
+From Marvel Super Heroes. Needs msh.zip in the roms folder for that game's
+rock, fire and Time Gem drawings and sounds.
+- His three cut heavy normals are back as a special: down, down-back, back +
+  a kick. LK raises a rock pillar and throws a boulder, MK sends out a wave of
+  rock (5 hits), HK a wave of fire along the ground.
+- Time Gem, level 1: forward, down, down-forward + two punches. A ring: if it
+  hits, the opponent moves, attacks and blocks at half speed for 7 seconds and
+  flashes blue. Being hit, thrown or stunned is at normal speed.
+- Mind Gem, level 3: forward, down, down-forward + two kicks. A ring: if it
+  hits, the opponent's left and right are swapped for 7 seconds and they flash
+  purple. Both rings can be blocked.
+- Both gems come before his quarter-circle hyper combos.
+- Both gems stop working if the opponent tags out or is knocked out.
+- Titan Crush and Death Sphere have three strengths: MP / MK are MvC2's heavy
+  ones, HP / HK the stronger ones MvC2 had no button for. Assists use the medium ones.
+- Third assist: Rock Pillar, with the boulder.
+- Faster standing LK, MP and HP and crouching LP, MP, LK and MK.
+- MP and MK throw too.
+- With MEDIUMS off, the normal buttons work as before.
+
+
+CAMMY
+From X-Men vs. Street Fighter.
+- Medium Spiral Arrow and Cannon Strike (MK), Cannon Drill (MK), Cannon Spike
+  (MK), Hooligan Combination (MK) and Axle Spin Knuckle (MP). Assists and
+  counters use the medium ones.
+- Cannon Revenge on MP: waits between the light and heavy stances and counters
+  with the rising Cannon Spike.
+- MP and MK throw too, on the ground and in the air.
+- More damage: throws 22, Cannon Spike HK 22, Spiral Arrow 16/18/20, Axle Spin
+  Knuckle 10+8 / 11+9 / 12+10, Hooligan slide 16/17/18, Cannon Drill 16/18/20,
+  Cannon Strike 22, Spin Drive Smasher's hits 8 and 7. Killer Bee Assault is
+  unchanged.
+- Faster standing LK and HK and crouching normals.
+- With MEDIUMS off, the normal buttons work as before.
+
+
+DOCTOR DOOM
+From Marvel Super Heroes.
+- Faster ground punches and kicks. Standing LP, MP, HP, MK and HK and
+  crouching LP, MP, LK, MK and HK start sooner; standing LK, HP and MK and
+  crouching LP, MP, HP, LK and MK recover sooner.
+- Photon Shot on the ground (and as an assist) fires sooner and recovers
+  sooner, like Marvel Super Heroes's.
+- MP and MK throw too, on the ground and in the air.
+- Damage, the other specials and air normals are as in MvC2. (Marvel Super
+  Heroes's specials are the same on every button too.)
+- With MEDIUMS off, only HP and HK throw.
+
+
+PSYLOCKE
+From Marvel Super Heroes and X-Men: Children of the Atom.
+- Shadows: down, down-back, back + two punches, one hyper combo level. Two
+  shadows follow her for about 20 seconds (a timer shows it) and repeat her
+  normals and specials, with their own hits. They go if she is tagged out.
+- Psy-Blast: MP fires straight (MvC2's HP), HP fires upward.
+- Psy-Blade: HK is MvC2's, and MK is a medium one MvC2 had no button for.
+  Her Psy-Blade assist is the medium one.
+- Her third assist is the forward + MK hop kick instead of a second Psy-Blast, and
+  she jumps in front for it.
+- Ninjutsu: MP appears at the top middle of the screen, MK at the bottom middle.
+- Faster start: standing LP, LK, MK and HK, crouching LP and MP.
+- More damage on specials and hyper combos: Psy-Blast 16 (was 14), Psy-Blade's
+  big hits 10 (7), Psy-Thrust 7 a hit (5), Kocho-Gakure 7 a blade (4),
+  Psy-Maelstrom 6 a hit (2).
+- With MEDIUMS off, MvC2's specials and teleport work as before.
+
+
+JUGGERNAUT
+From X-Men vs. Street Fighter.
+- His command grab is back: down, down-back, back + a kick. Three hits and a
+  throw, with the ground cracking under them (the crack is as wide as the one
+  held). With xmvsf.zip in the roms folder it has that game's open hand and
+  wider cracks. He laughs as in that game, with swings and grunts. Each blow
+  drives whoever he holds deeper into the ground and adds to the hit count.
+- Medium Earthquake Punch (MP), Juggernaut Punch (MP) and Body Press (MK).
+  Assists and counters use the medium ones.
+- MP throws too, on the ground and in the air.
+- More damage: standing and crouching LP and standing LK 10 (were 7), crouching
+  LK 8, standing MP and MK 12, HP and HK 18, crouching MP's second hit 7, HK
+  and MP throw 20, HP throw 24 in all, air throw 18, Earthquake Punch 12, heavy
+  rocks 5.
+- Shorter hit stop on his normals, crouching HP stays out longer, faster
+  throws, and a little faster light Earthquake Punch.
+- With MEDIUMS off, MvC2's inputs work as before.
+
+
+MAGNETO
+From X-Men vs. Street Fighter.
+- Medium EM Disruptor (MP), Hyper Grav (MK), Magnetic Blast (MP) and Magnetic
+  Forcefield (MK). The medium Forcefield strikes back like the light one.
+- MP and MK throw too.
+- His third assist is the medium Forcefield (was crouching HP), the other two
+  use the medium specials, and each counter matches its assist.
+- More damage: standing and crouching MP and MK 11 (were 7), HP 14, standing HK
+  10 + 8, kick throw up to 24 (was 16), EM Disruptor 18/20/22, Magnetic Blast
+  16/17/18, Shockwave 9 a pillar, every Tempest spark 6, Hyper Grav's release
+  10, Forcefield strike 18.
+- Faster recovery on standing and crouching MK.
+- With MEDIUMS off, MvC2's inputs work as before.
+
+
+SABRETOOTH
+From X-Men vs. Street Fighter.
+- More damage: standing LP (both hits), MP, HP (second hit), LK, MK, HK,
+  crouching LP, MP, HP, MK and the launcher. Ground throw 24 and air throw 24
+  (were 16), Berserker Claw 20 at every strength (was 16 and 18), Wild Fang's
+  catch 28 (was 15), Berserker Claw X's rushes 12 (were 8), Weapon X Rush's last
+  blow 20 (was 15).
+- Faster standing MK and HK and crouching MP, HP, LK and MK. Shorter hit stop,
+  longer block stun on the fierce punches, less knockback on standing kicks.
+- MP throws too.
+- Medium Berserker Claw and Wild Fang on MP, between the light and the heavy.
+- Birdie aims down with LK, straight with MK and up with HK.
+- His assists are the medium Berserker Claw, the medium Birdie, and a medium
+  Wild Fang (was crouching HP). Counters match.
+- With MEDIUMS off, MvC2's inputs work as before.
+
+
+CHARLIE
+From X-Men vs. Street Fighter, Marvel Super Heroes vs. Street Fighter (Shadow)
+and Street Fighter Alpha 3.
+- Final Mission, Shadow's extra super: down, down-back, back + two punches,
+  three levels. No charge, and it starts fast enough to combo from LP, MP, HP.
+  A lunge with his low fierce; on a hit he takes them up and the screen stays
+  white with hit sparks, a hit each. Then, on the hyper combo backdrop, they
+  drop head first from over the screen while he taunts, and the explosion as
+  they land is the last hit (16 in all). It takes 59 of Blackheart's 144
+  health. It can be blocked, and missing it does nothing.
+- Knee Bazooka from Alpha 3: forward or back + LK, a short hop forward with the
+  knee. Damage 13. It counts as grounded, like Guile's knee. Alpha 3's
+  hitboxes. Its drawings need your own sfa3.zip in the roms folder.
+- Medium Sonic Boom, Somersault Shell and Moonsault Slash on MP and MK.
+- MP and MK throw too.
+- His third assist is a jumping medium Moonsault Slash (was a second Sonic
+  Boom), the other two use the medium specials, and each counter matches its
+  assist.
+- Faster startup: standing LP, MP, HP, MK, HK and crouching LP, HP, LK, MK, HK.
+  Faster recovery: standing LK and HK and crouching LP, MP, HP, LK and MK.
+- Somersault Justice's hits do 10 (were 4 and 8). Crossfire Blitz's dash does 7
+  (was 1).
+- With MEDIUMS off, MvC2's inputs work as before.
+
+
+STORM
+From X-Men vs. Street Fighter and X-Men: Children of the Atom.
+- Typhoon: LK light, MK medium, HK heavy (a third version MvC2 has but never
+  used). Damage 6, 7, 8. The alpha assist is the medium one.
+- Double Typhoon no longer follows the opponent: LK, MK and HK put it about a
+  quarter, half and three quarters of a screen ahead. Damage 6. The gamma
+  assist is the middle one.
+- Lightning Sphere is back on air MP, aimed with up or down. Its quarter-circle
+  back input is gone.
+- Lightning Attack: LP+LK (with LP+LK MOVES off: any punch + kick of
+  different strengths).
+- The gust from Children of the Atom, no damage: quarter-circle forward +
+  punch blows the opponent away, quarter-circle back + punch draws them in,
+  on the ground only, at COTA's speed and length. It can be
+  cancelled into a hyper combo.
+- MP and MK throw too.
+- Faster standing MP and MK and crouching LP, MP, LK, MK and HK.
+- Less hit freeze on standing and jumping HP and HK.
+- With MEDIUMS off, MvC2's inputs work as before.
+
+
+CHUN-LI
+- Kouhou Kaiten Kyaku from Street Fighter Alpha 3: down-forward + MK. Two
+  kicks, then she flips away backwards. Needs the medium buttons.
+- Spinning Bird Kick from Street Fighter Alpha 3: hold down, then up + a kick,
+  on the ground or in the air (once a jump). It flies forward and level both
+  ways. Light, medium and heavy do two, three or four spins and hits.
+  In the air, its last hit ends an air combo, as an air-combo finisher.
+  Alpha 3's "Spinning Bird Kick" shout comes from your sfa3.zip.
+- Ryu's elbow and Ken's step kick go twice as far forward as in Alpha 3.
+- These drawings, and Ryu's and Ken's new ones, come from your sfa3.zip in the
+  roms folder. Without it you see MvC2 poses that look roughly like them.
+- Seven Stars (Shichisei Ranka), her air super from the first Marvel vs.
+  Capcom, is back. In the air: down, down-forward, forward + two kicks.
+- Her medium specials are back, as in that game: Kikoken with MP, and
+  Tenshokyaku, Sen'en Shu and Lightning Legs (ground and air) with MK.
+- Her assists are the medium versions too.
+- Head stomp is down + MK in the air, as in that game, not down + HK.
+- Forward or back + MP next to the opponent throws, on the ground and in the
+  air.
+- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
+  Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
+  recovery and hit stop, the longest block stun and, except for knockdowns,
+  the least knockback. Her animations, hitboxes and hit stun stay MvC2's.
+  (Fixed: her faster start-ups now take effect; before, only the recoveries
+  did.)
+- Lightning Legs can also start with down, down-forward, forward + kick; tap the
+  kick to keep it going. Tapping to start it still works.
+- Lightning Legs juggles as in that game, and the first hits of Hazan
+  Tenshokyaku no longer push the opponent away.
+- Her launcher, chains, air knockback and snapback stay MvC2's.
+
+
+WOLVERINE (the one with metal claws)
+- His medium specials are back, as in the first Marvel vs. Capcom: Tornado
+  Claw, Berserker Barrage and Berserker Slash with MP.
+- LP, LP is back: a second jab of its own, standing and crouching.
+- MP, standing or in any jump, keeps swinging for as long as you press it,
+  even on a whiff.
+- HP chains into HK again, on the ground and in the air.
+- Drill Claw is LP+LK (with LP+LK MOVES off: any punch and kick of
+  different strengths).
+- His dive kick is a medium, down + MK high in the air, not down + HK. It falls
+  as fast as in that game and still has to be blocked standing.
+- Crouching MK hits harder and no longer knocks down, as in that game.
+- Forward or back + MP next to the opponent throws, on the ground and in the
+  air.
+- He is the strong one of the two Wolverines: each attack does the most damage
+  either of them has in MvC2, MvC1, X-Men vs. Street Fighter or Marvel Super
+  Heroes vs. Street Fighter. His start-ups and recoveries stay MvC2's.
+- Each attack also takes the best meter, hit stop and block stun of those games
+  and, except for knockdowns, the least knockback. His animations, hitboxes and
+  hit stun stay MvC2's.
+- His Berserker Barrage and Tornado Claw assists are the medium versions. Drill
+  Claw has no strengths, so that assist is the same.
+- His launcher, chains and snapback stay MvC2's.
+
+
+BONE CLAW (Wolverine with bone claws)
+- His medium specials are back, as in X-Men vs. Street Fighter: Tornado Claw
+  (ground and air) and Berserker Barrage with MP.
+- LP, LP is back: a second jab of its own, standing and crouching.
+- HP chains into HK again, on the ground and in the air.
+- MP, standing or in any jump, keeps swinging for as long as you press it,
+  even on a whiff. MvC2 needed a hit, and a super jump in the air.
+- His dive kick is down + MK high in the air, as in that game, not down + HK.
+  It stays as fast as MvC2's and has to be blocked standing.
+- Drill Claw is any punch and any kick of different strengths together, as for
+  Wolverine.
+- Forward or back + MP next to the opponent throws, on the ground and in the
+  air.
+- He is the fast one of the two Wolverines: his ground normals take the shortest
+  start-up and recovery of MvC2, MvC1, X-Men vs. Street Fighter and Marvel Super
+  Heroes vs. Street Fighter. His damage stays MvC2's.
+- He also gets Wolverine's hit stop, block stun and meter from those games.
+- His assists are Berserker Barrage and Tornado Claw, both medium, and Sliding
+  Claw.
+- His normals, Drill Claw, launcher, chains and knockback stay MvC2's.
+- He has Fatal Claw, on the ground and in the air: forward, down, down-forward
+  + two kicks, one level, with his own damage.
+
+
+GAMBIT
+- Cajun Slash is as in the first Marvel vs. Capcom: LP is the standing staff
+  swing, MP hops forward into three hits, and HP is the three slashes that go
+  forward. MvC2's extra input for that one, with HP+LK, is gone.
+- His medium specials are back: Kinetic Card (ground and air), Trick Card and
+  Cajun Strike, between the light and the heavy.
+- Forward or back + MP or MK next to the opponent throws. In the air, MK does.
+- Each attack takes the best of MvC1 and X-Men vs. Street Fighter: the most
+  damage, the shortest start-up, recovery and hit stop, and, except for
+  knockdowns, the least knockback. His animations, hitboxes and hit stun stay
+  MvC2's, and so do the timings of his air normals.
+- His throws, Cajun Strike and Royal Flush hit harder, as in X-Men vs. Street
+  Fighter.
+- Cajun Strike and Cajun Escape build meter when used, as in MvC1.
+- Standing LK and MK knock upward, as in that game.
+- His assists are Kinetic Card, Cajun Slash and Trick Card, all medium. Trick
+  Card takes the place of the crouching HP.
+- His launcher, chains and air knockback stay MvC2's.
+
+
+RYU
+- Seichu Nidan Tsuki, the two-hit elbow from Street Fighter Alpha 3: forward
+  + HP. Needs the medium buttons (the stepping punch stays on forward + MP).
+- His step punch is forward + MP and his hop kick forward + MK, as in the first
+  Marvel vs. Capcom. Forward + HK is his normal HK.
+- His medium specials are back: Hadouken and Tatsumaki, on the ground and in
+  the air, and Shoryuken, between the light and the heavy.
+- Forward or back + MP or MK next to the opponent throws. In the air, MP or HP
+  does, not HK.
+- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
+  Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
+  recovery and hit stop, the longest block stun and, except for knockdowns,
+  the least knockback. His animations, hitboxes and hit stun stay MvC2's, and
+  so do the timings of his air normals, step punch and hop kick. (His air
+  normals and standing MP no longer have version 1.4's own changes.)
+- His throws and his medium and heavy Shoryuken hit harder, as in X-Men vs.
+  Street Fighter. Shoryuken and his air Hadoukens recover faster, and
+  Shoryuken and Tatsumaki on the ground build more meter when used.
+- Shinkuu Hadouken hits harder and more often, and recovers faster in the air.
+  Shinkuu Tatsumaki does the damage it did in MvC1.
+- Air MP pops the opponent up, as in the older games.
+- His assists are Shoryuken, Hadouken and Tatsumaki, all medium.
+- His launcher, chains, snapback and other air knockback stay MvC2's.
+- Ken and Akuma mode are left out.
+
+
+ZANGIEF
+- MP grabs, as in the first Marvel vs. Capcom: forward or back + MP next to
+  the opponent is the spinning grab of his command throw, and MK is the kick
+  throw. MvC2's down, down-back, back + LP for that throw is gone.
+- His stomp is forward + MP and his dive is down + MP in the air, as in that
+  game. Back + LP and down + LP in the air are his normal LP.
+- His medium specials are back: Spinning Pile Driver (ground and air),
+  Banishing Flat, Flying Powerbomb and Aerial Russian Slam, between the light
+  and the heavy.
+- Each attack takes the best of MvC1, X-Men vs. Street Fighter and Marvel
+  Super Heroes vs. Street Fighter: the most damage, the shortest start-up,
+  recovery and hit stop, the longest block stun and, except for knockdowns,
+  the least knockback. His throws, Spinning Pile Driver, Flying Powerbomb and
+  Aerial Russian Slam hit as hard as in X-Men vs. Street Fighter, and Final
+  Atomic Buster as in Marvel Super Heroes vs. Street Fighter. His animations,
+  hitboxes and hit stun stay MvC2's, and so do the timings of his air normals
+  and command normals.
+- Hyper Lariat, his part of the team hyper combo, is a hyper combo of his own:
+  quarter-circle forward + two punches, one level. It keeps the opponent in the
+  spin until the last hit; in a team hyper it stays MvC2's. Not for Mecha
+  Zangief, who has Siberian Blizzard (360 + both kicks).
+- His Flying Powerbomb and Aerial Russian Slam assists are the medium versions.
+  Double Lariat has no strengths, so that assist is the same.
+- From Street Fighter Alpha 3, with its drawings, timing and hitboxes:
+  forward + HP is the headbutt hop (up close it is still a throw), up + HP in
+  the air is the headbutt and down + MK in the air is its knee drop. Each hits
+  as hard as the MvC2 attack most like it. Their drawings need your own
+  sfa3.zip in the roms folder.
+- His launcher, chains, air knockback and snapback stay MvC2's.
+
+
+MORRIGAN
+- Eternal Slumber, her level 3 super from the first Marvel vs. Capcom, is back:
+  LP, MK, back, MP, HK on the ground. She blows a heart that can't be blocked,
+  and if it hits, the curtain closes on the two of them. Lilith and the bed of
+  bats are there too, and so are the hearts that beat over the curtain. With
+  the medium buttons off it is LP, LP, forward, LK, HP. It costs three levels,
+  hit or not. When it hits, the opponent stays down until she can move, and
+  can't roll, tech or mash out of it.
+  Its piano and voice aren't in MvC2: put your own mvsc.zip (the first Marvel
+  vs. Capcom) in the roms folder and the game plays them from it. Without it
+  that part is quiet, and everything else is the same.
+- Her medium specials are back, as in that game: Soul Fist and Shadow Blade
+  with MP, on the ground and in the air.
+- Shell Kick is down + MK in the air, not down, down-back, back + kick, and
+  still kicks up to three times if it keeps hitting.
+- Forward or back + MP or MK next to the opponent throws, and forward or back +
+  MP in the air.
+- Each attack does the most damage of the first Marvel vs. Capcom and MvC2:
+  her normals, Finishing Shower and the last hits of Darkness Illusion in the
+  air hit harder. She wasn't in the games
+  before that one. Her animations, timings, hitboxes and hit stun stay MvC2's.
+- Her assists are the medium Shadow Blade, the medium Soul Fist and Vector
+  Drain, her command grab, in place of a second Soul Fist.
+- Her launcher, chains, air knockback and snapback stay MvC2's.
+
+
+CAPTAIN COMMANDO
+- His medium specials are back, as in the first Marvel vs. Capcom: Captain Fire
+  (ground and air) and Captain Collider with MP, and Captain Kick with MK. The
+  medium Captain Collider lands between the light and the heavy.
+- Commando Strike has a helper on each kick again: LK, MK and HK. MvC2's extra
+  input for the third one, with HP + LK, is gone (with MP AND MK off, MvC2's
+  inputs stay).
+- Forward or back + MP or MK next to the opponent throws, and forward or back +
+  MP in the air.
+- Each attack does the most damage of the first Marvel vs. Capcom and MvC2:
+  nearly all his normals and the last hit of Captain Storm hit harder. MvC1 is
+  the only earlier game he is in, and his timings are the same in both. His
+  animations, hitboxes and hit stun stay MvC2's.
+- His assists are Captain Fire, Captain Collider and Captain Kick, all medium.
+- His launcher, chains, knockback and snapback stay MvC2's.
+
+
+MEGA MAN
+- His medium specials are back, as in the first Marvel vs. Capcom: Mega Uppercut
+  and Tornado Hold with MP. The medium Mega Uppercut works in the air too, at a
+  speed between the light and the heavy.
+- Jumping MK knocks a moving Rock Ball upward again, as in that game. LK still
+  sends it straight and HK down.
+- One command switches weapons: down, down-back, back + LK for the Rock Ball, MK
+  for the Tornado Hold and HK for the Leaf Shield. With MP AND MK off, MvC2's
+  three commands stay.
+- He uses every weapon in the air too, calling the Leaf Shield included, once a
+  jump like his other air specials (any number of times in a super jump). Each is
+  as fast or slow next to the Leaf Shield's throw as it is on the ground.
+- Forward or back + MP next to the opponent throws, on the ground and in the
+  air.
+- His third assist uses the weapon he has equipped, in place of a second Charged
+  Mega Buster: he sets the Rock Ball and kicks it, fires the medium Tornado Hold,
+  or calls the Leaf Shield and throws it at once. If that weapon is still out,
+  he fires the Charged Mega Buster. The Mega Uppercut assist is the medium one.
+- Each attack does the most damage of the first Marvel vs. Capcom and MvC2, and
+  the light and heavy Mega Uppercut have that game's shorter hit stop. MvC1 is
+  the only earlier game he is in, and his timings are the same in both. His
+  animations, hitboxes and hit stun stay MvC2's.
+- His launcher, chains, knockback and snapback stay MvC2's.
+
+
+ROLL
+- Her Flowers have three strengths again, on the ground and in the air, as in
+  the first Marvel vs. Capcom: LP short (MvC2 dropped this one), MP medium and
+  HP far. Tornado Hold has its medium back on MP too.
+- Jumping MK knocks a moving Rock Ball upward again, as in that game. LK still
+  sends it straight and HK down.
+- One command switches weapons: down, down-back, back + LK for the Rock Ball, MK
+  for the Tornado Hold and HK for the Leaf Shield. With MP AND MK off, MvC2's
+  three commands stay.
+- She uses every weapon in the air too, calling the Leaf Shield included, once a
+  jump like her other air specials (any number of times in a super jump). Each is
+  as fast or slow next to the Leaf Shield's throw as it is on the ground.
+- Forward or back + MP next to the opponent throws, on the ground and in the
+  air.
+- Her Flowers assist is the medium one. Her third assist uses the weapon she has
+  equipped, in place of a second Flowers: she sets the Rock Ball and kicks it,
+  fires the medium Tornado Hold, or calls the Leaf Shield and throws it at once.
+  If that weapon is still out, she throws the medium Flowers.
+- Roll Buster, Rock Ball, Tornado Hold, the Leaf Shield going up and Hyper
+  Roll's main fire do the first Marvel vs. Capcom's damage, which is higher.
+  Standing HK, crouching MP, jumping HK and the Roll Buster have its shorter hit
+  stop, and the Roll Buster builds more meter. Her timings are the same in both.
+- Her animations, hitboxes, hit stun, launcher, chains, knockback and snapback
+  stay MvC2's.
+
+
+STRIDER HIRYU
+- His medium moves from the first Marvel vs. Capcom are back: Ame no Murakumo,
+  Gram and Excalibur in the air with MP; Low Gram, Gram in the air (MP),
+  Excalibur with kicks, the kick from the wall, Vajra, the warp, the leap to
+  the wall and Formation C (its bird waits in between) with MK or MP, as each
+  move is entered.
+- Formation A, Formation B and the hyper combos are as they were: that game
+  has one version of each.
+- His Ame no Murakumo and Vajra assists and counters are the medium versions.
+  His Formation A assist stays the heavy one, the robot, which that game has
+  no medium of.
+- Forward or back + MP or MK next to the opponent throws, and MP in the air.
+- Damage is the first Marvel vs. Capcom's where it is higher: all his normals,
+  the punch throw and the touch of the Ouroboros orbs (2 to 5 a hit).
+- His animations, hitboxes, hit stun, launcher, chains and snapback stay
+  MvC2's.
+
+
+JIN
+- His medium specials are back, as in the first Marvel vs. Capcom: Saotome
+  Typhoon and Saotome Dynamite with MP. The medium Typhoon has that game's
+  dash and damage. Dynamite is the same move in all three strengths there.
+- Saotome Crash and the hyper combos are as they were: that game has one
+  version of each.
+- His Saotome Typhoon and Saotome Dynamite assists and counters are the medium
+  versions. His third assist and counter is Saotome Crash instead of a standing
+  MP.
+- Standing and crouching LP can be pressed again and again, hit or not, as in
+  that game: each new one comes out as the last one ends.
+- His dive (down + HK in the air) hits once for 13, as in that game, instead of
+  up to three times for 5.
+- Forward or back + MP or MK next to the opponent throws, and MP in the air.
+- Damage is the first Marvel vs. Capcom's where it is higher: standing LP (2 to
+  7) and MP, crouching MP, jumping LP, MP, LK and MK, the launcher, and the
+  second hits of standing MK, crouching MK and jumping HK.
+- His animations, timings, hitboxes, hit stun, launcher, chains and
+  snapback stay MvC2's.
+
+
+SPIDER-MAN
+- Every special has its medium version: Spider Sting, Web Ball and Web Throw
+  with MP, Web Swing with MK, on the ground and in the air. The attack rows
+  are the first Marvel vs. Capcom's.
+- All three Web Throws are back: LP straight, MP diagonal (this game's heavy)
+  and HP straight up, as in the first Marvel vs. Capcom.
+- Standing LP pressed again as it ends gives a second jab, hit or not, as in
+  the first Marvel vs. Capcom.
+- His Web Ball, Web Swing and Spider Sting assists and counters are the medium
+  versions.
+- Forward or back + MP or MK next to the opponent throws, and MP in the air.
+- Damage, hit stop and block stun are the best of Marvel Super Heroes vs.
+  Street Fighter and the first Marvel vs. Capcom where they beat MvC2's.
+- Faster: standing LP, LK and MK, crouching LK and light Spider Sting start
+  sooner; standing MP, HP and LK, crouching MP, HP, MK and HK and Crawler
+  Assault recover sooner.
+- His animations, hitboxes, hit stun, launchers, chains, web swings and
+  snapback stay MvC2's.
+
+
+VENOM
+- His medium specials from the first Marvel vs. Capcom are back: Venom Fang (on
+  the ground and in the air) and Web Throw with MP, and Venom Rush with MK.
+- Venom Web can be done in the air too, and comes out faster.
+- Venom Fang carries the opponent up with him instead of knocking them away, and
+  once it touches them it can go into a super, in the air or just after landing.
+- Web Throw has that game's three directions again: LP straight ahead, MP up at
+  an angle, HP straight up.
+- His Venom Fang and Venom Rush assists and counters are the medium versions,
+  and the third is medium Web Throw in place of a plain standing punch.
+- Forward or back + MP or MK next to the opponent throws, and MP in the air.
+- Damage is the first Marvel vs. Capcom's where it is higher: most of his
+  normals, the launcher and the bites of Venom Web. Standing MP and Web Throw's
+  slam have that game's shorter hit stop, and the second hits of standing MK,
+  standing HK and jumping HP give its meter.
+- Where this game was stronger it stays: his throws and jumping HK.
+- His animations, hitboxes, hit stun, launcher, chains and snapback stay
+  MvC2's.
+
+
+HULK
+- His medium specials from the first Marvel vs. Capcom are back: Gamma Charge
+  and the upward Gamma Charge with MK, with a medium version of each turn in
+  the air, and Gamma Slam and Gamma Tornado with MP.
+- LK pressed again as it ends, standing or crouching, hit or miss, gives one
+  more, as in that game.
+- Forward or back + MP throws too, on the ground and in the air.
+- His Gamma Slam and Gamma Charge assists and counters are the medium versions.
+- Each attack takes the best numbers of Marvel Super Heroes vs. Street Fighter
+  and the first Marvel vs. Capcom: more damage on most normals, the launchers,
+  the punch throw, Gamma Charge, Gamma Wave and Gamma Crush's start; faster
+  start-up or recovery on most ground normals; shorter hit stop on standing HP
+  and the jumping normals; more meter from his specials.
+- Where this game was stronger it stays. His animations, hitboxes, hit stun,
+  chains and snapback stay MvC2's.
+
+
+CAPTAIN AMERICA
+- Both Shield Slashes this game dropped are back, with the first Marvel vs.
+  Capcom's buttons. On the ground: LP low along the floor, MP straight, HP up.
+  In the air: LP down, MP straight, HP up. With the medium buttons off, this
+  game's two of each stay.
+- His medium specials are back: Stars & Stripes with MP and Charging Star with
+  MK. His Stars & Stripes and Charging Star assists and counters are the medium
+  versions too.
+- Jumping MP with the shield in hand swings the shield. The original has the
+  move but never plays it.
+- LP, LK, crouching LP and crouching LK pressed again as they end give one more,
+  hit or not, as in that game.
+- Forward or back + MP or MK next to the opponent throws, and MP in the air.
+- Each attack takes the best of that game and Marvel Super Heroes vs. Street
+  Fighter: the most damage, the shortest start-up, recovery and hit stop, the
+  longest block stun and, except for knockdowns, the least knockback. Using
+  Stars & Stripes gives more meter.
+- His animations, hitboxes, hit stun, launcher, chains and snapback stay MvC2's.
+
+
+WAR MACHINE
+- He is the strong one of the two armors. His speed stays this game's, and each
+  attack has the highest damage of his own and Iron Man's older games (Marvel
+  Super Heroes and the first Marvel vs. Capcom): standing LP, MP, HP 10, 12, 20
+  (from 4, 7, 13), Repulsor Blast 15 a shot, Smart Bomb 13, the crouching HP
+  laser 12 a hit, Proton Cannon 6 a hit and Shoulder Cannon 5 a missile.
+- He keeps this game's missiles.
+- His medium specials from the first Marvel vs. Capcom are back: Shoulder Cannon
+  with MP and crouching with MK (four missiles), and Repulsor Blast with MP.
+- Smart Bomb comes out with LP+LK, as Wolverine's Drill Claw (with LP+LK MOVES off:
+  any punch and kick of different strengths). The stick still picks the distance.
+- Press LP again during a standing LP for his second jab, hit or not, as in that
+  game.
+- His assists and counters are the medium versions.
+- Forward or back + MP or MK next to the opponent throws, and MP in the air.
+- His animations, hitboxes, hit stun, launcher, chains, movement and snapback
+  stay this game's.
+
+
+IRON MAN
+- He is the fast one of the two armors. Each ground normal has the fastest
+  timing of this game, Marvel Super Heroes and War Machine: standing LP and LK
+  start on frame 3, MP on 5, crouching LP on 4, LK on 3 and HK on 7, and
+  standing MP and MK, crouching MP and crouching HK recover sooner. His jumping
+  normals, crouching LP and HK have Marvel Super Heroes' shorter hit stop.
+- His damage stays this game's.
+- His medium specials from Marvel Super Heroes are back: Unibeam and Repulsor
+  Blast with MP. Repulsor Blast starts sooner and Smart Bomb on the ground ends
+  sooner, as there.
+- Unibeam comes out as fast as War Machine's Shoulder Cannon did in the first
+  Marvel vs. Capcom: light on frame 10 (from 18). Crouching HP ends sooner, as
+  War Machine's.
+- Smart Bomb comes out with LP+LK, as Wolverine's Drill Claw (with LP+LK MOVES off:
+  any punch and kick of different strengths). The stick still picks the distance.
+- Standing and crouching LP and LK can be pressed again and again, hit or not,
+  as in that game.
+- His Unibeam and Repulsor Blast assists and counters are the medium versions,
+  and the third is Smart Bomb in place of a plain standing HK.
+- Forward or back + MP or MK next to the opponent throws, and MP in the air.
+- His animations, hitboxes, hit stun, launcher, chains, movement and snapback
+  stay this game's.
+
+
+CYCLOPS
+- Optic Blast on three buttons, as in Marvel Super Heroes vs. Street Fighter:
+  LP low while crouching, MP straight (back, it was never played), HP upward.
+- Standing LP and LK and crouching LP and LK repeat for as long as you press
+  them, hit or not. The second jab and second kick are back.
+- Medium Gene Splice with MP: two extra hits.
+- Standing and crouching HP cancel into specials and supers at any point.
+- Forward or back + MP is the aimed beam throw again (the half circle back +
+  punch command is gone with the medium buttons on). MK throws from a crouch,
+  MP in the air.
+- Each attack takes the best of MvC2, Marvel Super Heroes vs. Street Fighter
+  and X-Men vs. Street Fighter: more damage, faster start-ups and recoveries,
+  less knockback, a faster Running Neckbreaker, and supers you can mash longer.
+- His assists and counters are the medium Optic Blast, medium Gene Splice and
+  Cyclone Kick.
+
+
+KEN
+- The step kick from Street Fighter Alpha 3: forward + HK. Needs the medium
+  buttons (his two-hit kick stays on forward + MK).
+- Medium Hadouken, air Hadouken, Shoryuken (two hits), air Shoryuken (two hits),
+  Tatsumaki, air Tatsumaki and roll, on MP and MK.
+- The roll is the older games' full tucked roll in place of the short tumble,
+  at MvC2's speed and distance. He rolls along the floor.
+- Throws also on MP and MK.
+- Each attack takes the best of MvC2, X-Men vs. Street Fighter, Marvel Super
+  Heroes vs. Street Fighter and the first Marvel vs. Capcom (Ryu's Ken mode):
+  more damage, faster start-ups and recoveries, faster and slower Hadoukens to
+  pick from, and 16 meter instead of 10 for Shoryuken and ground Tatsumaki.
+- Supers hit harder, with the smaller of the two number sets for heavy
+  Shoryuken and the supers.
+- His assists and counters are the medium Shoryuken, Hadouken and Tatsumaki.
+- His animations, hitboxes, hit stun, launcher, chains, movement and snapback
+  stay this game's.
+
+
+AKUMA
+- His medium specials are in: Gou Hadouken, air fireball, Gou Shoryuken,
+  Tatsumaki (ground and air) with MP or MK.
+- Each move takes its best real number from X-Men vs. Street Fighter, Marvel
+  Super Heroes vs. Street Fighter and Akuma mode in MvC1. Nothing is lower than
+  in MvC2.
+- Most normals do more damage; standing LP and LK and crouching LP start
+  sooner.
+- MP throws like HP, and MK is the Jigoku Guruma throw again, as in the older
+  games. While mediums are on, half-circle back + HK no longer does it. MP also
+  air throws.
+- The Gou Hadouken's fireball comes out much sooner and flies a little faster.
+- The Shoryukens recover sooner. Shoryuken, ground Tatsumaki and teleport
+  build more meter.
+- The Demon Flip (Hyakki Shu) from Street Fighter Alpha 3, with all of its
+  follow-ups: forward, down, down-forward + kick, on the ground or in the air
+  (once a jump, any number in a super jump). LK, MK and HK flip farther each
+  time. Two kicks are still the teleport. During the flip:
+  - no button: a low slide that knocks down.
+  - punch: a palm that knocks them away and down, blocked standing.
+  - kick: a dive kick, blocked standing. It hits again and again until he
+    lands, more often for the stronger flips, as his dive kick in Marvel Super
+    Heroes vs. Street Fighter, and looks like that one if you have mshvsf.zip
+    in the roms folder.
+  - left or right + punch or kick, close: one of two throws. They catch
+    standing and jumping opponents, not crouching ones, and can't be broken.
+  His normals cancel into the flip. The flip, slide, palm and kick cancel
+  into his hyper combos until they recover, and also just after if they hit
+  or were blocked.
+- Messatsu Gou Hadou, Tenma Gou Zankuu and Messatsu Gou Shoryu hit harder, and
+  the first and last of those three also start a little sooner.
+- His assists and counters are the medium versions.
+- His animations, hitboxes, hit stun, launcher and chains stay MvC2's.
+- The dive kick is a normal now: down + MK in the air. It does no chip damage.
+  It chains as a command normal (HALF-STEP CHAINS): into HP or HK, on a hit or
+  a block. The quarter circle + kick one is gone, except with mediums off.
+
+
+DHALSIM
+- Yoga Fire, Flame and Blast have their medium versions: MP for Fire and Flame,
+  MK for Blast. The medium Flame and Blast are back from the older games; MvC2
+  left them out. They burn for less time than the heavy ones.
+- MP next to the opponent is the hold and headbutt, as in Marvel Super Heroes
+  vs. Street Fighter, and replaces half circle back + HP (which still works
+  with mediums off). MK also kick throws, and MP also air throws.
+- More damage on many normals, the throws, and the heavy Flame and Blast.
+- Standing and crouching HP and the long-range standing LK recover sooner. The
+  heavy Flame and Blast are quicker, as in X-Men vs. Street Fighter.
+- The long-range standing MP pushes away less.
+- His assists and counters are the medium versions.
+- The teleport is M. Bison's: forward, down, down-forward + one punch comes out
+  high, + one kick comes out low. LP and LK go to the left of the screen, HP
+  and HK to the right, MP and MK to the middle, and images of him show at the
+  other places. It works in the air. MvC2's all-three-button inputs still work,
+  and go to the same places. With the switch off it is MvC2's teleport.
+- From Street Fighter Alpha 3, with its drawings and hitboxes:
+  - Yoga Shock: hold back + MP about half a second (back + LP with mediums
+    off). An overhead, damage 12, with Alpha 3's shout. Let go early and it is
+    the normal punch.
+  - Yoga Stream: quarter circle back + two punches, one level. A low fire along
+    the ground that hits as often as Yoga Inferno, a little weaker since it is
+    a low, and holds them in it, with Alpha 3's shout.
+  - Yoga Inferno starts with the drawings of Alpha 3's Yoga Tempest, in its own
+    timing.
+  Their drawings and the shouts need your own sfa3.zip in the roms folder.
+- Movement, drills, launcher and snapback stay MvC2's.
+- His dive kicks chain as command normals (HALF-STEP CHAINS), on a hit or a
+  block: the light one into mediums and heavies, the medium one into heavies.
+  With HALF-STEP CHAINS off, the light one from a normal jump can't be
+  cancelled into another normal.
+
+
+M. BISON
+- Final Psycho Crusher, the boss's super from Street Fighter Alpha 3, in place
+  of the Psycho Crusher super: quarter circle forward + two punches, three
+  levels, ground or air. He flies off the screen backwards, laughing, during the super
+  pause, comes back in from behind at the opponent's height, straight across,
+  leaves the screen at the other side and teleports back in there. The last
+  hit knocks the opponent high and away, and he is back first. Nothing can hit
+  him until he flies in, and he has super armor while he flies.
+- The older games' Psycho Crusher is back as a special: charge back, forward +
+  punch, ground or air. It goes through the opponent.
+- Psycho Crusher and Double Knee Press cancel into his hyper combos, also just
+  after they end if they hit or were blocked.
+- Double Knee Press is a charge move, as in the Street Fighter games: charge
+  back, forward + kick, ground or air (the half circle is gone).
+- Standing and jumping HP are the Alpha 3 boss's big psycho waves. They and
+  both Psycho Crushers burn with psycho fire.
+- The waves and auras aren't in MvC2: put your own sfa3.zip (Street Fighter
+  Alpha 3) in the roms folder to see them. Without it he uses MvC2's flames,
+  and plays the same.
+- Medium Psycho Shot (straight), Psycho Field and Double Knee Press, on MP and
+  MK. MP also throws, on the ground and in the air.
+- Each attack takes the best of MvC2, X-Men vs. Street Fighter and Marvel Super
+  Heroes vs. Street Fighter: more damage, faster start-ups and recoveries.
+- His team super is Knee Press Nightmare, and it hits harder.
+- Knee Press Nightmare also works in the air. It travels further, to take the
+  Psycho Crusher super's place.
+  It can be blocked once the super pause ends, even point blank, and whoever an
+  air combo leads into it cannot recover out of it.
+- He has an eight-way air dash: two punches with a direction, or tap a
+  direction twice.
+- Head Press into Devil's Reverse: press punch during the Head Press leap,
+  before the stomp lands. That is now the only way to do the Reverse: charge
+  down, up + punch no longer does it.
+- His assists and counters are the medium Psycho Shot, Psycho Field and Double
+  Knee Press.
+- The older games' medium warps are back: MP to the top middle of the screen,
+  MK to the bottom middle, with six images instead of four.
+- Crouching HP (his launcher), flight and snapback stay this game's.
+
+
+OMEGA RED
+- Carbonadium Coil: LP forward, MP diagonal, HP straight up, as in X-Men:
+  Children of the Atom and Marvel Super Heroes vs. Street Fighter. In the air
+  with kicks: LK forward, MK diagonal down, HK straight down. Two punches or two
+  kicks still give straight up and straight down.
+- Omega Strike: LK forward, MK diagonal, HK straight up.
+- MP and MK next to the opponent throw, and MP also air throws.
+- More damage on several normals, the coil slams, Omega Strike (diagonal and
+  up) and Omega Destroyer. Jumping HP gives more meter.
+- The Carbonadium Coil assist is the medium, diagonal one. The Variable
+  Counters are now the same moves as the assists.
+
+
+DAN
+- Gadoken, Koryuken, Dankukyaku (ground and air) and Premium Sign have medium
+  versions on MP or MK, from Marvel Super Heroes vs. Street Fighter. The medium
+  Dankukyaku is two kicks.
+- His cut air Hissho Buraiken is back. In the air: down, down-back, back + two
+  kicks, one level. A small hop, then he kicks where he is and holds them
+  there, so it combos out of an air combo. Same damage as the ground one.
+- Punch and kick throws are on MP and MK.
+- Assists are medium Dankukyaku, medium Koryuken and Premium Sign, and his
+  crossover counters are the same moves.
+- Light Koryuken comes out faster, and several moves and supers do more damage.
+
+
+SAKURA
+- Sakura Otoshi, from Street Fighter Alpha 3: forward, down, down-forward +
+  kick, on the ground or in the air. She leaps; press punch for up to three
+  downward strikes. Each strike that hits bounces her up for the next and
+  carries the opponent along, so all three combo. The third knocks down.
+- Air Shinkuu Hadouken: her Shinkuu motion in the air. It fires downward, for
+  the same 10 hits and damage. A Sakura Otoshi strike that connects can go
+  straight into it.
+- The leap's drawings aren't in MvC2: put your own sfa3.zip (Street Fighter
+  Alpha 3) in the roms folder to see them. Without it she uses MvC2's, and the
+  move plays the same.
+- Shououken and Hadouken (ground and air) have medium versions on MP, and
+  Shunpukyaku (ground and air) on MK, from Marvel Super Heroes vs. Street
+  Fighter.
+- The medium Shououken's damage, height, timing and speed are halfway between
+  the light and the heavy.
+- Her assists and counters are the medium versions.
+- Standing HP, the punch throw and several specials and supers do more damage.
+
+
+SHUMA-GORATH
+- Chaos Split, his cut super from Marvel Super Heroes vs. Street Fighter, is
+  back: down, down-back, back + two kicks, one level.
+  He splits in two, and for 1200 frames (about 20 seconds) the clone stands in
+  front of him and does what he does 12 frames later. Its normals hit for full
+  damage. It copies his specials and supers without hitting. He can't throw,
+  use Devitalization or split again while it is out. It leaves when he is hit,
+  tags out or uses Chaos Dimension.
+- Mystic Stare on MP and Mystic Smash on MK are that game's mediums.
+- Punch and kick throws are on MP and MK, and MP also grabs during Chaos
+  Dimension.
+- Assists are medium Mystic Stare, medium Mystic Smash and Devitalization
+  instead of a second Mystic Stare. He lands closer for Devitalization, so it
+  reaches. His crossover counters are the same moves.
+- Standing MP and HK, crouching MP and MK, the air dive, the stuck eyes of
+  Mystic Stare, the end of Mystic Smash and Devitalization do that game's
+  higher damage. Crouching MP also has its longer block stun.
+
+
+BLACKHEART
+- Mephisto's grab, a super that Marvel Super Heroes vs. Street Fighter has in
+  its program but never lets you do: down, down-back, back + two kicks, three
+  levels, on the ground. He holds the opponent up while Mephisto's head comes
+  in from the side and breathes fire on them. It can't be broken.
+- Mephisto's drawings aren't in MvC2: put your own mshvsf.zip (Marvel Super
+  Heroes vs. Street Fighter) in the roms folder to see them. Without it the
+  grab plays the same, only without the head and its fire. He laughs as he turns
+  them, and Dhalsim's Yoga Inferno from that game is the sound of the flames.
+- Inferno no longer follows the opponent. It rises at a set distance in front
+  of him: near with LP, in the middle with MP, far with HP.
+- Inferno is ice, fire or lightning by chance. MvC2 had only kept the ice; the
+  other two come from mshvsf.zip with their own sounds. Fire burns, lightning
+  electrifies, ice freezes. Damage and reach are the same. Without the zip, fire
+  and lightning are the ice in other colours, without a sound.
+- Dark Thunder on MP is that game's medium, a bolt straight ahead.
+- Punch and kick throws are on MP and MK too, on the ground and in the air.
+- Assists are medium Dark Thunder, medium Inferno and his standing HK with its
+  six demons, which hold the opponent as they do when he is in front. His
+  crossover counters are the same moves.
+- Standing HP, MK and HK, crouching MP and HP, the demons of the punches and
+  of crouching HK, and Inferno do more damage.
+
+
+FELICIA
+New medium moves. Needs medium buttons on; her new drawings need vsav.zip.
+- Standing, crouching and jumping MP and MK (jumping MP hits twice).
+- Toy Touch: down-forward + MP, 6 damage.
+- Hissing Charge: down, down + two kicks. Hold the kicks to build meter.
+- Rolling Buckler (quarter-circle forward + MP): speed between light and heavy.
+  MP during the roll is an uppercut a bit lower than HP's.
+- Delta Kick (MK): between light and heavy.
+- Sand Splash (quarter-circle forward + kick): LK reaches near, MK middle, HK far.
+- Cat Spike, as in Vampire Savior: LP ground scratch, MP hop, HP long jump.
+- Where Vampire Savior's normals are better (start-up, recovery, damage), they
+  are used.
+- Her assists and counters use the medium moves.
+
+
+==================== VERSIONS ====================
+
+1.13
+- Everything under "New in 1.13" at the top.
+
+1.5 to 1.12
 - The first start asks for the two other games the mod takes a few things from,
   mvsc.zip (Marvel vs. Capcom) and sfa3.zip (Street Fighter Alpha 3), and
   copies them into the roms folder. Both are optional.
@@ -736,7 +1341,7 @@ VERSIONS
   screen goes black from the grab to the last hit, as in MvC1.
 - Chun-Li: each attack takes the best numbers of her three older games
   (damage, start-up, recovery, hit stop, block stun, knockback).
-  - Morrigan, Strider, Jin, Spider-Man, Venom, Hulk, Captain America, War Machine,
+- Morrigan, Strider, Jin, Spider-Man, Venom, Hulk, Captain America, War Machine,
   Iron Man, Cyclops, Ken, Akuma, Dhalsim, M. Bison, Omega Red and Dan are
   rebuilt too. See CHARACTERS above.
 

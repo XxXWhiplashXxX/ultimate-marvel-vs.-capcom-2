@@ -15,6 +15,7 @@ typedef struct PL25_LOCAL_W {
 	Uint8	shot_flag;	/* 06: a fireball is on the screen */
 	Uint8	med_flag;		/* 07: mediums mod: the special is the medium one */
 	Sint16	float_timer;	/* 08: frames of float left */
+	Uint8	warp;		/* 0a: mediums mod: a teleport as M. Bison's, 1 + where it goes (0 to 5) */
 } PL25_LOCAL_W;
 #define PL25_LW( pl )	( ( PL25_LOCAL_W * )( pl )->tlocal )
 
@@ -29,6 +30,7 @@ typedef struct PL25_LOCAL_W {
 #define	pl25_sp_chouhatsu	9	/* Taunt */
 #define	pl25_sp_jinferno	12	/* Yoga Inferno in the air (hyper) */
 #define	pl25_sp_snapback	13	/* Snapback */
+#define	pl25_sp_stream	14	/* mediums mod: Yoga Stream (hyper) */
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl25_at_jdown_hp		0x12	/* Down + HP in the air */

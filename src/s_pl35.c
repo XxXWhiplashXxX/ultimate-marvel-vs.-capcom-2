@@ -16,6 +16,61 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl35_def.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+
+/****************************************************************/
+/*			mediums mod: Blackheart as in Marvel Super Heroes	*/
+/*			vs. Street Fighter, with its grab that nobody		*/
+/*			could do there										*/
+/****************************************************************/
+static int bh_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_BLACKHEART ) ;
+}
+
+/* his own moves on MP and MK */
+static int bh_mp( PLAYER_WORK *pl_w )
+{
+	return bh_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* was the button just pressed a medium one? */
+static int bh_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	return bh_mp( pl_w ) && ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* a special pressed with a medium button takes the heavy one's way, marked as the medium one: kept in his own work,
+   so a rollback takes it back too */
+static void bh_med_set( PLAYER_WORK *pl_w )
+{
+	PL35_LOCAL_W *lw = ( PL35_LOCAL_W * )pl_w->tlocal ;
+
+	lw->med_flag = !pl_w->atck_level && bh_med_btn( pl_w ) ;
+	if( lw->med_flag ) pl_w->atck_level = 1 ;
+}
+
+/* an assist's or a counter's special: the medium one */
+static void bh_partner_med( PLAYER_WORK *pl_w )
+{
+	PL35_LOCAL_W *lw = ( PL35_LOCAL_W * )pl_w->tlocal ;
+
+	lw->med_flag = mod_ultimate( PL_BLACKHEART ) != 0 ;
+	if( lw->med_flag ) pl_w->atck_level = 1 ;
+}
+
+/****************************************************************/
+int pl35_strength( PLAYER_WORK *pl_w )
+{
+	PL35_LOCAL_W *lw = ( PL35_LOCAL_W * )pl_w->tlocal ;
+
+	if( !pl_w->atck_level ) return 0 ;
+	return lw->med_flag ? 1 : 2 ;
+}
 
 void pl35_main( PLAYER_WORK *pl_w );
 void pl35_com_ck( PLAYER_WORK *pl_w );
@@ -64,6 +119,7 @@ static Uint16 com_armageddon[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl35_
 static Uint16 com_judgement[] = { 3, COM_HYPER | COM_ALL_SW, pl35_sp_judgement, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Judgement Day */
 static Uint16 com_thunder[] = { 5, COM_GROUND, pl35_sp_thunder, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Dark Thunder */
 static Uint16 com_inferno[] = { 5, COM_GROUND, pl35_sp_inferno, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Inferno */
+static Uint16 com_mephisto[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl35_sp_mephisto, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* mediums mod: Mephisto's grab (hyper) */
 
 static void ( *pl35_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl35_main,
@@ -96,6 +152,7 @@ static Uint8 armageddon_ck( PLAYER_WORK *pl_w );
 static Uint8 thunder_ck( PLAYER_WORK *pl_w );
 static Uint8 inferno_ck( PLAYER_WORK *pl_w );
 static Uint8 judgement_ck( PLAYER_WORK *pl_w );
+static Uint8 mephisto_ck( PLAYER_WORK *pl_w );	/* mediums mod */
 static int snapback_ck( PLAYER_WORK *pl_w );
 static int chouhatsu_ck( PLAYER_WORK *pl_w );
 static int heart_delay_ck( PLAYER_WORK *pl_w );
@@ -125,6 +182,7 @@ void pl35_com_ck( PLAYER_WORK *pl_w )
 	if( heart_ck( pl_w ) ) return ;
 	if( armageddon_ck( pl_w ) ) return ;
 	if( judgement_ck( pl_w ) ) return ;
+	if( mephisto_ck( pl_w ) ) return ;	/* mediums mod */
 	if( thunder_ck( pl_w ) ) return ;
 	if( inferno_ck( pl_w ) ) return ;
 	if( snapback_ck( pl_w ) ) return ;
@@ -164,6 +222,7 @@ static Uint8 thunder_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_thunder, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	bh_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl35_sp_thunder ;
@@ -176,6 +235,7 @@ static Uint8 inferno_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_inferno, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	bh_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl35_sp_inferno ;
@@ -197,6 +257,21 @@ static Uint8 judgement_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl35_sp_judgement ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			mediums mod: Mephisto's grab, all three levels		*/
+/*==============================================================*/
+static Uint8 mephisto_ck( PLAYER_WORK *pl_w )
+{
+	if( !bh_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_mephisto, &pl_w->com_w4 ) ) return 0 ;
+	if( *pl_w->gauge_level < 3 ) return 0 ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl35_sp_mephisto ;
 	act_st_set( pl_w, N_SUPER ) ;
 	return 1 ;
 }
@@ -1037,12 +1112,14 @@ static void sp_chouhatsu( PLAYER_WORK *pl_w );
 static void sp_judgement( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
 static void sp_gamma( PLAYER_WORK *pl_w );
+static void sp_mephisto( PLAYER_WORK *pl_w );	/* mediums mod */
 
 /****************************************************************/
 void pl35_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void ( *pl_sp_tbl[])( PLAYER_WORK *pl_w ) = {
 		sp_heart, sp_armageddon, sp_thunder, sp_inferno, sp_heart, sp_chouhatsu, sp_heart, sp_heart, sp_judgement, sp_snapback, sp_gamma,
+		sp_mephisto,
 	} ;
 
 	local_w = ( PL35_LOCAL_W * )pl_w->tlocal ;
@@ -1324,6 +1401,9 @@ static void sp_inferno( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void inferno_init( PLAYER_WORK *pl_w )
 {
+	static Uint8 inferno_col[3] = { 7, 8, 6 } ;	/* by INFERNO_: only the ice's was still used here */
+	PL35_LOCAL_W *lw = ( PL35_LOCAL_W * )pl_w->tlocal ;
+
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
 	pl_w->spd.x = 0.0f ;
@@ -1335,8 +1415,9 @@ static void inferno_init( PLAYER_WORK *pl_w )
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->timer0 = 112 ;
 	pl_w->pl_stance = STANCE_STAND ;
-	ef_color_set( pl_w, 1, 7, 1 ) ;
-	ef_color_set( pl_w, 4, 7, 1 ) ;
+	lw->inferno_look = mod_ultimate( PL_BLACKHEART ) ? ( Rnd() & 0xff ) % 3 : INFERNO_ICE ;	/* mediums mod */
+	ef_color_set( pl_w, 1, inferno_col[lw->inferno_look], 1 ) ;
+	ef_color_set( pl_w, 4, inferno_col[lw->inferno_look], 1 ) ;
 	pl_gauge_add( pl_w, 10 ) ;
 	pl_sp_ef_set( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, 0 ) ;
@@ -1520,10 +1601,47 @@ static void snapback_move( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			mediums mod: the assist is his standing heavy kick,	*/
+/*			with its six fiends									*/
+/*==============================================================*/
+static void gamma_kick( PLAYER_WORK *pl_w )
+{
+	Uint8 i ;
+
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 ++ ;
+		pl_w->spd.x = 0.0f ;
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+		pl_w->acc.y = 0.0f ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->atck_no = ATCK_STAND_HK ;
+		HIT_RESET( pl_w ) ;
+		pl_se_req( pl_w, SE_SWING_H ) ;
+		pl_color_set( pl_w, PC_DEFAULT ) ;
+		atck_color_set( pl_w ) ;
+		pl_dir_set( pl_w ) ;
+		pl_char_set( pl_w, Char_Stand_K, 2 ) ;
+	} else {
+		if( pl_w->cg_type ){
+			pl_w->cg_type = 0 ;
+			shot_init( pl_w ) ;
+			for( i = 0 ; i < 6 ; i++ ) shl35_04_set( pl_w, 3, i ) ;
+		}
+		stand_end( pl_w ) ;
+	}
+}
+
+/*==============================================================*/
 /*			The assist's move									*/
 /*==============================================================*/
 static void sp_gamma( PLAYER_WORK *pl_w )
 {
+	if( mod_ultimate( PL_BLACKHEART ) ){	/* mediums mod */
+		gamma_kick( pl_w ) ;
+		return ;
+	}
 	if( !pl_w->routine_2 ){
 		pl_w->routine_2 ++ ;
 		pl_w->spd.x = 0.0f ;
@@ -1548,6 +1666,152 @@ static void sp_gamma( PLAYER_WORK *pl_w )
 			shl35_04_set( pl_w, 6, 0 ) ;
 		}
 		stand_end( pl_w ) ;
+	}
+}
+
+static void mephisto_init( PLAYER_WORK *pl_w );
+static void mephisto_wait( PLAYER_WORK *pl_w );
+static void mephisto_run( PLAYER_WORK *pl_w );
+static void mephisto_hold( PLAYER_WORK *pl_w );
+static void mephisto_throw( PLAYER_WORK *pl_w );
+
+/*==============================================================*/
+/*			mediums mod: the hyper combo that Marvel Super		*/
+/*			Heroes vs. Street Fighter has in its program with	*/
+/*			no command: he holds the opponent up while the head	*/
+/*			of Mephisto comes in from the side and breathes		*/
+/*			fire on them. The drawings of him doing it are this	*/
+/*			game's, left over									*/
+/*==============================================================*/
+static void sp_mephisto( PLAYER_WORK *pl_w )
+{
+	static void ( *mephisto_jmp[])( PLAYER_WORK *pl_w ) = {
+		mephisto_init, mephisto_wait, mephisto_run, mephisto_hold, mephisto_throw, stand_end,
+	} ;
+
+	mephisto_jmp[pl_w->routine_2]( pl_w ) ;
+}
+
+/*==============================================================*/
+static void mephisto_init( PLAYER_WORK *pl_w )
+{
+	if( pl_w->team_type == 6 ){
+		pl_w->stop_move_flag = 0xff ;
+		pl_w->stop_move_timer = 16 ;
+	}
+	pl_w->routine_2 ++ ;
+	pl_dir_set( pl_w ) ;
+	pl_w->spd.x = 0.0f ;
+	pl_w->spd.y = 0.0f ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->acc.y = 0.0f ;
+	pl_w->atck_no = 0 ;
+	HIT_RESET( pl_w ) ;
+	pl_w->pos.y = pl_w->ground_y ;
+	pl_w->pl_stance = STANCE_STAND ;
+	pl_sp_ef_set( pl_w ) ;
+	pl_char_set( pl_w, Char_Super, 12 ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void mephisto_wait( PLAYER_WORK *pl_w )
+{
+	VEC3 ofs ;
+
+	pl_w->delay_timer = 2 ;
+	pl_w->hyper_bg_tm = 5 ;
+	pl_w->stop_move_timer = ( pl_w->team_type == 6 ) ? 2 : 0 ;
+	if( pl_w->cg_type ){
+		pl_w->routine_2 ++ ;
+		pl_w->cg_type = 0 ;
+		pl_w->stop_move_flag = 0 ;
+		ofs.x = -DOT_X( 7.0f ) ;
+		ofs.y = DOT_Y( 92.0f ) ;
+		ofs.z = 0.0f ;
+		pl_hyper_start( pl_w, &ofs, 3 ) ;
+	} else pl_char_move( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+/*			Two of its drawings can catch						*/
+/*--------------------------------------------------------------*/
+static void mephisto_run( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em ;
+	VEC3 ofs ;
+
+	pl_w->delay_timer = 2 ;
+	pl_w->hyper_bg_tm = 5 ;
+	if( ( em = pl_catch_ck( pl_w ) ) ){
+		pl_w->routine_2 ++ ;
+		scr_excep_set( pl_w, 5, 5 ) ;
+		pl_w->catch_no = 0xc0 | 3 ;	/* it can't be broken */
+		pl_sp_catch_set( pl_w, em ) ;
+		/* he turns to the side with more room, which the head comes from */
+		pl_w->pl_dir = pl_w->disp_dir = pl_w->pos.x < scr_work.eye[0].x ;
+		em->pl_dir = em->disp_dir = pl_w->pl_dir ^ 1 ;
+		ofs.x = -DOT_X( 7.0f ) ;
+		ofs.y = DOT_Y( 88.0f ) ;
+		nage_hit_set( pl_w, &ofs ) ;
+		pl_w->hit_stop = 10 ;
+		pl_w->timer0 = 128 ;
+		ef_color_set( pl_w, 1, 25, 1 ) ;	/* Mephisto's, which nothing here used */
+		ef_color_set( pl_w, 2, 26, 1 ) ;
+		pl_char_set( pl_w, Char_Catch, 0 ) ;
+		pl_voice_req( pl_w, 23 ) ;	/* he laughs, as in Armageddon */
+		return ;
+	}
+	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void mephisto_keep( PLAYER_WORK *pl_w )
+{
+	pl_w->catch_flag = 1 ;
+	pl_w->catch_ng_timer = 2 ;
+	pl_w->push_ng_timer = 2 ;
+	pl_w->delay_timer = 2 ;
+	pl_w->hyper_bg_tm = 5 ;
+}
+
+/*--------------------------------------------------------------*/
+static void mephisto_hold( PLAYER_WORK *pl_w )
+{
+	mephisto_keep( pl_w ) ;
+	pl_char_move( pl_w ) ;
+	if( pl_w->cg_prm ){	/* this game's animation still says where the head comes in */
+		pl_w->cg_prm = 0 ;
+		pls35_00_set( pl_w, 4 ) ;
+	}
+	if( !-- pl_w->timer0 ){
+		pl_w->routine_2 ++ ;
+		pl_char_set( pl_w, Char_Catch, 1 ) ;
+		pl_voice_req( pl_w, 48 ) ;	/* the grunt of his kick throws */
+	}
+}
+
+/*--------------------------------------------------------------*/
+static void mephisto_throw( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em ;
+
+	mephisto_keep( pl_w ) ;
+	pl_char_move( pl_w ) ;
+	if( pl_w->cg_type ){
+		pl_w->routine_2 ++ ;
+		pl_w->cg_type = 0 ;
+		em = pl_w->catch_w ;
+		em->dm_hit_w = pl_w ;
+		em->pl_dir = pl_w->pl_dir ^ 1 ;
+		em->atck_no = pl35_at_mephisto ;
+		em->catch_type = 18 ;
+		em->ukemi_flag = 0 ;
+		SCR_EXCEP_SET ;
+		pl_color_set( em, PC_DEFAULT ) ;
+		pl_w->delay_flag = 0 ;
+		pl_w->delay_timer = 0 ;
+		pl_w->hyper_bg = 0 ;
+		pl_w->hyper_bg_tm = 0 ;
 	}
 }
 
@@ -1631,14 +1895,14 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || bh_med_btn( pl_w ) ) ){	/* mediums mod: MP too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && ( pl_w->atck_level == 1 || bh_med_btn( pl_w ) ) ){	/* mediums mod: MK too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -1660,7 +1924,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_DOWN | KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( ( pl_w->atck_level == 1 || bh_med_btn( pl_w ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){	/* mediums mod: MP and MK too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
@@ -1957,6 +2221,7 @@ void pl35_hold( PLAYER_WORK *pl_w )
 {
 	static void ( *hold_jmp[])( PLAYER_WORK *pl_w ) = {
 		hold, hold, hold,
+		hold,	/* mediums mod: Mephisto's */
 	} ;
 
 	hold_jmp[pl_w->catch_no & CATCH_NO_MASK]( pl_w ) ;
@@ -2029,10 +2294,12 @@ void pl35_sp_assist( PLAYER_WORK *pl_w )
 	case 0:
 		pl_w->pl_sp_type = pl35_sp_thunder ;
 		pl_w->atck_level = 0 ;
+		bh_partner_med( pl_w ) ;	/* mediums mod */
 		break ;
 	case 1:
 		pl_w->pl_sp_type = pl35_sp_inferno ;
 		pl_w->atck_level = 1 ;
+		bh_partner_med( pl_w ) ;	/* mediums mod */
 		break ;
 	case 2:
 		pl_w->pl_sp_type = pl35_sp_gamma ;
@@ -2050,10 +2317,12 @@ void pl35_sp_zero( PLAYER_WORK *pl_w )
 	case 0:
 		pl_w->pl_sp_type = pl35_sp_thunder ;
 		pl_w->atck_level = 0 ;
+		bh_partner_med( pl_w ) ;	/* mediums mod */
 		break ;
 	case 1:
 		pl_w->pl_sp_type = pl35_sp_inferno ;
 		pl_w->atck_level = 1 ;
+		bh_partner_med( pl_w ) ;	/* mediums mod */
 		break ;
 	case 2:
 		pl_w->pl_sp_type = pl35_sp_gamma ;

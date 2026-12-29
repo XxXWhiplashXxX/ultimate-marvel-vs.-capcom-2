@@ -108,6 +108,9 @@ static void shl21_00_sonic_init( PLAYER_WORK *ew )
 	ew->acc.x = 0.0f ;
 	ew->acc.y = 0.0f ;
 	ew->spd.x = ew->master_w->pl_dir ? spd_tbl[ew->atck_level] : -spd_tbl[ew->atck_level] ;
+	if( shl21_00_pl_lw->med_flag && ew->atck_level ){	/* mediums mod: the medium boom's speed, halfway */
+		ew->spd.x = ew->master_w->pl_dir ? ( spd_tbl[0] + spd_tbl[1] ) * 0.5f : -( spd_tbl[0] + spd_tbl[1] ) * 0.5f ;
+	}
 	ew->prio = 0 ;
 	pl_char_set( ew, 20, 0 ) ;
 }

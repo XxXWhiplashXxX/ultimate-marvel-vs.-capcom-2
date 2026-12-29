@@ -19,6 +19,7 @@
 #include "pl_color.h"
 #include "pl_act.h"
 #include "load.h"
+extern Uint16 mod_mash_sw( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, EASY INPUTS */
 
 /* the routine tables pl_char_set() and the character modules fill, one for each work */
 extern Uint8 weight_tbl[];
@@ -460,13 +461,22 @@ void pl_change_out( PLAYER_WORK *pl_w )
 	pl_w->atck_ng_timer = 0 ;
 	pl_w->cg_atck_flag = 0 ;
 	pl_w->pl_stance = STANCE_STAND ;
-	memset( &pl_w->com_w, 0, sizeof( COM_WORK ) * 13 ) ;
-	pl_w->pl_sw_old = 0 ;
-	pl_w->pl_sw_now = 0 ;
-	pl_w->pl_sw_new = 0 ;
-	pl_w->pl_last_lvbt = 0 ;
-	pl_w->pl_now_lvbt = 0 ;
-	pl_w->pl_new_lvbt = 0 ;
+	/* mediums mod: a duo's first character may be called back before it is gone, so the motion being
+	   entered for that third hyper combo is kept */
+	{
+		extern Uint8 mod_team_size[2] ;
+
+		if( !( mod_team_size[pl_w->pl_no] == 2 && vs_sys_work.hyper_cnt[pl_w->pl_no] == 2
+		 && vs_sys_work.team_w[pl_w->pl_no][0]->act_st == N_SUPER ) ){
+			memset( &pl_w->com_w, 0, sizeof( COM_WORK ) * 13 ) ;
+			pl_w->pl_sw_old = 0 ;
+			pl_w->pl_sw_now = 0 ;
+			pl_w->pl_sw_new = 0 ;
+			pl_w->pl_last_lvbt = 0 ;
+			pl_w->pl_now_lvbt = 0 ;
+			pl_w->pl_new_lvbt = 0 ;
+		}
+	}
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_w->pos.x = scr_work.stage_right + DOT_X( 64.0f ) ;
 	if( pl_w->disp_dir ) pl_w->pos.x = scr_work.stage_left - DOT_X( 64.0f ) ;
@@ -740,6 +750,11 @@ void pl_sw_set( PLAYER_WORK *pl_w )
 	pl_w->pl_last_lvbt = pl_w->pl_sw_old = pl_w->pl_new_lvbt ;
 	pl_w->pl_new_lvbt = pl_w->pl_sw_new = pl_w->pad_sw.now & ( KEY_START | KEY_LEVER | KEY_BUTTON | KEY_EXTRA ) ;	/* mediums mod: MP, MK */
 	if( pl_w->cpu_flag ) pl_w->pl_new_lvbt = pl_w->pl_sw_new = pl_w->pl_new_lvbt & ~KEY_EXTRA ;	/* mediums mod: the computer's word may hold stray low bits */
+	if( pl_w->gem_sw ){	/* mediums mod: the buttons of the frame the Time Gem passed over */
+		pl_w->pl_new_lvbt = pl_w->pl_sw_new = pl_w->pl_new_lvbt | pl_w->gem_sw ;
+		pl_w->gem_sw = 0 ;
+	}
+	if( pl_w->gem_swap && ( pl_w->pl_new_lvbt & ( KEY_LEFT | KEY_RIGHT ) ) ) pl_w->pl_new_lvbt = pl_w->pl_sw_new = pl_w->pl_new_lvbt ^ ( KEY_LEFT | KEY_RIGHT ) ;	/* mediums mod: Thanos's Mind Gem */
 	pl_w->pl_now_lvbt = pl_w->pl_new_lvbt & ~pl_w->pl_last_lvbt ;
 	pl_w->pl_now_lvbt = pl_w->pl_sw_now = KEY_MED_ADD( pl_w->pl_now_lvbt ) ;	/* mediums mod: a medium pressed while its light is held, or the other way round */
 	if( pl_w->pl_dir ){
@@ -758,7 +773,7 @@ void pl_jump_spd_set( PLAYER_WORK *pl_w )
 	Sint16 *p ;
 	Float x, ax ;
 
-	if( !pl_w->sjump_flag ) tbl = jump_spd_tbl ;
+	if( !SJ_PHYS( pl_w ) ) tbl = jump_spd_tbl ;
 	else tbl = sjump_spd_tbl ;
 	p = &tbl[pl_w->pl_type * 12 + ( pl_w->jump_dir + 1 ) * 4] ;
 	pl_w->spd.y = p[0] * 2.142857f / 256.0f ;
@@ -769,7 +784,7 @@ void pl_jump_spd_set( PLAYER_WORK *pl_w )
 		x = -x ;
 		ax = -ax ;
 	}
-	if( pl_w->speed_up_flag && !pl_w->sjump_flag ){
+	if( pl_w->speed_up_flag && !SJ_PHYS( pl_w ) ){
 		pl_w->spd.y *= 1.25f ;
 		pl_w->acc.y *= 1.5f ;
 		x *= 1.1f ;
@@ -830,7 +845,7 @@ void pl_jump_move( PLAYER_WORK *pl_w )
 	pl_w->jump_move_flag = 1 ;
 	pl_w->pos.y += pl_w->spd.y ;
 	pl_w->spd.y += pl_w->acc.y ;
-	if( !pl_w->sjump_flag ){
+	if( !SJ_PHYS( pl_w ) ){
 		if( !pl_w->speed_up_flag ) tbl = jump_limit_tbl ;
 		else tbl = jump_limit_up_tbl ;
 	} else {
@@ -859,7 +874,7 @@ void pl_sjump_ctrl( PLAYER_WORK *pl_w )
 {
 	Float d ;
 
-	if( !pl_w->sjump_flag ) return ;
+	if( !SJ_PHYS( pl_w ) ) return ;
 	if( pl_w->sjump_cnt < 7 ){
 		pl_w->sjump_cnt ++ ;
 		return ;
@@ -896,6 +911,7 @@ void pl_sjump_top_ck( PLAYER_WORK *pl_w )
 /****************************************************************/
 void pl_jump_hit_ck( PLAYER_WORK *pl_w )
 {
+	if( pl_w->sjump_flag & SJ_NORMAL ) return ;	/* mediums mod: SUPER JUMP OPTIONS */
 	if( pl_w->hit_flag && !pl_w->jump_hit_flag ){
 		pl_w->jump_hit_flag ++ ;
 		pl_w->spd.y *= 0.75f ;
@@ -1142,7 +1158,8 @@ void catch_renda_set( PLAYER_WORK *pl_w, Sint16 no )
 /****************************************************************/
 int catch_renda_ck( PLAYER_WORK *pl_w )
 {
-	if( ( pl_w->renda_timer = pl_w->renda_timer - renda_get( pl_w ) ) > 0 ) return 0 ;
+	/* mediums mod: with EASY INPUTS the thrower's let-go counts too; breaking free is as before */
+	if( ( pl_w->renda_timer = pl_w->renda_timer - renda_get( pl_w ) - ( ( mod_mash_sw( pl_w ) & ~pl_w->pl_now_lvbt & KEY_BUTTON ) != 0 ) ) > 0 ) return 0 ;
 	pl_w->renda_timer = pl_w->renda_max ;
 	return 1 ;
 }

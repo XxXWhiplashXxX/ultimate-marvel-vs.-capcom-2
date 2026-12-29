@@ -9,6 +9,8 @@
 #include "pl_char.h"
 #include "pl_color_old.h"
 
+extern int spi_cg_se( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl31.c */
+
 #define CG( w )	( *( CHAR_DATA * )&( w )->cg_prm )
 
 /* the special palette lines, after the six colours' eight lines of 16 */
@@ -108,7 +110,7 @@ Sint8 pl_char_move( PLAYER_WORK *pl_w )
 			CG( pl_w ) = *( CHAR_DATA * )pl_w->cg_adrs ;
 		} while( !pl_w->cg_ctr ) ;
 		pl_w->frame_box = &pl_w->frame_box_tbl[( ( CHAR_DATA * )pl_w->cg_adrs )->frame_box_no] ;
-		if( pl_w->cg_se ) cg_se_req( pl_w ) ;
+		if( pl_w->cg_se && !spi_cg_se( pl_w ) ) cg_se_req( pl_w ) ;
 	}
 	return end ;
 }
@@ -134,7 +136,7 @@ void pl_char_set( PLAYER_WORK *pl_w, Uint8 group, Uint8 no )
 		} while( !pl_w->cg_ctr ) ;
 	}
 	pl_w->frame_box = &pl_w->frame_box_tbl[( ( CHAR_DATA * )pl_w->cg_adrs )->frame_box_no] ;
-	if( pl_w->cg_se ) cg_se_req( pl_w ) ;
+	if( pl_w->cg_se && !spi_cg_se( pl_w ) ) cg_se_req( pl_w ) ;
 }
 
 /****************************************************************/

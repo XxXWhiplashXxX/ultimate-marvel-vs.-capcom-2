@@ -16,6 +16,41 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl36_def.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c): F1's ULTIMATE */
+
+/****************************************************************/
+/*			Mediums mod: his ultimate version					*/
+/****************************************************************/
+/* the computer keeps this game's moves */
+static int th_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_THANOS ) ;
+}
+
+/* his own moves on MP and MK */
+static int th_mp( PLAYER_WORK *pl_w )
+{
+	return th_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* was the button just pressed a medium one? */
+static int th_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	return th_mp( pl_w ) && ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* a special's strength, which this game counts to 2 but never sets past 1: with mediums, what was the heavy one (that is
+   the older game's medium) is the medium's, and the heavy takes the third */
+static void th_level_set( PLAYER_WORK *pl_w )
+{
+	if( !th_mp( pl_w ) ) return ;
+	if( pl_w->atck_level == 1 ) pl_w->atck_level = 2 ;
+	else if( !pl_w->atck_level && th_med_btn( pl_w ) ) pl_w->atck_level = 1 ;
+}
 
 extern PLAYER_WORK *pls36_03_set( PLAYER_WORK *pl_w, Uint16 no );
 
@@ -73,6 +108,10 @@ static Uint16 com_reality[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl36_sp_
 static Uint16 com_soul[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl36_sp_soul, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Soul Gem (hyper) */
 static Uint16 com_space[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl36_sp_space, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Gauntlet Space (hyper) */
 static Uint16 com_power[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl36_sp_power, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Power Gem (hyper) */
+/* mediums mod */
+static Uint16 com_rock[] = { 3, COM_GROUND, pl36_sp_rock, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* rock pillar, Rock Wave, Fire Wave */
+static Uint16 com_time[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl36_sp_time, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;	/* Time Gem (hyper) */
+static Uint16 com_mind[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl36_sp_mind, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_KICK } ;	/* Mind Gem (hyper, level 3) */
 
 static void ( *pl36_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl36_main,
@@ -103,12 +142,16 @@ static int reality_ck( PLAYER_WORK *pl_w );
 static int soul_ck( PLAYER_WORK *pl_w );
 static int space_ck( PLAYER_WORK *pl_w );
 static int power_ck( PLAYER_WORK *pl_w );
+static int time_ck( PLAYER_WORK *pl_w );
+static int mind_ck( PLAYER_WORK *pl_w );
+static int rock_ck( PLAYER_WORK *pl_w );
 static int chouhatsu_ck( PLAYER_WORK *pl_w );
 static int snapback_ck( PLAYER_WORK *pl_w );
 static int reality_delay_ck( PLAYER_WORK *pl_w );
 static int space_delay_ck( PLAYER_WORK *pl_w );
 static int power_delay_ck( PLAYER_WORK *pl_w );
 static int soul_delay_ck( PLAYER_WORK *pl_w );
+static int gem3_delay_ck( PLAYER_WORK *pl_w );
 static void stand_ret( PLAYER_WORK *pl_w );
 
 /****************************************************************/
@@ -129,10 +172,13 @@ void pl36_com_ck( PLAYER_WORK *pl_w )
 	if( pl_assist_ck( pl_w ) ) return ;
 	if( pl_change_ck( pl_w ) ) return ;
 	if( pl_vcounter_ck( pl_w ) ) return ;
+	if( time_ck( pl_w ) ) return ;	/* mediums mod: before the quarter circles, which the end of these also is */
+	if( mind_ck( pl_w ) ) return ;
 	if( soul_ck( pl_w ) ) return ;
 	if( reality_ck( pl_w ) ) return ;
 	if( space_ck( pl_w ) ) return ;
 	if( power_ck( pl_w ) ) return ;
+	if( rock_ck( pl_w ) ) return ;
 	if( titan_ck( pl_w ) ) return ;
 	if( sphere_ck( pl_w ) ) return ;
 	if( chouhatsu_ck( pl_w ) ) return ;
@@ -154,6 +200,7 @@ static int titan_ck( PLAYER_WORK *pl_w )
 	}
 	if( pl_w->pl_stance == STANCE_AIR && PL36_LW( pl_w )->titan_timer > 0 ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	th_level_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl36_sp_titan ;
@@ -166,6 +213,7 @@ static int sphere_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_sphere, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	th_level_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl36_sp_sphere ;
@@ -222,6 +270,54 @@ static int power_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			Mediums mod: the two gems this game left out. The	*/
+/*			Mind Gem takes three levels							*/
+/*==============================================================*/
+static int gem3_ck( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, int level )
+{
+	if( !th_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com, cw ) ) return 0 ;
+	return *pl_w->gauge_level >= level ;
+}
+
+static int gem3_set( PLAYER_WORK *pl_w, Uint8 type )
+{
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = type ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+static int time_ck( PLAYER_WORK *pl_w )
+{
+	return gem3_ck( pl_w, com_time, &pl_w->com_w5, 1 ) && gem3_set( pl_w, pl36_sp_time ) ;
+}
+
+static int mind_ck( PLAYER_WORK *pl_w )
+{
+	return gem3_ck( pl_w, com_mind, &pl_w->com_w6, 3 ) && gem3_set( pl_w, pl36_sp_mind ) ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: with MP and MK off the heavy one is	*/
+/*			the wave of fire									*/
+/*==============================================================*/
+static int rock_ck( PLAYER_WORK *pl_w )
+{
+	if( !th_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_rock, &pl_w->com_w7 ) ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w7 ) ;
+	th_level_set( pl_w ) ;
+	if( pl_w->atck_level && !th_mp( pl_w ) ) pl_w->atck_level = 2 ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl36_sp_rock ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
 static int chouhatsu_ck( PLAYER_WORK *pl_w )
 {
 	if( !pl_chouhatsu_ck( pl_w, 8 ) ) return 0 ;
@@ -250,7 +346,7 @@ static int snapback_ck( PLAYER_WORK *pl_w )
 /****************************************************************/
 int pl36_delay_ck( PLAYER_WORK *pl_w )
 {
-	if( soul_delay_ck( pl_w ) || reality_delay_ck( pl_w ) || space_delay_ck( pl_w ) || power_delay_ck( pl_w ) ) return 1 ;
+	if( gem3_delay_ck( pl_w ) || soul_delay_ck( pl_w ) || reality_delay_ck( pl_w ) || space_delay_ck( pl_w ) || power_delay_ck( pl_w ) ) return 1 ;
 	return 0 ;
 }
 
@@ -287,6 +383,15 @@ static int soul_delay_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_soul, &pl_w->com_w4 ) ) return 0 ;
 	if( !*pl_w->gauge_level ) return 0 ;
 	pl_w->delay_sp_type = pl36_sp_soul ;
+	return 1 ;
+}
+
+/*==============================================================*/
+static int gem3_delay_ck( PLAYER_WORK *pl_w )	/* mediums mod */
+{
+	if( gem3_ck( pl_w, com_time, &pl_w->com_w5, 1 ) ) pl_w->delay_sp_type = pl36_sp_time ;
+	else if( gem3_ck( pl_w, com_mind, &pl_w->com_w6, 3 ) ) pl_w->delay_sp_type = pl36_sp_mind ;
+	else return 0 ;
 	return 1 ;
 }
 
@@ -460,7 +565,7 @@ static void jump_kick_stomp_start( PLAYER_WORK *pl_w )
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type ){
 		pl_w->routine_2 ++ ;
-		if( pl_w->sjump_flag ){
+		if( SJ_PHYS( pl_w ) ){
 			pl_w->sjump_flag = 0 ;
 			pl_w->spd.x = 1.6666666f ;
 			pl_w->spd.y = -DOT_Y( 2.0f ) ;
@@ -759,6 +864,8 @@ static void sp_soul( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
 static void sp_upper( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
+static void sp_gem3( PLAYER_WORK *pl_w );
+static void sp_rock( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 void pl36_sp_atck( PLAYER_WORK *pl_w )
@@ -769,12 +876,13 @@ void pl36_sp_atck( PLAYER_WORK *pl_w )
 		sp_reality,					/* 02 Gauntlet Reality (hyper) */
 		sp_space,					/* 03 Gauntlet Space (hyper) */
 		sp_power,					/* 04 Power Gem (hyper) */
-		sp_power,					/* 05 */
+		sp_gem3,					/* 05 mediums mod: Time Gem (hyper) */
 		sp_soul,					/* 06 Soul Gem (hyper) */
-		sp_power,					/* 07 */
+		sp_gem3,					/* 07 mediums mod: Mind Gem (hyper) */
 		sp_chouhatsu,					/* 08 Taunt */
 		sp_upper,					/* 09 Uppercut (assist) */
 		sp_snapback,					/* 0a Snapback */
+		sp_rock,					/* 0b mediums mod: rock pillar, Rock Wave, Fire Wave */
 	} ;
 
 	pl_sp_tbl[ pl_w->pl_sp_type ]( pl_w ) ;
@@ -1270,6 +1378,148 @@ static void soul_move( PLAYER_WORK *pl_w )
 	}
 }
 
+static void gem3_init( PLAYER_WORK *pl_w );
+static void gem3_wait( PLAYER_WORK *pl_w );
+static void gem3_start( PLAYER_WORK *pl_w );
+static void gem3_move( PLAYER_WORK *pl_w );
+
+#define GEM3_TIME( w )	( ( w )->pl_sp_type == pl36_sp_time )
+
+/*==============================================================*/
+/*			Mediums mod: the Time Gem and the Mind Gem, as in	*/
+/*			Marvel Super Heroes but started as his other gems	*/
+/*			are here, with the poses and the circling gems this	*/
+/*			game has for them and never used					*/
+/*==============================================================*/
+static void sp_gem3( PLAYER_WORK *pl_w )
+{
+	static void ( *gem3_jmp[])( PLAYER_WORK *pl_w ) = {
+		gem3_init, gem3_wait, gem3_start, gem3_move,
+	} ;
+
+	PL36_LW( pl_w )->hyper_timer = 4 ;
+	gem3_jmp[pl_w->routine_2]( pl_w ) ;
+}
+
+/*==============================================================*/
+static void gem3_init( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *ew ;
+	Uint16 no = GEM3_TIME( pl_w ) ? 3 : 7 ;
+
+	if( pl_w->team_type == 6 ){
+		pl_w->stop_move_flag = 0xff ;
+		pl_w->stop_move_timer = 16 ;
+	}
+	pl_w->routine_2 ++ ;
+	pl_dir_set( pl_w ) ;
+	pl_w->pl_stance = STANCE_STAND ;
+	pl_sp_ef_set( pl_w ) ;
+	pl_w->atck_no = pl36_at_time ;
+	HIT_RESET( pl_w ) ;
+	pl_char_set( pl_w, Char_Special, GEM3_TIME( pl_w ) ? 12 : 14 ) ;
+	if( ( ew = pls36_03_set( pl_w, no ) ) ) ew->dir = 0 ;
+	if( ( ew = pls36_03_set( pl_w, no ) ) ) ew->dir = 16 ;
+}
+
+/*--------------------------------------------------------------*/
+static void gem3_wait( PLAYER_WORK *pl_w )
+{
+	VEC3 ofs ;
+
+	pl_w->delay_timer = 2 ;
+	pl_w->hyper_bg_tm = 5 ;
+	pl_w->stop_move_timer = pl_w->team_type == 6 ? 2 : 0 ;
+	pl_char_move( pl_w ) ;
+	if( pl_w->cg_type ){
+		pl_w->stop_move_flag = 0 ;
+		pl_w->stop_move_timer = 0 ;
+		pl_w->routine_2 ++ ;
+		pl_w->cg_type = 0 ;
+		mvc1_snd_req( GEM3_TIME( pl_w ) ? PL36_SND_TIME : PL36_SND_MIND ) ;
+		ofs.x = 40.0f ;
+		ofs.y = DOT_Y( 160.0f ) ;
+		pl_hyper_start( pl_w, &ofs, GEM3_TIME( pl_w ) ? 1 : 3 ) ;
+	}
+}
+
+/*==============================================================*/
+/*			Both send out a ring, which does their work when	*/
+/*			it takes the opponent								*/
+/*==============================================================*/
+static void gem3_start( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *ew ;
+	int i ;
+
+	pl_w->routine_2 ++ ;
+	pl_w->timer0 = 60 ;
+	mvc1_snd_req( PL36_SND_RING ) ;
+	for( i = 2 ; i < 4 ; i ++ ) if( ( ew = shl36_05_set( pl_w, i ) ) ) ew->sub_type = !GEM3_TIME( pl_w ) ;
+	scr_work.quake_level = 2 ;
+	scr_work.quake_flag = 1 ;
+	gem3_move( pl_w ) ;
+}
+
+/*--------------------------------------------------------------*/
+static void gem3_move( PLAYER_WORK *pl_w )
+{
+	pl_w->delay_timer = 2 ;
+	pl_w->hyper_bg_tm = 5 ;
+	PL36_LW( pl_w )->unk_20 = 0xff ;
+	hyper_color( pl_w, GEM3_TIME( pl_w ) ? 22 : 19 ) ;
+	pl_char_move( pl_w ) ;
+	if( -- pl_w->timer0 < 0 ){
+		pl_w->delay_flag = 0 ;
+		pl_w->delay_timer = 0 ;
+		pl_w->hyper_bg = 0 ;
+		pl_w->hyper_bg_tm = 0 ;
+		pl_se_req( pl_w, 59 ) ;
+		pl_color_trans( pl_w, 0, 0, 1 ) ;
+		stand_ret( pl_w ) ;
+	}
+}
+
+/*==============================================================*/
+/*			Mediums mod: Marvel Super Heroes' heavy standing	*/
+/*			kick and crouching punch and kick, by strength: a	*/
+/*			pillar of rock and its boulder, a wave of rock, and	*/
+/*			a wave of flames									*/
+/*==============================================================*/
+static void sp_rock( PLAYER_WORK *pl_w )
+{
+	static Uint8 rock_atck[3] = { pl36_at_pillar, pl36_at_rock_wave, pl36_at_flame } ;
+
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 ++ ;
+		pl_dir_set( pl_w ) ;
+		pl_w->spd.x = 0.0f ;
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+		pl_w->acc.y = 0.0f ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = pl_w->atck_level ? STANCE_CROUCH : STANCE_STAND ;
+		pl_gauge_add( pl_w, 5 ) ;
+		pl_sp_ef_set( pl_w ) ;
+		pl_w->atck_no = rock_atck[pl_w->atck_level] ;
+		HIT_RESET( pl_w ) ;
+		if( pl_w->atck_level < 2 ) pl_color_trans( pl_w, 2, 2, 1 ) ;	/* the rocks */
+		else ef_color_set( pl_w, 3, 13, 1 ) ;	/* the fire */
+		pl_char_set( pl_w, Char_Special, PL36_CH_ROCK + pl_w->atck_level ) ;
+	}
+	if( pl_char_move( pl_w ) < 0 ){
+		stand_ret( pl_w ) ;
+		return ;
+	}
+	if( pl_w->cg_prm & PL36_ROCK_SE ) mvc1_snd_req( pl_w->atck_level ? PL36_SND_WAVE : PL36_SND_PILLAR ) ;
+	pl_w->cg_prm = 0 ;
+	if( pl_w->cg_type & PL36_ROCK_HIT ){
+		HIT_RESET( pl_w ) ;
+	}
+	if( pl_w->cg_type & PL36_ROCK_SHOT ) shl36_05_set( pl_w, pl_w->atck_level ? 1 : 0 ) ;
+	pl_w->cg_type = 0 ;
+}
+
 /*==============================================================*/
 /*			The taunt											*/
 /*==============================================================*/
@@ -1429,7 +1679,7 @@ PLAYER_WORK *pl36_catch_ck( PLAYER_WORK *pl_w )
 		work = pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ;
 		if( work ){
 			pl_w->dir = work >> 10 ;
-			if( pl_w->atck_level == 1 ){
+			if( pl_w->atck_level == 1 || th_med_btn( pl_w ) ){	/* mediums mod: MP and MK too */
 				if( ( em = pl_catch_ck( pl_w ) ) ){
 					work = 0 ;
 					if( pl_w->atck_pk == 1 ) work = 1 ;
@@ -1604,28 +1854,32 @@ void pl36_sp_gattai( PLAYER_WORK *pl_w )
 /****************************************************************/
 void pl36_sp_assist( PLAYER_WORK *pl_w )
 {
-	static Uint8 assist_tbl[3][2] = {
-		{ pl36_sp_sphere, 0 }, { pl36_sp_titan, 1 }, { pl36_sp_upper, 1 },
+	static Uint8 assist_tbl[2][3][2] = {
+		{ { pl36_sp_sphere, 0 }, { pl36_sp_titan, 1 }, { pl36_sp_upper, 1 } },
+		{ { pl36_sp_sphere, 1 }, { pl36_sp_titan, 1 }, { pl36_sp_rock, 0 } },	/* mediums mod */
 	} ;
+	int own = mod_ultimate( PL_THANOS ) != 0 ;
 
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
-	pl_w->pl_sp_type = assist_tbl[pl_w->pl_personal][0] ;
-	pl_w->atck_level = assist_tbl[pl_w->pl_personal][1] ;
+	pl_w->pl_sp_type = assist_tbl[own][pl_w->pl_personal][0] ;
+	pl_w->atck_level = assist_tbl[own][pl_w->pl_personal][1] ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
 /****************************************************************/
 void pl36_sp_zero( PLAYER_WORK *pl_w )
 {
-	static Uint8 zero_tbl[3][2] = {
-		{ pl36_sp_sphere, 0 }, { pl36_sp_titan, 1 }, { pl36_sp_upper, 1 },
+	static Uint8 zero_tbl[2][3][2] = {
+		{ { pl36_sp_sphere, 0 }, { pl36_sp_titan, 1 }, { pl36_sp_upper, 1 } },
+		{ { pl36_sp_sphere, 1 }, { pl36_sp_titan, 1 }, { pl36_sp_rock, 0 } },	/* mediums mod */
 	} ;
+	int own = mod_ultimate( PL_THANOS ) != 0 ;
 
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
-	pl_w->pl_sp_type = zero_tbl[pl_w->pl_personal][0] ;
-	pl_w->atck_level = zero_tbl[pl_w->pl_personal][1] ;
+	pl_w->pl_sp_type = zero_tbl[own][pl_w->pl_personal][0] ;
+	pl_w->atck_level = zero_tbl[own][pl_w->pl_personal][1] ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

@@ -17,6 +17,8 @@
 #include "burst_ef_old.h"
 #include "pl_act.h"
 #include "pl01_def.h"
+#include "key.h"
+#include "mod_sfa3.h"
 
 extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
 extern int mod_switch( int side, int which ) ;	/* mediums mod: the port's (nl_am.c) */
@@ -705,9 +707,79 @@ static void crouch_kick( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*			mediums mod: Alpha 3's moves (mod_moves.c): the		*/
+/*			headbutts, the two low kicks and the knee drop.		*/
+/*			KEY_SFA marks them (pl_act.c)						*/
+/*==============================================================*/
+static void zan_sfa_start( PLAYER_WORK *pl_w )
+{
+	int air = pl_w->pl_stance == STANCE_AIR, ch ;
+
+	pl_w->routine_2 = 0 ;
+	pl_w->routine_3 = 0 ;
+	if( air ){
+		ch = pl_w->atck_pk ? ZAN_CH_KNEE : ZAN_CH_AHB ;
+		pl_w->atck_no = pl_w->atck_pk ? pl01_at_knee_mk : pl01_at_air_hb ;
+		pl_w->nml_level = pl_w->atck_pk ? 1 : 2 ;
+		if( pl_w->atck_pk ){
+			pl_w->jump_atk_cnt &= JATK_P_MASK ;
+			pl_w->chain_tbl = pl_w->sjump_flag ? sj_mk_tbl : j_mk_tbl ;
+		} else {
+			pl_w->chain_tbl = pl_w->sjump_flag ? sj_hp_tbl : j_hp_tbl ;
+			if( pl_w->jump_atk_cnt & JATK_P_MASK ) pl_w->jump_atk_cnt -= 0x01 ;
+		}
+	} else {
+		pl_w->spd.x = pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		ch = ZAN_CH_HB ;
+		pl_w->atck_no = pl01_at_headbutt ;
+		pl_w->chain_tbl = hp_tbl ;
+		pl_w->nml_level = 2 ;
+	}
+	pl_se_req( pl_w, pl_w->nml_level == 2 ? SE_SWING_H : SE_SWING_M ) ;
+	HIT_RESET( pl_w ) ;
+	pl_char_set( pl_w, 20, ch ) ;
+}
+
+/* on the ground: the headbutt hops forward, 100 dots over 25 frames */
+static void zan_sfa_move( PLAYER_WORK *pl_w )
+{
+	if( pl_w->routine_2 == 1 ){
+		pl_w->pos.x += pl_w->spd.x ;
+		pl_w->pos.y += pl_w->spd.y ;
+		pl_w->spd.y += pl_w->acc.y ;
+		if( pl_w->pos.y <= pl_w->ground_y && pl_w->spd.y < 0.0f ){
+			pl_w->routine_2 = 2 ;
+			pl_w->pos.y = pl_w->ground_y ;
+			pl_w->spd.x = pl_w->spd.y = pl_w->acc.y = 0.0f ;
+			pl_land_ef_set( pl_w ) ;
+			pl_char_set( pl_w, 20, ZAN_CH_HB_LAND ) ;
+			return ;
+		}
+		pl_char_move( pl_w ) ;
+		return ;
+	}
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	if( pl_w->cg_type == SFA_LEAP ){
+		pl_w->cg_type = 0 ;
+		pl_w->routine_2 = 1 ;
+		pl_w->spd.x = pl_w->pl_dir ? DOT_X( 4.0f ) : -DOT_X( 4.0f ) ;
+		pl_w->spd.y = DOT_Y( 5.0f ) ;
+		pl_w->acc.y = -DOT_Y( 0.4f ) ;
+	}
+}
+
+/*==============================================================*/
 static void nml_atck( PLAYER_WORK *pl_w )
 {
 	pl_brake_set( pl_w ) ;
+	if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod */
+		zan_sfa_start( pl_w ) ;
+		return ;
+	}
 	if( pl_w->atck_pk == 1 ){
 		if( pl_w->pl_stance == STANCE_CROUCH ) crouch_kick( pl_w ) ;
 		else stand_kick( pl_w ) ;
@@ -866,6 +938,10 @@ static void jump_kick( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void jump_atck( PLAYER_WORK *pl_w )
 {
+	if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod */
+		zan_sfa_start( pl_w ) ;
+		return ;
+	}
 	if( pl_w->atck_pk == 1 ) jump_kick( pl_w ) ;
 	else jump_punch( pl_w ) ;
 }
@@ -1004,6 +1080,10 @@ static void crouch_kick_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void nml_move( PLAYER_WORK *pl_w )
 {
+	if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod */
+		zan_sfa_move( pl_w ) ;
+		return ;
+	}
 	pl_w->pos.x += pl_w->spd.x ;
 	pl_w->spd.x += pl_w->acc.x ;
 	pl_w->pos.y += pl_w->spd.y ;
@@ -1145,6 +1225,11 @@ static void jump_move( PLAYER_WORK *pl_w )
 {
 	pl_jump_move( pl_w ) ;
 	pl_sjump_top_ck( pl_w ) ;
+	if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod: held until he lands */
+		pl_char_move( pl_w ) ;
+		if( pl_land_ck( pl_w ) ) pl_land_set( pl_w ) ;
+		return ;
+	}
 	if( pl_w->atck_pk == 1 ) jump_kick_move( pl_w ) ;
 	else jump_punch_move( pl_w ) ;
 }
@@ -4397,6 +4482,7 @@ static void com_p_set( PLAYER_WORK *pl_w )
 {
 	VEC3 ofs ;
 
+	if( !( pl_w->catch_no & CATCH_ESC_NG ) ) pl_w->hit_stop = 10 ;	/* mediums mod: MP's grab, teched like a normal throw */
 	ofs.x = -120.0f ;
 	ofs.y = DOT_Y( 48.0f ) ;
 	nage_hit_set( pl_w, &ofs ) ;

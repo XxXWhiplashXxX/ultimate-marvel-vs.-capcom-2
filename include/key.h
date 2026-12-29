@@ -37,12 +37,16 @@
    L+M can be told from M alone, two more unused bits say the light itself is held */
 #define KEY_LP_REAL	0x0002
 #define KEY_LK_REAL	0x0001
+#define KEY_SFA		0x4000	/* mediums mod: in atck_lever alone: a command normal that is Street Fighter Alpha 3's (pl_act.c) */
 #define KEY_NO_LL	0x4000	/* in pad_sw alone: light, light does not give the medium */
 #define KEY_KK_STOP	0x4000	/* in pl_stop_now alone: two kicks were pressed during the hit stop */
 #define MOD_SW_RAPID	0	/* mod_switch's: light, light gives another light (with KEY_NO_LL) */
 #define MOD_SW_KK_JUMP	1	/* two kicks super jump */
 #define MOD_SW_NO_MED	2	/* the medium buttons are switched off: the ultimate versions keep MvC2's 4-button commands */
 #define MOD_SW_TAUNT	3	/* the coin button is held: the home game's taunt */
+#define MOD_SW_EASY	4	/* EASY INPUTS: fewer presses for mashed moves, more time for sequences */
+#define MOD_SW_LPLK	5	/* LP+LK MOVES: Drill Claw and its like are LP+LK, and LP+LK no longer tags */
+#define MOD_SW_LPLK_ON( side )	( mod_switch( side, MOD_SW_LPLK ) && !mod_switch( side, MOD_SW_NO_MED ) )
 #define KEY_EXTRA	0x000f	/* all the bits the mod adds */
 /* the light's bit from its medium or from its REAL bit */
 #define KEY_MED_ADD( w )	( ( w ) | ( ( w ) & KEY_MP ) << 6 | ( ( w ) & KEY_MK ) << 4 | ( ( w ) & KEY_LP_REAL ) << 8 | ( ( w ) & KEY_LK_REAL ) << 6 )

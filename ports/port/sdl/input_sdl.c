@@ -14,9 +14,8 @@
 
 const INPUT_ACTION input_actions[ACTIONS] = {
     { "up", JVS_UP },      { "down", JVS_DOWN }, { "left", JVS_LEFT }, { "right", JVS_RIGHT },
-    { "b1", JVS_B1 },      { "b2", JVS_B2 },     { "b3", JVS_B3 },     { "b4", JVS_B4 },
-    { "b5", JVS_B5 },      { "b6", JVS_B6 },
-    { "mp", JVS_MP },      { "mk", JVS_MK },     /* mediums mod */
+    { "b1", JVS_B1 },      { "mp", JVS_MP },     { "b2", JVS_B2 },     { "b3", JVS_B3 },     /* mediums mod: mp, mk */
+    { "b4", JVS_B4 },      { "mk", JVS_MK },     { "b5", JVS_B5 },     { "b6", JVS_B6 },     /* after the lights */
     { "start", JVS_START }, { "coin", 0 },
 };
 
@@ -36,13 +35,13 @@ static const BINDING pad_defaults[2][ACTIONS][4] = {{
     { BUTTON(DPAD_LEFT) },
     { BUTTON(DPAD_RIGHT) },
     { BUTTON(WEST) },               /* light punch */
+    { BUTTON(NORTH) },              /* medium punch */
     { AXIS(RIGHT_TRIGGER, 1) },     /* heavy punch */
     { BUTTON(RIGHT_SHOULDER) },     /* assist 1 */
     { BUTTON(SOUTH) },              /* light kick */
+    { BUTTON(EAST) },               /* medium kick */
     { AXIS(LEFT_TRIGGER, 1) },      /* heavy kick */
     { BUTTON(LEFT_SHOULDER) },      /* assist 2 */
-    { BUTTON(NORTH) },              /* medium punch */
-    { BUTTON(EAST) },               /* medium kick */
     { BUTTON(START) },
     { BUTTON(BACK) },
 }, {
@@ -51,20 +50,20 @@ static const BINDING pad_defaults[2][ACTIONS][4] = {{
     { BUTTON(DPAD_LEFT), AXIS(LEFTX, -1) },
     { BUTTON(DPAD_RIGHT), AXIS(LEFTX, 1) },
     { BUTTON(WEST) },               /* light punch */
+    { BUTTON(NORTH) },              /* medium punch */
     { AXIS(RIGHT_TRIGGER, 1) },     /* heavy punch */
     { BUTTON(RIGHT_SHOULDER) },     /* assist 1 */
     { BUTTON(SOUTH) },              /* light kick */
+    { BUTTON(EAST) },               /* medium kick */
     { AXIS(LEFT_TRIGGER, 1) },      /* heavy kick */
     { BUTTON(LEFT_SHOULDER) },      /* assist 2 */
-    { BUTTON(NORTH) },              /* medium punch */
-    { BUTTON(EAST) },               /* medium kick */
     { BUTTON(START) },
     { BUTTON(BACK) },
 }};
 
 static const BINDING key_defaults[2][ACTIONS] = {
-    { KEY(UP), KEY(DOWN), KEY(LEFT), KEY(RIGHT), KEY(C), KEY(Z), KEY(V), KEY(D), KEY(A), KEY(F), KEY(X), KEY(S), KEY(RETURN), KEY(APOSTROPHE) },
-    { KEY(HOME), KEY(END), KEY(DELETE), KEY(PAGEDOWN), KEY(E), KEY(Q), KEY(R), KEY(3), KEY(1), KEY(4), KEY(W), KEY(2), KEY(BACKSPACE), KEY(EQUALS) },
+    { KEY(UP), KEY(DOWN), KEY(LEFT), KEY(RIGHT), KEY(C), KEY(X), KEY(Z), KEY(V), KEY(D), KEY(S), KEY(A), KEY(F), KEY(RETURN), KEY(APOSTROPHE) },
+    { KEY(HOME), KEY(END), KEY(DELETE), KEY(PAGEDOWN), KEY(E), KEY(W), KEY(Q), KEY(R), KEY(3), KEY(2), KEY(1), KEY(4), KEY(BACKSPACE), KEY(EQUALS) },
 };
 
 void input_defaults(int pl, int action) {
@@ -194,29 +193,30 @@ void input_save(int pl) {
             len += snprintf(value + len, sizeof value - len, "%s%s", i > 0 ? ", " : "",
                             binding_name(&bindings[pl][a][i], one, sizeof one));
         }
-        config_set(key, i > 0 ? value : "none");
+        {
+            const char* old = config_get(key);
+            if (old == NULL || strcmp(old, i > 0 ? value : "none") != 0) {
+                config_set(key, i > 0 ? value : "none");
+            }
+        }
     }
 }
 
-/* a key replaces the action's keys, a button or axis its controller's */
+/* mediums mod: added to the control's keys and buttons. Nothing is replaced, here or on another control, so one button can
+   work several (a macro); when the control is full, its last goes */
 void input_set(int pl, int action, const BINDING* b) {
-    int a, i, j;
-    int pad = b->type != BIND_KEY;
-    for (a = 0; a < ACTIONS; a++) {
-        for (i = j = 0; i < MAX_BINDINGS && bindings[pl][a][i].type != BIND_NONE; i++) {
-            const BINDING* o = &bindings[pl][a][i];
-            int same = o->type == b->type && o->code == b->code && o->dir == b->dir;
-            if (!same && !(a == action && (o->type != BIND_KEY) == pad)) {
-                bindings[pl][a][j++] = *o;
-            }
-        }
-        for (; j < MAX_BINDINGS; j++) {
-            memset(&bindings[pl][a][j], 0, sizeof bindings[pl][a][j]);
+    int i;
+    for (i = 0; i < MAX_BINDINGS && bindings[pl][action][i].type != BIND_NONE; i++) {
+        const BINDING* o = &bindings[pl][action][i];
+        if (o->type == b->type && o->code == b->code && o->dir == b->dir) {
+            return;
         }
     }
-    for (i = 0; i < MAX_BINDINGS - 1 && bindings[pl][action][i].type != BIND_NONE; i++) {
-    }
-    bindings[pl][action][i] = *b;
+    bindings[pl][action][i < MAX_BINDINGS ? i : MAX_BINDINGS - 1] = *b;
+}
+
+void input_clear(int pl, int action) {
+    memset(bindings[pl][action], 0, sizeof bindings[pl][action]);
 }
 
 /* a pad as the log's devices lines give it: its name, ids and connection (wireless: Bluetooth or a dongle) */
@@ -300,6 +300,8 @@ static const struct {
     { "medium_buttons", { "on", "off" } },
     { "light_light", { "rapid", "mediums", "off" } },
     { "two_kicks_jump", { "on", "off" } },
+    { "easy_inputs", { "on", "off" } },
+    { "lp_lk_moves", { "on", "off" } },
     { "assist_names", { "on", "off" } },
 };
 static int mod_at[MOD_SWITCHES], mod_read;
@@ -351,6 +353,12 @@ void input_mod(HOST_INPUT* in) {
         }
         if (mod_now(MOD_JUMP) == 0) {
             in->player[pl] |= JVS_KK_JUMP;
+        }
+        if (mod_now(MOD_EASY) == 0) {
+            in->player[pl] |= JVS_EASY;
+        }
+        if (mod_now(MOD_LPLK) == 0) {
+            in->player[pl] |= JVS_LPLK;
         }
     }
 }

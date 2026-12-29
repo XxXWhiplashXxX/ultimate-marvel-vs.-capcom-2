@@ -1,5 +1,6 @@
 /* The frame's drawing: the stage's models and the works' models in their lists, the sprites by
    draw priority, and the screen fade. */
+#include "pl31_def.h"
 #include "player.h"
 #include "vec.h"
 #include "nl.h"
@@ -451,7 +452,13 @@ void game_disp( void )
 {
 	int mode ;
 
-	if( mod_black_bg_tm && !flash_flag_get() ){	/* mediums mod: black behind the fighters, as in MvC1's Shichisei Ranka */
+	if( mod_white_bg_tm && !flash_flag_get() ){	/* mediums mod: a white screen with only the hit sparks, as Final Mission's in Marvel Super Heroes vs. Street Fighter */
+		prio_disp() ;
+		nlObjPutSetOnWhite( 1 ) ;	/* the hit sparks, painted over the white: added to it they wouldn't show */
+		far_obj_disp() ;
+		far_obj2_disp() ;
+		nlObjPutSetOnWhite( 0 ) ;
+	} else if( mod_black_bg_tm && !flash_flag_get() ){	/* mediums mod: black behind the fighters, as in MvC1's Shichisei Ranka */
 		prio_disp() ;
 		front_disp() ;
 	} else if( ( mode = flash_flag_get() ) ){
@@ -487,8 +494,9 @@ static void prio_disp( void )
 	for( i = 0 ; i < PRIO_MAX ; i ++ ){
 		for( j = 0 ; j < disp_prio_cnt[i] ; j ++ ){
 			w = disp_prio_w[i][j] ;
-			if( w->chain_no == CHAIN_PL ) pl_disp( w ) ;
-			else ef_disp( w ) ;
+			if( w->chain_no == CHAIN_PL ){
+				if( !mod_white_bg_tm || mod_white_pl ) pl_disp( w ) ;	/* mediums mod */
+			} else ef_disp( w ) ;
 		}
 	}
 }
@@ -504,6 +512,7 @@ static void pl_disp( PLAYER_WORK *w )
 	int n ;
 
 	if( !w->disp_flag ) return ;
+	if( MOD_INVIS( w ) ) return ;	/* mediums mod: Spiral's Invisibility Dance */
 	scr_matrix_set() ;
 	nlMakeModelViewProjectMatrix( 640.0f, 480.0f ) ;
 	nlScreenPoint( w->pos.x, w->pos.y, w->pos.z, &sx, &sy, &sz ) ;

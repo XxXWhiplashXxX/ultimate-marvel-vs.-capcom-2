@@ -10,6 +10,8 @@
 #include "effect.h"
 #include "pl_char.h"
 
+extern int pl29_str( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl29.c, 2 for the medium */
+
 /* how many frames each hit waits, and how far in front of him it falls, by his level and which hit */
 static Sint8 shl29_00_time_tbl[2 * 8] = {
 	0, 16, 32, 0, 0, 0, 0, 0,
@@ -19,6 +21,10 @@ static Sint16 shl29_00_x_tbl[2 * 5] = {
 	-128, -160, -192, 0, 0,
 	-128, -176, -224, -272, -320,
 } ;
+
+/* mediums mod: the medium's four, between the two */
+static Sint8 shl29_00_time_m[4] = { 0, 13, 26, 39 } ;
+static Sint16 shl29_00_x_m[4] = { -128, -168, -208, -248 } ;
 
 /* the effect's own work, from obj_flag */
 typedef struct SHL29_00_LOCAL_W {
@@ -107,9 +113,15 @@ static void shl29_00_row( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->timer1 = ew->timer0 = shl29_00_time_tbl[pl_w->atck_level * 8 + ew->sub_type] ;
 		ew->timer1 -= 4 ;
 		x = DOT_X( shl29_00_x_tbl[pl_w->atck_level * 5 + ew->sub_type] ) ;
+		if( pl29_str( pl_w ) == 2 ){	/* mediums mod */
+			SHL29_00_LW( ew )->se_no = 3 ;
+			ew->timer1 = ew->timer0 = shl29_00_time_m[ew->sub_type] ;
+			ew->timer1 -= 4 ;
+			x = DOT_X( shl29_00_x_m[ew->sub_type] ) ;
+		}
 		if( ew->disp_dir ) x = -x ;
 		ew->pos.x += x ;
-		ew->atck_no = ( pl_w->atck_level << 1 ) + 53 ;
+		ew->atck_no = pl29_str( pl_w ) == 2 ? 54 : ( pl_w->atck_level << 1 ) + 53 ;
 		HIT_RESET( ew ) ;
 		pl_char_set( ew, 22, 2 ) ;
 		ew->disp_flag = 0 ;

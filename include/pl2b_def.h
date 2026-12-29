@@ -18,6 +18,7 @@
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl2b_at_upper		0x12	/* The launcher (pl2b_upper), crouching */
+#define	pl2b_at_berserk_m	0x1b	/* mediums mod: the medium Berserker Claw, in a row nothing used */
 #define	pl2b_at_stand_lp_2	0x19	/* Second hit of the standing light punch */
 #define	pl2b_at_stand_hp_2	0x1a	/* Second hit of the standing heavy punch */
 #define	pl2b_at_throw_2		0x20	/* Ground throw: the opponent tossed away after the slam */
@@ -39,7 +40,8 @@
 /* the character's own work, in tlocal, read by its effects */
 typedef struct PL2B_LOCAL_W {
 	Uint8	birdie_flag;	/* 00: set while Birdie's or Hyper Birdie's effect is out */
-	Uint8	unk_01[7];
+	Uint8	med_flag;	/* 01: mediums mod: the special under way is the medium one */
+	Uint8	unk_02[6];
 	struct PLAYER_WORK *drag_w;	/* 08: the opponent being dragged */
 } PL2B_LOCAL_W;
 

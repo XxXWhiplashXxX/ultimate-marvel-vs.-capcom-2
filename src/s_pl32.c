@@ -17,6 +17,51 @@
 #include "pl_color.h"
 #include "pl32_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
+
+/* the character's own work */
+#define COL_LW( pl_w )	( ( PL32_LOCAL_W * )&( pl_w )->tlocal[0] )
+
+/****************************************************************/
+/*			mediums mod: Colossus with X-Men: Children of the	*/
+/*			Atom's specials and medium ones						*/
+/****************************************************************/
+static int col_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_COLOSSUS ) ;
+}
+
+/* was the button just pressed a medium one, with the medium buttons on? */
+static int col_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	return col_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) && ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* a special pressed with a medium button takes the heavy one's way, marked as the medium one: kept in his own work,
+   so a rollback takes it back too */
+static void col_med_set( PLAYER_WORK *pl_w )
+{
+	COL_LW( pl_w )->med = !pl_w->atck_level && col_med_btn( pl_w ) ;
+	if( COL_LW( pl_w )->med ) pl_w->atck_level = 1 ;
+}
+
+/* 0 light, 1 heavy, 2 medium */
+static int col_str( PLAYER_WORK *pl_w )
+{
+	if( !pl_w->atck_level ) return 0 ;
+	return COL_LW( pl_w )->med ? 2 : 1 ;
+}
+
+/* the heavy tackle and swing as in Children of the Atom: this game's heavy ones are the medium, or the heavy with the
+   medium buttons off */
+static int col_heavy( PLAYER_WORK *pl_w )
+{
+	return col_str( pl_w ) == 1 && col_own( pl_w ) && !pl_w->team_no && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
 void pl32_main( PLAYER_WORK *pl_w );
 void pl32_com_ck( PLAYER_WORK *pl_w );
 void pl32_atck_set( PLAYER_WORK *pl_w );
@@ -64,6 +109,7 @@ static Uint16 com_tackle[] = { 3, 0, pl32_sp_tackle, 0, KEY_DOWN, KEY_DOWN | KEY
 static Uint16 com_swing[] = { 3, 0, pl32_sp_swing, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Giant Swing */
 static Uint16 com_armor[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl32_sp_armor, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Super Armor */
 static Uint16 com_dive[] = { 3, COM_HYPER | COM_ALL_SW, pl32_sp_dive, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Super Dive */
+static Uint16 com_grab[] = { 3, COM_GROUND, pl32_sp_grab, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* mediums mod: Body Hold, the grab of an opponent on the floor */
 
 static void ( *pl32_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl32_main,
@@ -94,6 +140,7 @@ static Uint8 tackle_ck( PLAYER_WORK *pl_w );
 static Uint8 swing_ck( PLAYER_WORK *pl_w );
 static Uint8 armor_ck( PLAYER_WORK *pl_w );
 static Uint8 dive_ck( PLAYER_WORK *pl_w );
+static Uint8 grab_ck( PLAYER_WORK *pl_w );	/* mediums mod */
 static int chouhatsu_ck( PLAYER_WORK *pl_w );
 static int snapback_ck( PLAYER_WORK *pl_w );
 static int dive_delay_ck( PLAYER_WORK *pl_w );
@@ -120,6 +167,7 @@ void pl32_com_ck( PLAYER_WORK *pl_w )
 	if( armor_ck( pl_w ) ) return ;
 	if( tackle_ck( pl_w ) ) return ;
 	if( swing_ck( pl_w ) ) return ;
+	if( grab_ck( pl_w ) ) return ;	/* mediums mod */
 	if( chouhatsu_ck( pl_w ) ) return ;
 	if( snapback_ck( pl_w ) ) return ;
 	pl_dash_ck( pl_w ) ;
@@ -142,6 +190,7 @@ static Uint8 tackle_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl32_sp_tackle ;
+	col_med_set( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -158,6 +207,23 @@ static Uint8 swing_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl32_sp_swing ;
+	col_med_set( pl_w ) ;	/* mediums mod */
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/*			mediums mod: Body Hold								*/
+/*==============================================================*/
+static Uint8 grab_ck( PLAYER_WORK *pl_w )
+{
+	if( !col_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_grab, &pl_w->com_w5 ) ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl32_sp_grab ;
+	col_med_set( pl_w ) ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -467,6 +533,10 @@ static void stand_punch( PLAYER_WORK *pl_w )
 		pl_w->atck_no = ATCK_STAND_HP ;
 		pl_w->chain_tbl = hp_tbl ;
 		pl_w->nml_level = 2 ;
+		if( ( pl_w->atck_lever & KEY_FORWARD ) && col_own( pl_w ) ){	/* mediums mod: Children of the Atom's */
+			pl_w->char_no.b.no = pl32_ch_fwd_hp ;
+			pl_w->atck_no = pl32_at_fwd_hp ;
+		}
 		break ;
 	}
 	HIT_RESET( pl_w ) ;
@@ -1113,11 +1183,12 @@ static void tackle_move( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw );
 static void tackle_init( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
 {
 	/* speed and its change, x then y, in 1/65536ths, for each of sub_type's kinds */
-	static Sint32 spd_tbl[16] = {
+	static Sint32 spd_tbl[20] = {
 		-0x000a0000,  0x00001000,  0x00000000,  0x00000000,
 		-0x00080000,  0x00000000,  0x000a0000, -0x00001000,
 		-0x000a0000,  0x00001000,  0x00000000,  0x00000000,
 		-0x00080000,  0x00000000, -0x00080000, -0x00001000,
+		-0x00068000,  0x00002000,  0x00100000, -0x00002000,	/* mediums mod: Children of the Atom's heavy one, steeply up */
 	} ;
 
 	pl_w->routine_2 ++ ;
@@ -1134,6 +1205,7 @@ static void tackle_init( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
 		if( !pl_w->atck_level ) pl_w->sub_type = 2 ;
 		else pl_w->sub_type = 3 ;
 	}
+	if( col_heavy( pl_w ) ) pl_w->sub_type = 4 ;	/* mediums mod */
 	pl_w->atck_no = pl_w->atck_level + 48 ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level ) ;
@@ -1160,8 +1232,34 @@ static void tackle_move( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
 		pl_w->routine_2 ++ ;
 		lw->sp_armor_flag = 1 ;
 		pl_w->timer1 = 0 ;
-		if( pl_w->sub_type == 1 ) pl_air_set( pl_w ) ;
+		if( pl_w->sub_type == 1 || pl_w->sub_type == 4 ) pl_air_set( pl_w ) ;
 	}
+}
+
+/*==============================================================*/
+/*			mediums mod: back + a kick stops the charge, as in	*/
+/*			Children of the Atom: he rolls, dropping if he is	*/
+/*			in the air											*/
+/*==============================================================*/
+#define TACKLE_ROLL		18		/* the roll, once round */
+
+static int tackle_stop_ck( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
+{
+	if( !col_own( pl_w ) || pl_w->team_no ) return 0 ;
+	if( !( pl_w->pl_sw_new & KEY_BACK ) || !( pl_w->pl_sw_now & ( KEY_KICK | KEY_MK | KEY_LK_REAL ) ) ) return 0 ;
+	pl_w->routine_2 ++ ;
+	pl_w->spd.x = pl_w->acc.x = 0.0f ;
+	pl_w->spd.y = pl_w->acc.y = 0.0f ;
+	pl_w->timer1 = TACKLE_ROLL ;
+	if( pl_w->pl_stance == STANCE_AIR ){
+		pl_w->spd.x = pl_w->pl_dir ? DOT_X( 1.0f ) : -DOT_X( 1.0f ) ;
+		pl_w->acc.x = pl_w->pl_dir ? -DOT_X( 0.125f ) : DOT_X( 0.125f ) ;
+		pl_w->acc.y = -DOT_Y( 0.375f ) ;
+	}
+	HIT_RESET( pl_w ) ;
+	pl_char_set( pl_w, Char_Special, 3 ) ;
+	lw->sp_armor_flag = 0 ;
+	return 1 ;
 }
 
 /*==============================================================*/
@@ -1172,6 +1270,7 @@ static void tackle_rush( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
 {
 	int end ;
 
+	if( tackle_stop_ck( pl_w, lw ) ) return ;	/* mediums mod */
 	pl_w->pos.x += pl_w->spd.x ;
 	pl_w->spd.x += pl_w->acc.x ;
 	pl_w->pos.y += pl_w->spd.y ;
@@ -1225,6 +1324,9 @@ static void tackle_end( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
 			pl_w->pos.y = pl_w->ground_y ;
 			pl_stand_ret( pl_w ) ;
 		}
+	} else if( pl_w->timer1 ){	/* mediums mod: the stopped charge's roll on the ground */
+		pl_char_move( pl_w ) ;
+		if( !-- pl_w->timer1 ) pl_stand_ret( pl_w ) ;
 	} else if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
 }
 
@@ -1261,6 +1363,7 @@ static void swing_init( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
 	pl_w->acc.y = 0.0f ;
 	pl_w->spd.x = -DOT_X( 8.0f ) ;
 	pl_w->acc.x = 0.46875f ;
+	if( col_heavy( pl_w ) ) pl_w->acc.x = 0.34f ;	/* mediums mod: goes as far as Children of the Atom's in its 30 frames */
 	if( pl_w->pl_dir ){
 		pl_w->spd.x = -pl_w->spd.x ;
 		pl_w->acc.x = -pl_w->acc.x ;
@@ -1276,6 +1379,7 @@ static void swing_move( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
 	if( !pl_w->cg_type ){
 		pl_w->routine_2 ++ ;
 		pl_w->timer0 = !pl_w->atck_level ? 10 : 20 ;
+		if( col_heavy( pl_w ) ) pl_w->timer0 = 30 ;	/* mediums mod */
 	}
 }
 
@@ -1651,11 +1755,72 @@ static void sp_stand_hk( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
 	stand_hk_jmp[pl_w->routine_2]( pl_w, lw ) ;
 }
 
+/*==============================================================*/
+/*			mediums mod: Body Hold's opponent: lying on the		*/
+/*			floor in front, or just landing on it. Twice in a	*/
+/*			combo at most, as every throw						*/
+/*==============================================================*/
+#define GRAB_REACH		85.0f	/* Children of the Atom's throw box ends there */
+
+static PLAYER_WORK *down_catch_ck( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->target_w ;
+	Float x ;
+
+	if( vs_sys_work.ctrl_flag & CTRL_NO_THROW || vs_sys_work.vs_st != VS_FIGHT || pl_w->catch_atck_ng_timer ) return 0 ;
+	if( ABYSS_CK( em ) || !em->be_flag || !em->vital_new || em->ko_flag || em->change_req || em->team_no || em->catch_cnt >= 2 ) return 0 ;
+	if( em->pl_stance != STANCE_DOWN ) return 0 ;
+	if( em->routine_1 == PL_NORM ){
+		if( em->act_st != N_DOWN ) return 0 ;
+	} else if( em->routine_1 == PL_CAUGHT ){
+		if( !em->catch_type ) return 0 ;
+	} else if( em->routine_1 != PL_DAMAGE || em->dm_no == 12 ) return 0 ;	/* 12: being knocked out of the fight */
+	x = em->pos.x - pl_w->pos.x ;
+	if( !pl_w->pl_dir ) x = -x ;
+	if( x < -DOT_X( 16.0f ) || x > DOT_X( GRAB_REACH + em->hit_box_tbl[PUSH_BOX + STANCE_STAND].w ) ) return 0 ;
+	return em ;
+}
+
+/*==============================================================*/
+/*			He bends down to pick the opponent up; the button	*/
+/*			picks the throw										*/
+/*==============================================================*/
+static void sp_grab( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw )
+{
+	static Uint8 no_tbl[3] = { pl32_ct_toss, pl32_ct_slam, pl32_ct_back } ;	/* light, heavy, medium */
+	PLAYER_WORK *em ;
+
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 ++ ;
+		pl_w->spd.x = pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_dir_set( pl_w ) ;
+		pl_color_set( pl_w, PC_DEFAULT ) ;
+		pl_sp_ef_set( pl_w ) ;
+		pl_w->atck_no = pl32_at_toss ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, Char_Catch, pl32_ch_grab_miss ) ;
+	} else if( pl_char_move( pl_w ) < 0 ){
+		pl_stand_ret( pl_w ) ;
+	} else if( pl_w->cg_type && ( em = down_catch_ck( pl_w ) ) ){
+		pl_gauge_add( pl_w, 5 ) ;
+		pl_w->catch_no = no_tbl[col_str( pl_w )] | CATCH_ESC_NG | CATCH_ESC2_NG ;
+		em->pl_stance = STANCE_STAND ;
+		em->down_timer = 0 ;
+		em->down_hit_flag = em->down_lift_flag = 0 ;
+		em->spd.x = em->spd.y = em->acc.x = em->acc.y = 0.0f ;
+		pl_catch_set( pl_w, em ) ;
+	}
+}
+
 /****************************************************************/
 void pl32_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void ( *pl_sp_tbl[])( PLAYER_WORK *pl_w, PL32_LOCAL_W *lw ) = {
 		sp_tackle, sp_swing, sp_armor, sp_dive, sp_chouhatsu, sp_snapback, sp_stand_hk,
+		sp_grab,	/* mediums mod */
 	} ;
 
 	PL32_LOCAL_W *lw = ( PL32_LOCAL_W * )&pl_w->tlocal[0] ;
@@ -1670,6 +1835,13 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
+	if( pl_w->atck_pk == 0 && !pl_w->atck_level && col_med_btn( pl_w ) ){	/* mediums mod: MP throws too, as HK */
+		if( ( em = pl_catch_ck( pl_w ) ) ){
+			pl_w->catch_no = 1 ;
+			return em ;
+		}
+		return 0 ;
+	}
 	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
@@ -1693,7 +1865,7 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || col_med_btn( pl_w ) ) ){	/* mediums mod: MP throws too */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 3 ;
 			return em ;
@@ -1841,6 +2013,27 @@ static void rush_air_set( PLAYER_WORK *pl_w )
 	pls32_00_set( pl_w, 3, 1 ) ;
 }
 
+/*==============================================================*/
+/*			mediums mod: Body Hold: he lifts the opponent		*/
+/*			overhead, bigger ones with both arms under them		*/
+/*==============================================================*/
+static void lift_set( PLAYER_WORK *pl_w )
+{
+	int no = ( pl_w->catch_no & CATCH_NO_MASK ) - pl32_ct_toss ;
+	VEC3 ofs ;
+
+	if( pl_w->catch_w->hit_box_tbl[PUSH_BOX + STANCE_STAND].w >= 30 ) no += 3 ;
+	pl_w->hit_stop = 5 ;
+	pl_char_set( pl_w, Char_Catch, pl32_ch_lift + no ) ;
+	pl_w->spd.x = pl_w->spd.y = 0.0f ;
+	pl_w->acc.x = pl_w->acc.y = 0.0f ;
+	ofs.x = -DOT_X( 40.0f ) ;
+	ofs.y = DOT_Y( 15.0f ) ;
+	ofs.z = 0.0f ;
+	nage_hit_set( pl_w, &ofs ) ;
+	catch_gauge_add( pl_w ) ;
+}
+
 /****************************************************************/
 /*			Start the throw that pl32_catch_ck chose			*/
 /****************************************************************/
@@ -1848,6 +2041,7 @@ void	pl32_catch_set( PLAYER_WORK *pl_w )
 {
 	static void ( *catch_set_jmp[])( PLAYER_WORK *pl_w ) = {
 		rush_set, nml_k_set, nml_p_set, jump_p_set, rush_air_set,
+		lift_set, lift_set, lift_set,	/* mediums mod */
 	} ;
 
 	catch_set_jmp[pl_w->catch_no & CATCH_NO_MASK]( pl_w ) ;
@@ -2161,6 +2355,28 @@ static void rush_air_catch( PLAYER_WORK *pl_w )
 	rush_air_jmp[pl_w->routine_2]( pl_w, ( PL32_LOCAL_W * )&pl_w->tlocal[0] ) ;
 }
 
+/*==============================================================*/
+/*			mediums mod: Body Hold's toss, away in front		*/
+/*==============================================================*/
+static void toss_catch( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em ;
+
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	if( pl_w->cg_type ){
+		pl_w->cg_type = 0 ;
+		em = pl_w->catch_w ;
+		em->catch_type = 16 ;
+		em->pl_stance = STANCE_AIR ;
+		em->atck_no = pl32_at_toss ;
+		pl_w->atck_no = pl32_at_toss ;
+		em->pl_dir = pl_w->pl_dir ^ 1 ;
+	}
+}
+
 /****************************************************************/
 /*			A throw in progress									*/
 /****************************************************************/
@@ -2168,6 +2384,7 @@ void	pl32_catch( PLAYER_WORK *pl_w )
 {
 	static void ( *catch_jmp[])( PLAYER_WORK *pl_w ) = {
 		rush_catch, nml_k_catch, nml_p_catch, jump_p_catch, rush_air_catch,
+		toss_catch, nml_p_catch, nml_k_catch,	/* mediums mod */
 	} ;
 
 	pl_w->catch_flag = 1 ;
@@ -2299,6 +2516,7 @@ void	pl32_hold( PLAYER_WORK *pl_w )
 {
 	static void ( *hold_jmp[])( PLAYER_WORK *pl_w ) = {
 		rush_hold_pos, hold, hold, hold, hold,
+		hold, hold, hold,	/* mediums mod */
 	} ;
 
 	hold_jmp[pl_w->catch_no & CATCH_NO_MASK]( pl_w ) ;
@@ -2361,6 +2579,13 @@ void	pl32_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	if( mod_ultimate( PL_COLOSSUS ) ){	/* mediums mod: Giant Swing, Power Tackle, then Body Hold */
+		static Uint8 sp_tbl[3] = { pl32_sp_swing, pl32_sp_tackle, pl32_sp_grab } ;
+
+		pl_w->pl_sp_type = sp_tbl[pl_w->pl_personal] ;
+		COL_LW( pl_w )->med = 1 ;
+		pl_w->atck_level = COL_LW( pl_w )->med ;
+	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2382,6 +2607,14 @@ void	pl32_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl32_sp_stand_hk ;
 		pl_w->atck_level = 1 ;
 		break ;
+	}
+	if( mod_ultimate( PL_COLOSSUS ) ){	/* mediums mod: Giant Swing, Power Tackle, then the light
+		   tackle, as Body Hold would never have anyone on the floor */
+		static Uint8 sp_tbl[3] = { pl32_sp_swing, pl32_sp_tackle, pl32_sp_tackle } ;
+
+		pl_w->pl_sp_type = sp_tbl[pl_w->pl_personal] ;
+		COL_LW( pl_w )->med = pl_w->pl_personal != 2 ;
+		pl_w->atck_level = COL_LW( pl_w )->med ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
 }

@@ -10,29 +10,80 @@
 #include "effect.h"
 #include "pl_com.h"
 #include "pl_dmg.h"
+#include "combo.h"
 #include "pl_sub.h"
 #include "pl_act.h"
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl29_def.h"
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
+
+#define MOD_JUG_PW_FIX	67	/* mediums mod: F1's POWER UP FIX (start.c) */
+
 /* the character's own work, in tlocal */
 typedef struct PL29_LOCAL_W {
 	Uint8	rush_col;		/* 00: the charge of sp_headcrush has set his colour */
 	Sint8	flash;			/* 01: the charge's flash, 0 to 3 */
 	Sint8	pw_timer;		/* 02: frames left of the power-up's pose, sp_powerup */
-	Uint8	unk_03;
+	Uint8	med;			/* 03: mediums mod: the special under way is the medium one */
 	Uint8	pw_on;			/* 04: the power-up is on */
 	Uint8	pw_set;			/* 05: sp_powerup asks for it; the next move clears it */
 	Sint8	pw_used;		/* 06: a powered hit or a throw has used it */
 	Sint8	pw_glow;		/* 07: its glow, 0 to 7 */
-	Uint8	unk_08[2];
+	Uint8	pw_owed;		/* 08: mediums mod: a tag out came before the power-up was used */
+	Uint8	unk_09;
 	Sint16	rush_time;		/* 0a: frames the charge may still last */
 	Sint8	rush_hits;		/* 0c: hits the charge has made */
 } PL29_LOCAL_W;
 
 /* the code reaches tlocal afresh each time rather than through a pointer */
 #define LW	( ( PL29_LOCAL_W * )pl_w->tlocal )
+
+/****************************************************************/
+/*			mediums mod: Juggernaut with X-Men vs. Street		*/
+/*			Fighter's command grab and medium specials			*/
+/****************************************************************/
+static int jug_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_JUGGERNAUT ) ;
+}
+
+/* was the button just pressed a medium one, with the medium buttons on? */
+static int jug_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	return jug_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) && ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* a special pressed with a medium button takes the heavy one's way, marked as the medium one: kept in his own work,
+   so a rollback takes it back too */
+static void jug_med_set( PLAYER_WORK *pl_w )
+{
+	LW->med = !pl_w->atck_level && jug_med_btn( pl_w ) ;
+	if( LW->med ) pl_w->atck_level = 1 ;
+}
+
+/* an assist's or a counter's special: the medium one */
+static void jug_partner_med( PLAYER_WORK *pl_w )
+{
+	LW->med = mod_ultimate( PL_JUGGERNAUT ) != 0 ;
+	if( LW->med ) pl_w->atck_level = 1 ;
+}
+
+/* 0 light, 1 heavy, 2 medium */
+static int jug_str( PLAYER_WORK *pl_w )
+{
+	if( !pl_w->atck_level ) return 0 ;
+	return LW->med ? 2 : 1 ;
+}
+
+int pl29_str( PLAYER_WORK *pl_w )	/* shl29_00.c's */
+{
+	return jug_str( pl_w ) ;
+}
 
 void pl29_main( PLAYER_WORK *pl_w );
 void pl29_com_ck( PLAYER_WORK *pl_w );
@@ -77,6 +128,7 @@ static Uint16 com_powerup[] = { 3, COM_GROUND | COM_ALL_SW, pl29_sp_powerup, 0, 
 static Uint16 com_punch[] = { 5, COM_GROUND, pl29_sp_punch, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Juggernaut Punch */
 static Uint16 com_press[] = { 5, 0, pl29_sp_press, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Juggernaut Body Press */
 static Uint16 com_sp08[] = { 3, COM_GROUND | COM_ALL_SW, pl29_sp_08, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;
+static Uint16 com_grab[] = { 3, COM_GROUND, pl29_sp_08, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* mediums mod: the command grab, on one kick as in X-Men vs. Street Fighter */
 
 static void ( *pl29_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl29_main,
@@ -109,6 +161,7 @@ static Uint8 headcrush_ck( PLAYER_WORK *pl_w );
 static Uint8 powerup_ck( PLAYER_WORK *pl_w );
 static Uint8 punch_ck( PLAYER_WORK *pl_w );
 static Uint8 press_ck( PLAYER_WORK *pl_w );
+static Uint8 grab_ck( PLAYER_WORK *pl_w );	/* mediums mod */
 static Uint8 chouhatsu_ck( PLAYER_WORK *pl_w );
 static int snapback_ck( PLAYER_WORK *pl_w );
 
@@ -135,6 +188,7 @@ void pl29_com_ck( PLAYER_WORK *pl_w )
 	if( quake_ck( pl_w ) ) return ;
 	if( press_ck( pl_w ) ) return ;
 	if( punch_ck( pl_w ) ) return ;
+	if( grab_ck( pl_w ) ) return ;	/* mediums mod */
 	if( snapback_ck( pl_w ) ) return ;
 	if( chouhatsu_ck( pl_w ) ) return ;
 	pl_dash_ck( pl_w ) ;
@@ -150,6 +204,7 @@ static Uint8 quake_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl29_sp_quake ;
+	jug_med_set( pl_w ) ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -188,6 +243,7 @@ static Uint8 punch_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl29_sp_punch ;
+	jug_med_set( pl_w ) ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -201,6 +257,22 @@ static Uint8 press_ck( PLAYER_WORK *pl_w )
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl29_sp_press ;
+	jug_med_set( pl_w ) ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
+/* mediums mod: the command grab */
+static Uint8 grab_ck( PLAYER_WORK *pl_w )
+{
+	if( !jug_own( pl_w ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_grab, &pl_w->com_w5 ) ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	pl_gauge_add( pl_w, 5 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl29_sp_08 ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 	return 1 ;
 }
@@ -253,7 +325,18 @@ void pl29_main( PLAYER_WORK *pl_w )
 	}
 	pl_w->armor_timer = 2 ;
 	if( !LW->pw_on ){
-		if( !LW->pw_set ) return ;
+		if( !LW->pw_set ){
+			/* mediums mod: a tag out clears his work but not the damage rate (48, sp_powerup's), which left the
+			   power-up on for good. One not used yet waits until he is in, then is for the next hit as ever */
+			if( mod_ultimate( MOD_JUG_PW_FIX ) && pl_w->atck_pow == 48 ){
+				pl_w->atck_pow = 0 ;
+				LW->pw_owed = 1 ;
+			}
+			if( !LW->pw_owed || pl_w->act_st == N_CHANGE ) return ;
+			LW->pw_owed = 0 ;
+			pl_w->atck_pow = 48 ;
+			LW->pw_set = 1 ;
+		}
 		LW->pw_on ++ ;
 		pl_w->hit_flag = 0 ;
 		LW->pw_glow = LW->pw_used = 0 ;
@@ -726,6 +809,7 @@ static void sp_powerup( PLAYER_WORK *pl_w );
 static void sp_punch( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
 static void sp_press( PLAYER_WORK *pl_w );
+static void sp_grab( PLAYER_WORK *pl_w );	/* mediums mod */
 static void sp_snapback( PLAYER_WORK *pl_w );
 
 /****************************************************************/
@@ -740,7 +824,7 @@ void pl29_sp_atck( PLAYER_WORK *pl_w )
 		pl_stand_ret,			/* 05 */
 		pl_stand_ret,			/* 06 */
 		sp_press,					/* 07 Juggernaut Body Press */
-		pl_stand_ret,			/* 08 */
+		sp_grab,					/* 08 mediums mod: the command grab */
 		sp_snapback,					/* 09 Snapback */
 	} ;
 
@@ -777,7 +861,7 @@ static void quake_init( PLAYER_WORK *pl_w )
 	pl_color_set( pl_w, PC_DEFAULT ) ;
 	pl_sp_ef_set( pl_w ) ;
 	pl_w->pl_stance = STANCE_STAND ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level << 1 ) ;
+	pl_char_set( pl_w, Char_Special, jug_str( pl_w ) == 2 ? 1 : pl_w->atck_level << 1 ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -791,8 +875,11 @@ static void quake_move( PLAYER_WORK *pl_w )
 		scr_work.quake_level = 3 ;
 		scr_work.quake_flag = 1 ;
 		pl_w->timer0 = pl_w->atck_level ? 56 : 46 ;
+		if( jug_str( pl_w ) == 2 ) pl_w->timer0 = 50 ;	/* mediums mod */
+		else if( !pl_w->atck_level && jug_own( pl_w ) ) pl_w->timer0 = 42 ;
 		shl29_00_set( pl_w, 0, 0 ) ;
 		n = pl_w->atck_level ? 5 : 3 ;
+		if( jug_str( pl_w ) == 2 ) n = 4 ;	/* mediums mod */
 		for( i = 0 ; i < n ; i++ ) shl29_00_set( pl_w, 1, i ) ;
 		pl_w->unk_27b = 0 ;
 		pl_w->cancel_timer = 16 ;
@@ -1020,7 +1107,7 @@ static void sp_punch( PLAYER_WORK *pl_w )
 }
 
 /* its speed for each strength */
-static Float punch_spd[2] = { 0.0f, 20.0f } ;
+static Float punch_spd[3] = { 0.0f, 20.0f, DOT_X( 8.0f ) } ;	/* mediums mod: the medium's */
 
 /*==============================================================*/
 static void punch_init( PLAYER_WORK *pl_w )
@@ -1040,10 +1127,10 @@ static void punch_init( PLAYER_WORK *pl_w )
 		pl_w->atck_no = pl29_at_punch_vc ;
 		HIT_RESET( pl_w ) ;
 	} else {
-		pl_w->atck_no = ( pl_w->atck_level << 1 ) + 48 ;
+		pl_w->atck_no = jug_str( pl_w ) == 2 ? pl29_at_punch_m : ( pl_w->atck_level << 1 ) + 48 ;
 		HIT_RESET( pl_w ) ;
 	}
-	pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 5 ) ;
+	pl_char_set( pl_w, Char_Special, jug_str( pl_w ) == 2 ? 6 : ( pl_w->atck_level << 1 ) + 5 ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1052,7 +1139,7 @@ static void punch_start( PLAYER_WORK *pl_w )
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type ){
 		pl_w->routine_2 ++ ;
-		pl_w->spd.x = punch_spd[pl_w->atck_level] ;
+		pl_w->spd.x = punch_spd[jug_str( pl_w )] ;
 		if( !pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
 		pl_w->acc.x = 0.0f ;
 	}
@@ -1070,7 +1157,7 @@ static void punch_dash( PLAYER_WORK *pl_w )
 		pl_w->spd.y = 0.0f ;
 		pl_w->acc.x = 0.0f ;
 		pl_w->acc.y = 0.0f ;
-		pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 8 ) ;
+		pl_char_set( pl_w, Char_Special, jug_str( pl_w ) == 2 ? 9 : ( pl_w->atck_level << 1 ) + 8 ) ;
 	}
 }
 
@@ -1102,11 +1189,11 @@ static void sp_press( PLAYER_WORK *pl_w )
 	press_jmp[pl_w->routine_2]( pl_w ) ;
 }
 
-/* its speeds for each strength, sideways then up; the third is not used */
+/* its speeds for each strength, sideways then up */
 static Float press_spd[3][2] = {
 	{ DOT_X( 2.0f ), 30.0f },
 	{ DOT_X( 5.0f ), DOT_Y( 18.0f ) },
-	{ 0.0f, 0.0f },
+	{ DOT_X( 3.5f ), DOT_Y( 16.0f ) },	/* mediums mod: the medium's */
 } ;
 
 /*==============================================================*/
@@ -1119,11 +1206,12 @@ static void press_init( PLAYER_WORK *pl_w )
 	pl_dir_set( pl_w ) ;
 	if( pl_w->pl_stance != STANCE_AIR ){
 		pl_sp_ef_set( pl_w ) ;
-		pl_char_set( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 18 ) ;
+		pl_char_set( pl_w, Char_Special, jug_str( pl_w ) == 2 ? 19 : ( pl_w->atck_level << 1 ) + 18 ) ;
 	} else {
-		pl_char_set2( pl_w, Char_Special, ( pl_w->atck_level << 1 ) + 18, 1 ) ;
+		pl_char_set2( pl_w, Char_Special, jug_str( pl_w ) == 2 ? 19 : ( pl_w->atck_level << 1 ) + 18, 1 ) ;
 	}
 	no = pl_w->atck_level ? 61 : 59 ;
+	if( jug_str( pl_w ) == 2 ) no = 60 ;	/* mediums mod */
 	pl_w->atck_no = no ;
 	HIT_RESET( pl_w ) ;
 }
@@ -1135,9 +1223,9 @@ static void press_start( PLAYER_WORK *pl_w )
 	if( !pl_w->cg_type ){
 		pl_w->routine_2 ++ ;
 		pl_air_set( pl_w ) ;
-		pl_w->spd.y = press_spd[pl_w->atck_level][1] ;
+		pl_w->spd.y = press_spd[jug_str( pl_w )][1] ;
 		pl_w->acc.y = -2.142857f ;
-		pl_w->spd.x = press_spd[pl_w->atck_level][0] ;
+		pl_w->spd.x = press_spd[jug_str( pl_w )][0] ;
 		pl_w->acc.x = -0.008370535f ;
 		if( !pl_w->pl_dir ){
 			pl_w->spd.x = -pl_w->spd.x ;
@@ -1169,10 +1257,10 @@ static void press_jump( PLAYER_WORK *pl_w )
 	pl_land_ef_set( pl_w ) ;
 	if( pl_w->hit_flag ){
 		pl_w->pl_stance = STANCE_CROUCH ;
-		no = ( pl_w->atck_level << 1 ) + 21 ;
+		no = jug_str( pl_w ) == 2 ? 22 : ( pl_w->atck_level << 1 ) + 21 ;
 	} else {
 		pl_w->pl_stance = STANCE_DOWN ;
-		no = ( pl_w->atck_level << 1 ) + 24 ;
+		no = jug_str( pl_w ) == 2 ? 25 : ( pl_w->atck_level << 1 ) + 24 ;
 	}
 	pl_char_set( pl_w, Char_Special, no ) ;
 }
@@ -1319,19 +1407,151 @@ static void sp_snapback( PLAYER_WORK *pl_w )
 	}
 }
 
+/*==============================================================*/
+/*			mediums mod: the command grab reaching out			*/
+/*==============================================================*/
+static void sp_grab( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em ;
+
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 ++ ;
+		LW->pw_set = 0 ;
+		pl_w->spd.x = 0.0f ;
+		pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = 0.0f ;
+		pl_w->acc.y = 0.0f ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_dir_set( pl_w ) ;
+		pl_color_set( pl_w, PC_DEFAULT ) ;
+		pl_sp_ef_set( pl_w ) ;
+		pl_w->atck_no = pl29_at_grab ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, Char_Catch, pl29_ch_grab_miss ) ;
+	} else if( pl_char_move( pl_w ) < 0 ){
+		pl_stand_ret( pl_w ) ;
+	} else if( pl_w->cg_type && ( em = pl_catch_ck( pl_w ) ) ){
+		pl_w->catch_no = 3 | CATCH_ESC_NG | CATCH_ESC2_NG ;
+		pl_catch_set( pl_w, em ) ;
+	}
+}
+
+/*==============================================================*/
+/* the crack in the ground under the one he has, by how wide they stand */
+static void crack_main( PLAYER_WORK *ew )
+{
+	PLAYER_WORK *pl_w = ew->master_w, *em = pl_w->catch_w ;
+	Float x = DOT_X( 173.0f ) ;	/* this game's crack is drawn that far in front */
+
+	if( ew->routine_0 >= 2 || pl_w->routine_1 != PL_CATCH || pl_w->char_no.b.grp != Char_Special || pl_w->char_no.b.no != pl29_ch_grab_hit || !pl_w->cg_prm ){
+		Push_work( ew ) ;
+		return ;
+	}
+	if( !ew->routine_0 ){
+		int w = em->hit_box_tbl[PUSH_BOX + STANCE_STAND].w ;
+
+		ew->routine_0 ++ ;
+		CHAR_PART_COPY( ew, pl_w ) ;
+		ew->disp_flag = 1 ;
+		ew->pl_no = pl_w->pl_no ;
+		ew->pl_type = pl_w->pl_type ;
+		ew->col_cnt = pl_w->col_cnt ;
+		ew->work_no = pl_w->work_no ;
+		ew->scale = pl_w->scale ;
+		pl_char_set( ew, Char_Catch, pl29_ch_crack + ( w >= 30 ? 2 : w >= 25 ) ) ;
+	}
+	ew->prio = em->prio ;
+	ew->sub_prio = -8 ;
+	ew->pos.x = em->pos.x + ( ew->disp_dir ? -x : x ) ;
+	ew->pos.y = pl_w->ground_y + DOT_Y( 17.0f ) ;	/* its middle on the ground line, over where the victim goes in */
+}
+
+static void crack_set( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *ew ;
+
+	if( ( ew = work_get( 0, CHAIN_PLS, LIST_END ) ) ){
+		ew->jmp_addr = crack_main ;
+		ew->type = 0 ;
+		ew->sub_type = 0 ;
+		ew->master_w = pl_w ;
+		ew->pl_type = pl_w->pl_type ;
+		ew->pos.x = pl_w->pos.x ;
+		ew->pos.y = pl_w->pos.y ;
+		ew->ef_no = 0x2900 ;
+	}
+}
+
+/* a hit more on the counter, but not for the damage, which stays that of one throw */
+static void grab_count( PLAYER_WORK *em, PLAYER_WORK *pl_w )
+{
+	Sint16 cnt = em->dm_hit_cnt ;
+
+	combo_add( em, pl_w, 1 ) ;
+	em->dm_hit_cnt = cnt ;
+}
+
+/*==============================================================*/
+/* and while he has them: the hits, then the release */
+static void grab_move( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->catch_w ;
+	VEC3 ofs ;
+
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	if( pl_w->routine_2 == 1 && pl_w->cg_prm ){
+		pl_w->routine_2 ++ ;
+		crack_set( pl_w ) ;
+	}
+	if( pl_w->cg_type == 1 ){
+		pl_w->cg_type = 0 ;
+		em->dm_hit_w = pl_w ;
+		em->atck_no = pl29_at_grab ;
+		catch_damage( pl_w ) ;
+		hit_se_req( em, 2 ) ;
+		grab_count( em, pl_w ) ;
+		/* that game's two sparks, on his side of the victim */
+		ofs.x = em->pos.x + ( pl_w->disp_dir ? -DOT_X( 28.0f ) : DOT_X( 28.0f ) ) ;
+		ofs.y = pl_w->ground_y + DOT_Y( 54.0f ) ;
+		ofs.z = em->pos.z ;
+		hitmark_set( &ofs, pl_w->pl_dir, 2, 0 ) ;
+		ofs.y = pl_w->ground_y + DOT_Y( 6.0f ) ;
+		hitmark_set( &ofs, pl_w->pl_dir, 2, 0 ) ;
+		scr_work.quake_level = 1 ;
+		scr_work.quake_flag = 1 ;
+	} else if( pl_w->cg_type == 3 ){
+		pl_w->cg_type = 0 ;
+		em->dm_hit_w = pl_w ;
+		em->catch_type = 2 ;
+		em->pl_stance = STANCE_AIR ;
+		scr_excep_clr() ;
+		em->atck_no = pl29_at_grab_last ;
+		grab_count( em, pl_w ) ;
+		em->pl_dir = pl_w->pl_dir ^ 1 ;
+		catch_se_req( pl_w->catch_w ) ;
+		scr_work.quake_level = 3 ;
+		scr_work.quake_flag = 1 ;
+	}
+}
+
 /****************************************************************/
 PLAYER_WORK *pl29_catch_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *em = 0 ;
 
-	if( ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && pl_w->atck_level ){
+	/* mediums mod: MP throws too, on the ground as the HK throw */
+	if( ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && ( pl_w->atck_level || !pl_w->atck_pk && jug_med_btn( pl_w ) ) ){
 		if( pl_w->pl_stance == STANCE_AIR ){
 			if( !pl_w->atck_pk ){
 				if( ( em = pl_catch_ck( pl_w ) ) ) pl_w->catch_no = 2 ;
 			}
 		} else {
 			if( ( em = pl_catch_ck( pl_w ) ) ){
-				if( !pl_w->atck_pk ) pl_w->catch_no = 1 ;
+				if( !pl_w->atck_pk && pl_w->atck_level ) pl_w->catch_no = 1 ;
 				else pl_w->catch_no = 0 ;
 			}
 		}
@@ -1345,6 +1565,13 @@ PLAYER_WORK *pl29_catch_ck( PLAYER_WORK *pl_w )
 void pl29_catch_set( PLAYER_WORK *pl_w )
 {
 	scr_excep_set( pl_w, 5, 5 ) ;
+	if( ( pl_w->catch_no & CATCH_NO_MASK ) == 3 ){	/* mediums mod: the command grab, the way he faces */
+		pl_w->catch_w->pl_dir = pl_w->catch_w->disp_dir = pl_w->pl_dir ^ 1 ;
+		pl_w->routine_2 = 0 ;
+		LW->pw_used = -1 ;
+		pl_char_set( pl_w, Char_Special, pl29_ch_grab_hit ) ;
+		return ;
+	}
 	if( !( pl_w->atck_lever & KEY_FORWARD ) ){
 		pl_w->disp_dir ^= 1 ;
 		pl_w->pl_dir ^= 1 ;
@@ -1356,10 +1583,11 @@ void pl29_catch_set( PLAYER_WORK *pl_w )
 }
 
 /* where the opponent is held for each throw, x then y */
-static Float catch_ofs[6] = {
+static Float catch_ofs[8] = {
 	-DOT_X( 80.0f ), DOT_Y( 144.0f ),
 	-DOT_X( 80.0f ), DOT_Y( 144.0f ),
 	DOT_X( 22.0f ), DOT_Y( 176.0f ),
+	-DOT_X( 80.0f ), DOT_Y( 144.0f ),	/* mediums mod: the command grab */
 } ;
 
 /****************************************************************/
@@ -1372,15 +1600,18 @@ void pl29_catch( PLAYER_WORK *pl_w )
 
 	pl_w->catch_flag = 1 ;
 	if( !pl_w->routine_2 ){
-		ofs.x = catch_ofs[pl_w->catch_no * 2] ;
-		ofs.y = catch_ofs[pl_w->catch_no * 2 + 1] ;
+		ofs.x = catch_ofs[( pl_w->catch_no & CATCH_NO_MASK ) * 2] ;
+		ofs.y = catch_ofs[( pl_w->catch_no & CATCH_NO_MASK ) * 2 + 1] ;
 		nage_hit_set( pl_w, &ofs ) ;
 		catch_gauge_add( pl_w ) ;
 		pl_w->hit_stop = 10 ;
 		LW->pw_set = 0 ;
 		pl_w->routine_2 ++ ;
 	}
-	switch( pl_w->catch_no ){
+	switch( pl_w->catch_no & CATCH_NO_MASK ){
+	case 3:	/* mediums mod */
+		grab_move( pl_w ) ;
+		break ;
 	case 0:
 		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
 		else if( pl_w->cg_type ){
@@ -1498,6 +1729,7 @@ void pl29_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	jug_partner_med( pl_w ) ;	/* mediums mod: the medium ones */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -1519,6 +1751,7 @@ void pl29_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	jug_partner_med( pl_w ) ;	/* mediums mod: the medium ones */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

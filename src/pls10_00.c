@@ -16,12 +16,13 @@ typedef struct PLS10_00_TBL {
 	Uint8	no ;
 } PLS10_00_TBL ;
 
-static PLS10_00_TBL pls10_00_tbl[18] = {
+static PLS10_00_TBL pls10_00_tbl[20] = {
 	{ 0, 0, 13, 14 }, { 0, 0, 11, 15 }, { -80, 88, 8, 16 }, { -59, 119, 8, 17 },
 	{ -88, 88, 11, 18 }, { 0, 0, 11, 19 }, { 0, 0, 11, 20 }, { -67, 119, 11, 21 },
 	{ 0, 0, 11, 22 }, { 0, 0, 11, 23 }, { -88, 88, 11, 18 }, { 0, 0, 11, 19 },
 	{ 0, 0, 11, 20 }, { -50, 64, 8, 34 }, { 32, 37, 11, 36 }, { 32, 49, 11, 36 },
 	{ -50, 64, 8, 34 }, { 0, 0, 11, 15 },
+	{ -77, 116, 11, 18 }, { -70, 104, 8, 16 },	/* mediums mod: the medium beacon's sight line and flash */
 } ;
 
 /* the mark's place: the player's, moved by its table row (the table is in 3/5 and 7/15 pixels) */
@@ -118,6 +119,41 @@ static void pls10_00_strike( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 static void pls10_00_kick( PLAYER_WORK *ew, PLAYER_WORK *pl_w );
 
 /*--------------------------------------------------------------*/
+/* mediums mod: joseph's drawings, timed by an animation of MvC2's */
+static void pls10_00_med_dots( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	PLS10_00_TBL *tbl = &pls10_00_tbl[ew->type] ;
+
+	if( pl_w->cg_prm && pl_w->act_st == N_SPECIAL && pl_w->pl_sp_type == 1 ){
+		ef_char_move( ew ) ;
+		PLS10_00_POS( ew, pl_w, tbl ) ;
+		{	/* one dot's spacing (22 by 10 pixels) every 8 frames */
+			Float k = ( ew->timer1 ++ & 7 ) / 8.0f ;
+
+			ew->pos.x += ( ew->disp_dir ? DOT_X( 22.2f ) : -DOT_X( 22.2f ) ) * k ;
+			ew->pos.y += DOT_Y( 10.0f ) * k ;
+		}
+		ew->spr_no = 0x740a ;
+	}
+	else {
+		ew->routine_0 ++ ;
+		ew->disp_flag = 0 ;
+	}
+}
+
+static void pls10_00_med_flash( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
+{
+	PLS10_00_TBL *tbl = &pls10_00_tbl[ew->type] ;
+
+	if( ef_char_move( ew ) < 0 ){
+		ew->routine_0 ++ ;
+		ew->disp_flag = 0 ;
+		return ;
+	}
+	PLS10_00_POS( ew, pl_w, tbl ) ;
+	ew->spr_no = 0x7406 + ( ew->timer1 < 12 ? ew->timer1 ++ >> 2 : 3 ) ;
+}
+
 static void pls10_00_move( PLAYER_WORK *ew )
 {
 	static void ( *pls10_00_jmp_type[] )( PLAYER_WORK *ew, PLAYER_WORK *pl_w ) = {
@@ -125,7 +161,7 @@ static void pls10_00_move( PLAYER_WORK *ew )
 		pls10_00_beacon_head, pls10_00_beacon_part, pls10_00_beacon_last, pls10_00_beacon_up_head,
 		pls10_00_beacon_up_part, pls10_00_beacon_up_last, pls10_00_lunch_head, pls10_00_lunch_part,
 		pls10_00_lunch_last, pls10_00_stand_kick, pls10_00_strike, pls10_00_strike,
-		pls10_00_kick, pls10_00_upper,
+		pls10_00_kick, pls10_00_upper, pls10_00_med_dots, pls10_00_med_flash,
 	} ;
 
 	pls10_00_jmp_type[ew->type]( ew, ew->master_w ) ;

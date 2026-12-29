@@ -12,14 +12,28 @@
 #define	pl32_sp_chouhatsu	4	/* the taunt */
 #define	pl32_sp_snapback	5	/* the snapback */
 #define	pl32_sp_stand_hk	6	/* standing heavy kick (gamma assist and counter) */
+#define	pl32_sp_grab		7	/* mediums mod: Body Hold, picking up an opponent on the floor */
+
+/* mediums mod: catch_no: its throws, after the game's five */
+#define	pl32_ct_toss		5	/* light: away in front */
+#define	pl32_ct_back		6	/* medium: behind him */
+#define	pl32_ct_slam		7	/* heavy: the piledriver */
+
+/* mediums mod: the animations added to his groups (mod_moves.c) */
+#define	pl32_ch_fwd_hp		3	/* Char_Stand_P: forward + HP */
+#define	pl32_ch_grab_miss	25	/* Char_Catch: reaching for the floor */
+#define	pl32_ch_lift		26	/* Char_Catch: the lift and each throw, then the same with a big opponent */
+#define	pl32_ch_catch_cnt	32
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl32_at_jfwd_hp		0x12	/* Air heavy punch with forward */
+#define	pl32_at_fwd_hp		0x13	/* mediums mod: Standing heavy punch with forward */
 #define	pl32_at_upper		0x19	/* The launcher (pl32_upper) */
 #define	pl32_at_swing_throw	0x20	/* Giant Swing's grab: thrown down at the top (rush_top, ground and air) */
 #define	pl32_at_throw_k		0x21	/* Ground kick throw, slammed on landing */
 #define	pl32_at_throw_p		0x22	/* Ground punch throw */
 #define	pl32_at_air_throw	0x23	/* Air punch throw, slammed on landing */
+#define	pl32_at_toss		0x24	/* mediums mod: Body Hold's toss */
 #define	pl32_at_swing		0x32	/* Giant Swing (sp_swing): the rush that grabs */
 #define	pl32_at_dive		0x33	/* Super Dive (hyper): the start and rise */
 #define	pl32_at_dive_2		0x34	/* Super Dive: the dive down */
@@ -44,7 +58,8 @@ typedef struct PL32_LOCAL_W {
 	Uint8	mash_flag;		/* set when the player mashed since the last step */
 	Sint8	cpu_timer;		/* frames to a mash while cpu_flag is set */
 	Sint8	team_timer;		/* frames to a mash while team_no is set */
-	Uint8	unk_11[3];
+	Uint8	med;			/* mediums mod: the special under way is the medium one */
+	Uint8	unk_12[2];
 	Uint8	mash_lv_copy[1];		/* mash_lv, kept */
 } PL32_LOCAL_W;
 

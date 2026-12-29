@@ -134,6 +134,14 @@ void pl16_com_ck( PLAYER_WORK *pl_w )
 /*			Also in the air, once a jump unless super			*/
 /*			jumping, and not while one is out					*/
 /*==============================================================*/
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;
+
+#define PL16_LW_( w )	( ( PL16_LOCAL_W * )( w )->tlocal )
+
+/* mediums mod: the new light Ricochet Slash's three hits, in rows nothing of hers uses (mod_moves.c fills them) */
+#define RIC_ROW( w )	( !( w )->atck_level && PL16_LW_( w )->var_ric ? 0x2a : ( w )->atck_level ? 0x39 : 0x36 )
+
 static Uint8 bone_ck( PLAYER_WORK *pl_w )
 {
 	PL16_LOCAL_W *lw = ( PL16_LOCAL_W * )&pl_w->tlocal[0] ;
@@ -145,6 +153,15 @@ static Uint8 bone_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	lw->var_bone = 0 ;
+	if( mod_med_on( pl_w ) ){	/* mediums mod */
+		int med = mod_med( pl_w ), heavy = pl_w->atck_level ;
+
+		/* in the air the light throws down (MvC2's heavy), the medium straight (its light), the heavy up */
+		if( pl_w->pl_stance == STANCE_AIR ) pl_w->atck_level = !med && !heavy ;
+		else pl_w->atck_level = med || heavy ;
+		lw->var_bone = heavy ;
+	}
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl16_sp_bone ;
@@ -169,6 +186,7 @@ static Uint8 ricochet_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_ricochet, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	PL16_LW_( pl_w )->var_ric = mod_med_on( pl_w ) && !pl_w->atck_level && !mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl16_sp_ricochet ;
@@ -187,6 +205,8 @@ static Uint8 ride_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	PL16_LW_( pl_w )->var_ride = mod_med_on( pl_w ) && pl_w->atck_level ;	/* mediums mod: MP is MvC2's heavy */
+	if( mod_med( pl_w ) ) pl_w->atck_level = 1 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl16_sp_ride ;
@@ -1177,7 +1197,7 @@ static void ricochet_init( PLAYER_WORK *pl_w )
 	Float x ;
 
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl_w->atck_level + 0x36 ;
+	pl_w->atck_no = !pl_w->atck_level && PL16_LW_( pl_w )->var_ric ? 0x2a : pl_w->atck_level + 0x36 ;	/* mediums mod */
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1244,7 +1264,7 @@ static void ricochet_turn( PLAYER_WORK *pl_w )
 		pl_w->timer0 = pl_w->atck_level ? 3 : 3 ;
 		pl_w->timer1 = 0 ;
 		pl_w->dir = 0 ;
-		pl_w->atck_no = pl_w->atck_level ? 0x39 : 0x36 ;
+		pl_w->atck_no = RIC_ROW( pl_w ) ;
 		HIT_RESET( pl_w ) ;
 		pl_w->spd.x = 0.0f ;
 		pl_w->spd.y = 0.0f ;
@@ -1252,6 +1272,11 @@ static void ricochet_turn( PLAYER_WORK *pl_w )
 		pl_w->acc.y = 0.0f ;
 		pl_w->spd.x = pl_w->pl_dir ? ricochet_dive_spd[pl_w->atck_level][0] : -ricochet_dive_spd[pl_w->atck_level][0] ;
 		pl_w->spd.y = ricochet_dive_spd[pl_w->atck_level][1] ;
+		if( !pl_w->atck_level && PL16_LW_( pl_w )->var_ric ){	/* mediums mod: a steeper line than the medium's */
+			pl_w->spd.x = pl_w->pl_dir ? 17.2f : -17.2f ;
+			pl_w->spd.y = -DOT_Y( 7.25f ) ;
+			pl_w->rot[2] = 0x0800 ;
+		}
 		if( pl_w->atck_level ) pl_w->rot[2] = 0xf200 ;
 		pls16_02_set( pl_w, 0 ) ;
 	}
@@ -1288,7 +1313,7 @@ static void ricochet_atck( PLAYER_WORK *pl_w )
 	}
 	pl_char_move( pl_w ) ;
 	if( pl_w->cg_type ){
-		pl_w->atck_no = ( pl_w->atck_level ? 0x39 : 0x36 ) + pl_w->dir ;
+		pl_w->atck_no = RIC_ROW( pl_w ) + pl_w->dir ;
 		HIT_RESET( pl_w ) ;
 		pl_w->cg_type = 0 ;
 		pl_w->timer1 = 0 ;
@@ -1388,7 +1413,9 @@ static void ride_start( PLAYER_WORK *pl_w )
 		pl_w->routine_3 ++ ;
 		pl_air_set( pl_w ) ;
 		pl_w->spd.x = pl_w->pl_dir ? ride_spd[pl_w->atck_level][0] : -ride_spd[pl_w->atck_level][0] ;
+		if( pl_w->atck_level && PL16_LW_( pl_w )->var_ride ) pl_w->spd.x *= 1.5f ;	/* mediums mod: the new heavy goes farther */
 		pl_w->acc.x = pl_w->pl_dir ? ride_spd[pl_w->atck_level][1] : -ride_spd[pl_w->atck_level][1] ;
+		if( pl_w->atck_level && PL16_LW_( pl_w )->var_ride ) pl_w->acc.x *= 1.5f ;	/* mediums mod: the new heavy goes farther */
 		pl_w->spd.y = ride_spd[pl_w->atck_level][2] ;
 		pl_w->acc.y = ride_spd[pl_w->atck_level][3] ;
 	}
@@ -1506,7 +1533,9 @@ static void ride_j_start( PLAYER_WORK *pl_w )
 	if( !pl_w->cg_type ){
 		pl_w->routine_3 ++ ;
 		pl_w->spd.x = pl_w->pl_dir ? ride_j_spd[pl_w->atck_level][0] : -ride_j_spd[pl_w->atck_level][0] ;
+		if( pl_w->atck_level && PL16_LW_( pl_w )->var_ride ) pl_w->spd.x *= 1.5f ;	/* mediums mod: the new heavy goes farther */
 		pl_w->acc.x = pl_w->pl_dir ? ride_j_spd[pl_w->atck_level][1] : -ride_j_spd[pl_w->atck_level][1] ;
+		if( pl_w->atck_level && PL16_LW_( pl_w )->var_ride ) pl_w->acc.x *= 1.5f ;	/* mediums mod: the new heavy goes farther */
 		pl_w->spd.y = ride_j_spd[pl_w->atck_level][2] ;
 		pl_w->acc.y = ride_j_spd[pl_w->atck_level][3] ;
 	}
@@ -2373,6 +2402,7 @@ void	pl16_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	PL16_LW_( pl_w )->var_bone = PL16_LW_( pl_w )->var_ride = PL16_LW_( pl_w )->var_ric = 0 ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2395,6 +2425,7 @@ void	pl16_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	PL16_LW_( pl_w )->var_bone = PL16_LW_( pl_w )->var_ride = PL16_LW_( pl_w )->var_ric = 0 ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

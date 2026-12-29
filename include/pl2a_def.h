@@ -20,6 +20,7 @@
 #define	pl2a_sp_09		9
 #define	pl2a_sp_10		10
 #define	pl2a_sp_snapback	11	/* Snapback */
+#define	pl2a_sp_gust	13	/* mediums mod: the gust of X-Men: Children of the Atom */
 #define	pl2a_sp_jsphere	12	/* Lightning Sphere (air) */
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
@@ -42,6 +43,7 @@
 #define	TL_DASH_WAIT	2		/* frames before the next air dash */
 #define	TL_IDLE_TM		3		/* frames to the next idle sound */
 #define	TL_FLY_TM		4		/* frames of flight left */
+#define	TL_MED			5		/* mediums mod: the special was pressed with a medium button */
 #define	TL_JUMP_MP		8		/* set for the jumping medium punch */
 #define	TL_LSTORM_COL_TM		9		/* frames to the next step of Lightning Storm's colour */
 #define	TL_LSTORM_COL		10		/* Lightning Storm's colour */

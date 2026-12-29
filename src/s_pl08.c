@@ -16,6 +16,11 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl08_def.h"
+#include "fighter.h"
+#include "key.h"
+
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
 
 /* sp_spin: two attacks for each level, and its speeds */
 const Sint8 pl08_spin_atck_tbl[6] = { 0x40, 0x41, 0x44, 0x45, 0x42, 0x43 } ;
@@ -56,7 +61,44 @@ void pl08_sp_gattai( PLAYER_WORK *pl_w );
 void pl08_sp_assist( PLAYER_WORK *pl_w );
 void pl08_sp_zero( PLAYER_WORK *pl_w );
 
+/*==============================================================*/
+/*			Mediums mod: her ultimate version. Its medium		*/
+/*			specials are a player's, with the buttons on		*/
+/*==============================================================*/
+static int psy_med_on( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_PSYLOCKE ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ;
+}
+
+/* whether the special just asked for is the medium one: MP or MK without the light button */
+static int psy_med( PLAYER_WORK *pl_w )
+{
+	Uint16 sw ;
+
+	if( !psy_med_on( pl_w ) || pl_w->atck_level ) return 0 ;
+	sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+	if( pl_w->atck_pk ) return ( sw & KEY_MK ) && !( sw & KEY_LK_REAL ) ;
+	return ( sw & KEY_MP ) && !( sw & KEY_LP_REAL ) ;
+}
+
+/* a Psy-Blast's strength, after com_sw_set: light, medium (this game's heavy) and the heavy this
+   game has no button for (the upward blast) */
+static void psy_level( PLAYER_WORK *pl_w )
+{
+	if( !psy_med_on( pl_w ) ) return ;
+	if( pl_w->atck_level ) pl_w->atck_level = 2 ;
+	else if( psy_med( pl_w ) ) pl_w->atck_level = 1 ;
+}
+
+/* a Psy-Blade's strength: this game's heavy is Marvel Super Heroes' heavy too, and the medium is
+   level 2, the one it has no button for */
+static void psy_blade_level( PLAYER_WORK *pl_w )
+{
+	if( psy_med( pl_w ) ) pl_w->atck_level = 2 ;
+}
+
 /* commands: time or steps, kind, the special move, then the stick and buttons */
+static Uint16 com_shadow[] = { 3, COM_HYPER | COM_ALL_SW, pl08_sp_shadow, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* mediums mod: the shadows */
 static Uint16 com_butterfly[] = { 3, COM_HYPER | COM_ALL_SW, pl08_sp_butterfly, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Kocho-Gakure (hyper) */
 static Uint16 com_blast[] = { 3, 0, pl08_sp_blast, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Psy-Blast */
 static Uint16 com_spin[] = { 3, 0, pl08_sp_spin, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Psy-Blade */
@@ -120,6 +162,7 @@ static Uint8 ninjitsu_ck( PLAYER_WORK *pl_w );
 static Uint8 leap_ck( PLAYER_WORK *pl_w );
 static Uint8 chouhatsu_ck( PLAYER_WORK *pl_w );
 static int snapback_ck( PLAYER_WORK *pl_w );
+static Uint8 shadow_ck( PLAYER_WORK *pl_w );
 static Uint8 thrust_delay_ck( PLAYER_WORK *pl_w );
 static Uint8 maelstrom_delay_ck( PLAYER_WORK *pl_w );
 static Uint8 butterfly_delay_ck( PLAYER_WORK *pl_w );
@@ -151,6 +194,7 @@ void pl08_com_ck( PLAYER_WORK *pl_w )
 		return ;
 	}
 	if( butterfly_ck( pl_w ) ) return ;
+	if( shadow_ck( pl_w ) ) return ;	/* mediums mod */
 	if( maelstrom_ck( pl_w ) ) return ;
 	if( thrust_ck( pl_w ) ) return ;
 	if( blast_ck( pl_w ) ) return ;
@@ -181,6 +225,24 @@ static Uint8 butterfly_ck( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+static Uint8 shadow_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->cpu_flag || !mod_ultimate( PL_PSYLOCKE ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_shadow, &pl_w->com_w7 ) ) return 0 ;
+	if( !*pl_w->gauge_level || psy_shadow_on( pl_w ) ) return 0 ;
+	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
+		if( pl_w->jump_com_cnt ) return 0 ;
+		pl_w->jump_com_cnt ++ ;
+	}
+	pl_w->atck_level = 1 ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl08_sp_shadow ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
+/*==============================================================*/
 static Uint8 blast_ck( PLAYER_WORK *pl_w )
 {
 	PL08_LOCAL_W *lw = ( PL08_LOCAL_W * )pl_w->tlocal ;
@@ -192,6 +254,7 @@ static Uint8 blast_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	psy_level( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl08_sp_blast ;
@@ -210,6 +273,7 @@ static Uint8 spin_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	psy_blade_level( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl08_sp_spin ;
@@ -252,7 +316,8 @@ static Uint8 ninjitsu_ck( PLAYER_WORK *pl_w )
 		if( !pl_w->sjump_flag ) pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w4 ) ;
-	pl_w->atck_level += pl_w->atck_pk * 2 ;
+	if( psy_med( pl_w ) ) pl_w->atck_level = 4 + pl_w->atck_pk ;	/* mediums mod: top or bottom middle */
+	else pl_w->atck_level += pl_w->atck_pk * 2 ;
 	level = pl_w->atck_level ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -393,6 +458,7 @@ void pl08_main( PLAYER_WORK *pl_w )
 		lw = ( PL08_LOCAL_W * )pl_w->tlocal ;
 		if( lw->spin_cnt && ( pl_w->pl_sw_new & KEY_ATCK ) ){
 			com_sw_set( pl_w, &pl_w->com_w1 ) ;
+			psy_blade_level( pl_w ) ;	/* mediums mod */
 			if( pl_w->atck_level ){
 				pl_w->routine_2 = 0 ;
 				pl_w->spd.x = 0.0f ;
@@ -1227,16 +1293,68 @@ static void sp_ninjitsu( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
 static void sp_maelstrom( PLAYER_WORK *pl_w );
 static void sp_leap( PLAYER_WORK *pl_w );
+static void sp_hop( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 /*			Special moves and hyper combos						*/
-/****************************************************************/
+/*==============================================================*/
+/*			Mediums mod: the shadows' start. Kocho-Gakure's	*/
+/*			pose and flash, then they are out and she is free	*/
+/*==============================================================*/
+static void sp_shadow( PLAYER_WORK *pl_w )
+{
+	VEC3 ofs ;
+
+	pl_w->delay_timer = 2 ;
+	pl_w->hyper_bg_tm = 5 ;
+	switch( pl_w->routine_2 ){
+	case 0:
+		pl_w->routine_2 ++ ;
+		pl_dir_set( pl_w ) ;
+		pl_char_set( pl_w, Char_Special, 15 ) ;
+		pl_w->spd.x = pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		if( pl_w->pl_stance == STANCE_STAND ) pl_sp_ef_set( pl_w ) ;
+		break ;
+	case 1:
+		if( pl_w->cg_type ){
+			pl_w->routine_2 ++ ;
+			pl_w->cg_type = 0 ;
+			pl_w->timer0 = 16 ;
+			pl_voice_req( pl_w, 30 ) ;
+			ofs.x = -DOT_X( 8.0f ) ;
+			ofs.y = DOT_Y( 104.0f ) ;
+			ofs.z = 0.0f ;
+			pl_hyper_start( pl_w, &ofs, 1 ) ;
+			psy_shadow_set( pl_w ) ;
+		}
+		pl_char_move( pl_w ) ;
+		break ;
+	default:
+		pl_char_move( pl_w ) ;
+		if( -- pl_w->timer0 < 0 ){
+			pl_w->delay_flag = 0 ;
+			pl_w->delay_timer = 0 ;
+			pl_w->hyper_bg = 0 ;
+			pl_w->hyper_bg_tm = 0 ;
+			pl_w->sjump_cnt = 0 ;
+			pl_w->sjump_flag = 0 ;
+			pl_w->jump_com_cnt ++ ;
+			pl_w->jump_dash_cnt ++ ;
+			pl_w->air_jump_cnt = 127 ;
+			if( pl_w->pl_stance == STANCE_AIR ) pl_jump_ret( pl_w ) ;
+			else pl_stand_ret( pl_w ) ;
+		}
+		break ;
+	}
+}
+
 void pl08_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void ( *sp_atck_jmp[])( PLAYER_WORK *pl_w ) = {
 		sp_blast, sp_spin, sp_butterfly, sp_thrust, sp_ninjitsu, sp_chouhatsu, sp_maelstrom, sp_leap,
-		sp_snapback,
+		sp_snapback, sp_shadow, sp_hop,
 	} ;
 
 	sp_atck_jmp[pl_w->pl_sp_type]( pl_w ) ;
@@ -2045,7 +2163,14 @@ static void ninjitsu_copy( PLAYER_WORK *pl_w )
 	pl_w->timer0 -- ;
 	if( pl_w->timer0 > 0 ) return ;
 	pl_w->routine_2 ++ ;
-	if( ( ew = pls08_00_set( pl_w, 1 ) ) ){
+	if( psy_med_on( pl_w ) ){	/* mediums mod: a copy to each of the six places, hers first */
+		Uint8 i ;
+
+		if( ( ew = pls08_00_set( pl_w, 1 ) ) ){
+			ew->atck_level = pl_w->atck_level ;
+			for( i = 0 ; i < 6 ; i ++ ) if( i != pl_w->atck_level && ( ew = pls08_00_set( pl_w, 0 ) ) ) ew->atck_level = i ;
+		}
+	} else if( ( ew = pls08_00_set( pl_w, 1 ) ) ){
 		ew->atck_level = pl_w->atck_level ;
 		tbl = &pl08_ninjitsu_lv_tbl[pl_w->atck_level * 3] ;
 		if( ( ew = pls08_00_set( pl_w, 0 ) ) ) ew->atck_level = *tbl++ ;
@@ -2063,6 +2188,7 @@ static void ninjitsu_wait( PLAYER_WORK *pl_w )
 	if( lw->warp_flag ){
 		pl_w->routine_2 ++ ;
 		pl_w->routine_3 = 0 ;
+		if( pl_w->atck_level >= 4 ) pl_dir_set( pl_w ) ;	/* mediums mod: from the middle she faces the opponent */
 		pl_w->disp_flag = 1 ;
 		pl_char_set( pl_w, Char_Special, 44 ) ;
 		pl_voice_req( pl_w, 35 ) ;
@@ -2497,6 +2623,46 @@ static void leap_fall( PLAYER_WORK *pl_w )
 static void leap_land( PLAYER_WORK *pl_w )
 {
 	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			Mediums mod: forward + MK's hop kick, as her third	*/
+/*			assist (stand_kick and stand_kick_move's steps)		*/
+/*==============================================================*/
+static void sp_hop( PLAYER_WORK *pl_w )
+{
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 ++ ;
+		pl_dir_set( pl_w ) ;
+		if( pl_w->pl_dir ){
+			pl_w->spd.x = DOT_X( 3.5f ) ;
+			pl_w->acc.x = -0.052083332f ;
+		} else {
+			pl_w->spd.x = -DOT_X( 3.5f ) ;
+			pl_w->acc.x = 0.052083332f ;
+		}
+		pl_w->spd.y = DOT_Y( 5.0f ) ;
+		pl_w->acc.y = -DOT_Y( 0.375f ) ;
+		pl_w->atck_no = pl08_at_fwd_hk ;
+		pl_voice_req( pl_w, 4 ) ;
+		pl_se_req( pl_w, SE_SWING_H ) ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, Char_Stand_K, 4 ) ;
+		return ;
+	}
+	pl_w->pos.x += pl_w->spd.x ;
+	pl_w->spd.x += pl_w->acc.x ;
+	pl_w->pos.y += pl_w->spd.y ;
+	pl_w->spd.y += pl_w->acc.y ;
+	pl_brake_stop( pl_w ) ;
+	if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+	else if( pl_w->ground_y > pl_w->pos.y ){
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->cg_ctr = 1 ;
+		pl_w->spd.x = pl_w->spd.y = 0.0f ;
+		pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_se_req( pl_w, 52 ) ;
+	}
 }
 
 static void chouhatsu_init( PLAYER_WORK *pl_w );
@@ -3032,7 +3198,11 @@ void pl08_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->pl_sp_type = pl08_sp_blast ;
 		break ;
 	}
+	if( pl_w->pl_personal == 2 && mod_ultimate( PL_PSYLOCKE ) )
+		pl_w->pl_sp_type = pl08_sp_hop ;	/* mediums mod: not a second Psy-Blast */
 	pl_w->atck_level = 1 ;
+	if( pl_w->pl_sp_type == pl08_sp_spin && mod_ultimate( PL_PSYLOCKE ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) )
+		pl_w->atck_level = 2 ;	/* mediums mod: the medium Psy-Blade */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3055,6 +3225,8 @@ void pl08_sp_zero( PLAYER_WORK *pl_w )
 		break ;
 	}
 	pl_w->atck_level = 1 ;
+	if( pl_w->pl_sp_type == pl08_sp_spin && mod_ultimate( PL_PSYLOCKE ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) )
+		pl_w->atck_level = 2 ;	/* mediums mod: the medium Psy-Blade */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

@@ -5,25 +5,27 @@ punch and medium kick buttons**, and brings back moves and damage that its chara
 first called Marvel vs. Capcom 2: Mediums Mod. To play it the old way, set LIGHT, LIGHT to MEDIUMS and turn 2 KICKS
 JUMP off in F1 > ULTIMATE. The mod works with both the Dreamcast and arcade versions.
 
-**What's new** ([every change, version by version](mod/CHANGES.txt))
+**What's new** ([full list of changes](mod/CHANGES.txt))
 
+- **54 characters rebuilt**, everyone but Sentinel and Rogue. They get medium moves, moves and damage from their older
+  games, and some moves from Street Fighter Alpha 3 and Vampire Savior.
 - **MP and MK buttons**, usable as openers or in chains. The original light, light can be picked in F1 > ULTIMATE.
-- **Rapid fire:** on the ground, the 21 characters who can chain LP into LK can do each light twice in a
-  row, and LP, LP still goes on to LK.
-- **Two kicks super jump**, the way two punches dash. Hold a direction to aim it.
-- **Specials:** motion + MP or MK does the light version.
-- **Supers, dashes and pushblock:** any two punches work, and kick supers take any two kicks.
-- **Tagging:** MP+MK also brings in your second partner.
-- **HP+LK moves** also work with MP+LK or HP+MK.
-- **Assist names:** character select shows the actual move instead of "Anti-air Type".
-- **Team size:** press START on character select after your first or second character to play solo or as a duo, with
-  more defense to make up for it.
-- **Characters' best versions:** moves cut from MvC2 come back, one character at a time. Chun-Li is first, with Seven
-  Stars from the first Marvel vs. Capcom, then both Wolverines, Gambit and Ryu.
+- **Tags:** MP+MK brings in partner 1 and HP+HK partner 2, leaving LP+LK for moves.
+- **Team size:** play solo or as a duo by pressing START on character select. Solos get an alpha counter and can
+  cancel hyper combos into their own.
+- **Recovery and defense:** FighterZ-style recovery (or an easy hold-to-tech), and forward + assist to crossover
+  counter.
+- **Combos:** air cancels, command normals that chain and cancel, and super jump options on normal jumps.
+- **Easy inputs** for mashed moves and button sequences.
+- **Also:** rapid fire lights, two kicks super jump, real assist move names on character select, and one button can do
+  several controls.
 
-**Options:** F1 > ULTIMATE has a switch for each changed character, and for team size, the medium buttons, light, light (rapid fire, mediums or off), the two
-kicks super jump and the assist names.
-Everything is unlocked at first; UNLOCK ALL in F1 > SETTINGS turns that off.
+**Options:** F1 > ULTIMATE has a switch for each changed character and for most of the rules above. Everything is
+unlocked at first; UNLOCK ALL in F1 > SETTINGS turns that off.
+
+**Extra games (optional):** some added moves use drawings or sounds from your own copies of older games. Put them in the
+`roms` folder: `mvsc.zip`, `sfa3.zip`, `mshvsf.zip`, `xmvsf.zip`, `msh.zip`, `xmcota.zip` and `vsav.zip`.
+[CHANGES.txt](mod/CHANGES.txt) says what each one is for.
 
 **Default controller layout:** X = LP, Y = MP, RT = HP, A = LK, B = MK, LT = HK, RB = assist 1, LB = assist 2. You can
 change it in F1 > CONTROLS.

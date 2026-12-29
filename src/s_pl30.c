@@ -2318,7 +2318,7 @@ static void jump_set( PLAYER_WORK *pl_w )
 	scr_excep_set( pl_w, 5, 5 ) ;
 	pl_w->spd.y = DOT_Y( 4.0f ) ;
 	pl_w->acc.y = -DOT_Y( 0.375f ) ;
-	if( pl_w->sjump_flag ){
+	if( SJ_PHYS( pl_w ) ){
 		pl_w->spd.x /= 2.0f ;
 		pl_w->acc.x /= 2.0f ;
 	}

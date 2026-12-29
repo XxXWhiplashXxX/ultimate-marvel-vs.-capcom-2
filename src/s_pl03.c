@@ -900,7 +900,7 @@ static void jump_hk_dive( PLAYER_WORK *pl_w )
 		if( pl_w->cg_type & 1 ){
 			pl_w->cg_type &= 0xfe ;
 			pl_w->routine_3 ++ ;
-			if( !pl_w->sjump_flag ) pl_w->spd.y = -DOT_Y( 12.0f ) ;
+			if( !SJ_PHYS( pl_w ) ) pl_w->spd.y = -DOT_Y( 12.0f ) ;
 			else pl_w->spd.y = -DOT_Y( 15.0f ) ;
 		}
 		break ;

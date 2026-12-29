@@ -15,6 +15,8 @@
 #define	pl20_sp_ssand	8	/* Super Sand Splash (hyper) */
 #define	pl20_sp_snapback	9	/* Snapback */
 #define	pl20_sp_chouhatsu	10	/* Taunt */
+#define	pl20_sp_charge		11	/* mediums mod: Vampire Savior's Hissing Charge */
+#define	pl20_sp_sit			12	/* mediums mod: its head ride */
 
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl20_at_stand_lp		0x12	/* Standing LP (her own record, not the common 0x00) */
@@ -43,12 +45,22 @@
 #define	pl20_at_ssand_hit		0x53	/* Super Sand Splash, the hits of the row of shots (shl20_00 types 4 and 5) */
 #define	pl20_at_ssand_last		0x5e	/* Super Sand Splash, the last shot's hit */
 
+/* mediums mod: rows added to a copy of the hit table (mod_moves.c's fel_set), after her last */
+#define	pl20_at_med_up			0x5f	/* Rolling Buckler's medium uppercut */
+#define	pl20_at_med_sand		0x60	/* medium Sand Splash's sand */
+#define	pl20_at_toy				0x61	/* Toy Touch */
+
 /* the character's own work, in tlocal */
 typedef struct PL20_LOCAL_W {
 	Float	dive_spd_x;	/* Delta Kick: twice the dive's speed */
 	Float	dive_spd_y;
 	Sint8	catch_flag;	/* Please Help Me: set by its effects, 1 caught, 2 hit, -1 missed */
 	Sint8	help_phase;	/* Please Help Me's phase, for its effects */
+	Uint8	med;		/* mediums mod: the special move going on is the medium one */
+	Uint8	mp_up;		/* Rolling Buckler's uppercut was asked for with MP */
+	Uint8	spike;		/* Cat Spike's strength of its three: light, medium, heavy */
+	Uint8	ride;		/* the head ride: 1 once this jump */
+	Float	ride_y;		/* and how high the head is */
 } PL20_LOCAL_W;
 
 #endif

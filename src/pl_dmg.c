@@ -1,5 +1,7 @@
 /* The damage code: a player struck or guarding, the damage and stun a hit does, the gauge it
    gives, the knock-back and the reactions, the hit marks, and the vital and armour helpers. */
+#include "pl25_def.h"
+#include "mod_sfa3.h"
 #include "pl22_def.h"
 #include "player.h"
 #include "vec.h"
@@ -734,6 +736,19 @@ static void guard_back_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 		if( hd->power >= 12 ) no ++ ;
 	}
 	dm_w->step_adrs = back_step_tbl[no] ;
+	/* mediums mod: Yoga Stream's fire holds them in it until its last hit */
+	if( at_w->load_type == PL_DHALSIM && hd == &at_w->hit_data_tbl[pl25_at_stream] ){
+		static Sint8 stay[2] = { 0, -1 } ;
+
+		dm_w->step_adrs = stay ;
+	}
+	/* mediums mod: Cobra Blow's hits before the last keep them in reach (mod_moves.c's rows) */
+	if( at_w->load_type == PL_ANAKARIS && mod_ultimate( PL_ANAKARIS ) && ( hd == &at_w->hit_data_tbl[0x58] || hd == &at_w->hit_data_tbl[0x5a]
+	 || hd == &at_w->hit_data_tbl[0x5c] || hd == &at_w->hit_data_tbl[0x5d] ) ){
+		static Sint8 stay[2] = { 0, -1 } ;
+
+		dm_w->step_adrs = stay ;
+	}
 	dm_w->spd.x = 0.0f ;
 }
 
@@ -1703,6 +1718,8 @@ static Uint8 dm_back_no_get( PLAYER_WORK *dm_w )
 /*			The knock-back of a hit that sends the player		*/
 /*			flying												*/
 /*==============================================================*/
+extern int mod_flip_palm( PLAYER_WORK *at_w, const HIT_DATA *hd ) ;	/* mediums mod: s_pl1e.c */
+
 static void dm_blow_spd_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 {
 	HIT_DATA *hd ;
@@ -1724,6 +1741,14 @@ static void dm_blow_spd_set( PLAYER_WORK *dm_w, PLAYER_WORK *at_w )
 		return ;
 	}
 	hd = dm_w->hit_data_adrs ;
+	/* mediums mod: the palm of Akuma's Demon Flip, as Sakura Otoshi's third strike */
+	if( mod_flip_palm( at_w, hd ) ){
+		blow_spd_fix( dm_w, no ) ;
+		dm_w->back_spd_x = dm_w->back_spd_x < 0.0f ? -DOT_X( 6.0f ) : DOT_X( 6.0f ) ;
+		dm_w->back_spd_y = DOT_Y( 4.0f ) ;
+		dm_w->acc.y = -DOT_Y( 0.34375f ) ;
+		return ;
+	}
 	/* mediums mod: Sakura Otoshi knocks them away as fast as in Street Fighter Alpha 3 */
 	if( at_w->load_type == PL_SAKURA && hd == &at_w->hit_data_tbl[pl22_at_otoshi] ){
 		blow_spd_fix( dm_w, no ) ;
@@ -1782,7 +1807,7 @@ static void blow_spd_nml( PLAYER_WORK *dm_w, Uint8 no )
 	}
 	dm_w->back_spd_x = spd.x ;
 	dm_w->acc.x = 0.0f ;
-	if( em->sjump_flag ) dm_w->back_spd_y = spd.y + em->spd.y / 2.0f ;
+	if( SJ_PHYS( em ) ) dm_w->back_spd_y = spd.y + em->spd.y / 2.0f ;
 	else dm_w->back_spd_y = spd.y + em->spd.y ;
 	dm_w->acc.y = -DOT_Y( 0.375f ) ;
 }
@@ -1873,7 +1898,7 @@ static void catch_blow_spd_nml( PLAYER_WORK *dm_w, Uint8 no )
 	} else if( spd.x < max ) spd.x = max ;
 	dm_w->back_spd_x = spd.x ;
 	dm_w->acc.x = 0.0f ;
-	if( em->sjump_flag ) dm_w->back_spd_y = spd.y + em->spd.y / 2.0f ;
+	if( SJ_PHYS( em ) ) dm_w->back_spd_y = spd.y + em->spd.y / 2.0f ;
 	else dm_w->back_spd_y = spd.y + em->spd.y ;
 	dm_w->acc.y = -DOT_Y( 0.375f ) ;
 }

@@ -11,6 +11,7 @@
 #include "o_sub1.h"
 #include "pl_char.h"
 #include "pl17_def.h"
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod (mod_moves.c) */
 
 /* the part's own work: its animation when made, and its timers */
 typedef struct SHL17_00_LOCAL_W {
@@ -99,9 +100,22 @@ static void shl17_00_main( PLAYER_WORK *ew )
 
 /*==============================================================*/
 /*			The first hit: the even parts can hit and be hit	*/
+/* mediums mod: the medium Viper Beam's hits do 4 and 3 in turn, halfway between the light's and the
+   heavy's. It flies the light's rows (48 and 56), byte 0 the damage */
+static void viper_dmg( PLAYER_WORK *pl_w )
+{
+	Uint8 dmg ;
+
+	if( !mod_med_on( pl_w ) || pl_w->atck_level ) return ;
+	dmg = PL17_LW( pl_w )->med[0] && ( PL17_LW( pl_w )->beam_hit_cnt[0] & 1 ) ? 3 : 4 ;
+	*( Uint8 * )&pl_w->hit_data_tbl[48] = dmg ;
+	*( Uint8 * )&pl_w->hit_data_tbl[56] = dmg ;
+}
+
 /*==============================================================*/
 static void shl17_00_hit_set( PLAYER_WORK *ew )
 {
+	viper_dmg( ew->master_w ) ;	/* mediums mod */
 	PLAYER_WORK *pl_w = ew->master_w ;
 	Uint8 no ;
 
@@ -133,6 +147,8 @@ static void shl17_00_hit_next( PLAYER_WORK *ew )
 	SHL17_00_LOCAL_W *lw = SHL17_00_LW( ew ) ;
 
 	if( ew->hit_flag ){
+		if( !PL17_LW( pl_w )->beam_hit[0] ) PL17_LW( pl_w )->beam_hit_cnt[0] ++ ;	/* mediums mod */
+		viper_dmg( pl_w ) ;
 		lw->part_hit_flag = 1 ;
 		PL17_LW( pl_w )->beam_hit[0] = 8 ;
 	}

@@ -22,6 +22,12 @@ typedef struct JUMP_SPD {
 	Float	spd_x, acc_x, spd_y, acc_y;
 } JUMP_SPD;
 
+extern int mod_med( PLAYER_WORK *pl_w ) ;
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;
+extern int mod_ultimate( int type ) ;
+extern void mvc1_snd_req( int no ) ;	/* the port's (mvc1_snd.c): sounds out of the older games */
+#define FEL_LW( w )	( ( PL20_LOCAL_W * )( w )->tlocal )
+
 void pl20_main( PLAYER_WORK *pl_w );
 void pl20_com_ck( PLAYER_WORK *pl_w );
 void pl20_atck_set( PLAYER_WORK *pl_w );
@@ -65,6 +71,7 @@ static Sint8 sj_mk_tbl[4] = { -1,  2, -1,  2 } ;
 static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
 
 /* commands: steps, kind, the special move, then the stick and buttons */
+static Uint16 com_charge[] = { 3, COM_GROUND | COM_ALL_SW, pl20_sp_charge, 0, KEY_DOWN, 0, KEY_DOWN, KEY_KICK } ;	/* Hissing Charge: down, down + two kicks */
 static Uint16 com_delta[] = { 3, 0, pl20_sp_delta, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_KICK } ;	/* Delta Kick */
 static Uint16 com_rolling[] = { 3, COM_GROUND, pl20_sp_rolling, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Rolling Buckler */
 static Uint16 com_sand[] = { 3, COM_GROUND, pl20_sp_sand, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Sand Splash */
@@ -123,6 +130,63 @@ void pl20_tbl_set( PLAYER_WORK *pl_w )
 	for( i = 0 ; i < 28 ; i++ ) tbl[i] = pl20_tbl[i] ;
 }
 
+/*==============================================================*/
+/*			mediums mod: Vampire Savior's Hissing Charge and	*/
+/*			head ride											*/
+/*==============================================================*/
+static Uint8 charge_ck( PLAYER_WORK *pl_w )
+{
+	if( !mod_ultimate( PL_FELICIA ) || !com_nml_ck( pl_w, com_charge, &pl_w->com_w9 ) ) return 0 ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl20_sp_charge ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
+/* jumping onto a standing opponent's head with down held (Vampire Savior's needs no press; joseph's choice) */
+static Uint8 ride_ck( PLAYER_WORK *pl_w ) ;
+
+/* asked each frame (pl_main): the command checks don't run in the middle of a jump */
+void fel_ride_ck( PLAYER_WORK *pl_w )
+{
+	if( pl_w->pl_stance != STANCE_AIR ) FEL_LW( pl_w )->ride = 0 ;	/* on the ground again: she may ride again */
+	if( pl_w->team_no || pl_w->routine_1 != PL_NORM ) return ;
+	if( pl_w->act_st != N_JUMP_AIR && pl_w->act_st != N_SJUMP_AIR && pl_w->act_st != N_FALL ) return ;
+	ride_ck( pl_w ) ;
+}
+
+static Uint8 ride_ck( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->em_w ;
+	Float top = DOT_Y( 90.0f ) ;
+
+	if( pl_w->pl_stance != STANCE_AIR ){
+		FEL_LW( pl_w )->ride = 0 ;
+		return 0 ;
+	}
+	if( !mod_ultimate( PL_FELICIA ) || pl_w->cpu_flag || FEL_LW( pl_w )->ride || !( pl_w->pl_sw_new & KEY_DOWN ) ) return 0 ;
+	if( !em || !em->be_flag || !em->vital_new || pl_w->spd.y >= 0.0f || vs_sys_work.vs_st != VS_FIGHT ) return 0 ;
+	if( em->pl_stance != STANCE_STAND || em->routine_1 == PL_CAUGHT || em->routine_1 == PL_DAMAGE ) return 0 ;
+	if( em->act_st == N_DOWN || em->act_st == N_GET_UP || em->act_st == N_CHANGE || em->act_st == N_SUPER
+	 || em->act_st == N_CATCH || em->act_st == N_CAUGHT || em->act_st == N_DAMAGE || em->pos.y > em->ground_y ) return 0 ;
+	if( em->frame_box->body_box0 ){
+		const HIT_BOX *b = &em->hit_box_tbl[em->frame_box->body_box0] ;
+
+		top = DOT_Y( ( Float )( b->h - b->y ) ) ;
+	}
+	top += em->pos.y ;
+	if( fabs( pl_w->pos.x - em->pos.x ) > DOT_X( 72.0f ) ) return 0 ;
+	if( pl_w->pos.y > top + DOT_Y( 48.0f ) || pl_w->pos.y < em->pos.y + ( top - em->pos.y ) * 0.25f ) return 0 ;
+	FEL_LW( pl_w )->ride = 1 ;
+	FEL_LW( pl_w )->ride_y = top - em->pos.y ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl20_sp_sit ;
+	act_st_set( pl_w, N_SPECIAL ) ;
+	return 1 ;
+}
+
 /****************************************************************/
 /*			Commands											*/
 /****************************************************************/
@@ -132,6 +196,7 @@ void pl20_com_ck( PLAYER_WORK *pl_w )
 	if( pl_assist_ck( pl_w ) ) return ;
 	if( pl_change_ck( pl_w ) ) return ;
 	if( pl_vcounter_ck( pl_w ) ) return ;
+	if( charge_ck( pl_w ) ) return ;
 	if( help_ck( pl_w ) ) return ;
 	if( dancing_ck( pl_w ) ) return ;
 	if( ssand_ck( pl_w ) ) return ;
@@ -151,6 +216,7 @@ static Uint8 rolling_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_rolling, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	FEL_LW( pl_w )->med = mod_med( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl20_sp_rolling ;
@@ -169,6 +235,7 @@ static Uint8 delta_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	FEL_LW( pl_w )->med = mod_med( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	if( pl_w->pl_stance == STANCE_AIR ) pl_w->routine_2 = 1 ;
 	else pl_w->routine_2 = 0 ;
@@ -183,6 +250,7 @@ static Uint8 sand_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_sand, &pl_w->com_w2 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	FEL_LW( pl_w )->med = mod_med( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl20_sp_sand ;
@@ -195,6 +263,7 @@ static Uint8 spike_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_spike, &pl_w->com_w3 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	FEL_LW( pl_w )->med = mod_med( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl20_sp_spike ;
@@ -404,6 +473,12 @@ static void crouch_punch( PLAYER_WORK *pl_w )
 		pl_se_req( pl_w, SE_SWING_M ) ;
 		pl_w->chain_tbl = mp_tbl ;
 		pl_w->nml_level = 1 ;
+		if( ( pl_w->atck_lever & KEY_FORWARD ) && mod_ultimate( PL_FELICIA ) ){	/* mediums mod: Toy Touch */
+			pl_w->atck_no = pl20_at_toy ;
+			HIT_RESET( pl_w ) ;
+			pl_char_set( pl_w, Char_Special, 33 ) ;
+			return ;
+		}
 		break ;
 	case 2:
 		pl_w->char_no.b.no = 2 ;
@@ -1059,6 +1134,8 @@ static void sp_help( PLAYER_WORK *pl_w );
 static void sp_ssand( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
+static void sp_charge( PLAYER_WORK *pl_w );
+static void sp_sit( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 /*			Special moves and hyper combos; 5 is done as 3		*/
@@ -1067,6 +1144,7 @@ void pl20_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void ( *sp_atck_jmp[])( PLAYER_WORK *pl_w ) = {
 		sp_delta, sp_rolling, sp_sand, sp_spike, sp_hellcat, sp_spike, sp_dancing, sp_help, sp_ssand, sp_snapback, sp_chouhatsu,
+		sp_charge, sp_sit,
 	} ;
 
 	sp_atck_jmp[pl_w->pl_sp_type]( pl_w ) ;
@@ -1133,6 +1211,10 @@ static void delta_init( PLAYER_WORK *pl_w, PL20_LOCAL_W *lw )
 	pl_sp_ef_set( pl_w ) ;
 	pl_w->spd.y = delta_rise_spd[pl_w->atck_level][0] ;
 	pl_w->acc.y = delta_rise_spd[pl_w->atck_level][1] ;
+	if( lw->med ){	/* Vampire Savior's medium rises 76 of 61 to 102 */
+		pl_w->spd.y = DOT_Y( 9.5f ) ;
+		pl_w->acc.y = -1.339f ;
+	}
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level ? 1U : 0U ) ;
 }
 
@@ -1178,6 +1260,14 @@ static void delta_rise( PLAYER_WORK *pl_w, PL20_LOCAL_W *lw )
 		pl_w->acc.x = pl_w->pl_dir ? delta_dive_spd[pl_w->timer0].acc_x : -delta_dive_spd[pl_w->timer0].acc_x ;
 		pl_w->spd.y = delta_dive_spd[pl_w->timer0].spd_y ;
 		pl_w->acc.y = delta_dive_spd[pl_w->timer0].acc_y ;
+		if( lw->med ){	/* halfway to the heavy one's */
+			const JUMP_SPD *h = &delta_dive_spd[pl_w->timer0 + 1] ;
+
+			pl_w->spd.x = ( pl_w->spd.x + ( pl_w->pl_dir ? h->spd_x : -h->spd_x ) ) * 0.5f ;
+			pl_w->acc.x = ( pl_w->acc.x + ( pl_w->pl_dir ? h->acc_x : -h->acc_x ) ) * 0.5f ;
+			pl_w->spd.y = ( pl_w->spd.y + h->spd_y ) * 0.5f ;
+			pl_w->acc.y = ( pl_w->acc.y + h->acc_y ) * 0.5f ;
+		}
 		lw->dive_spd_x = pl_w->spd.x * 2.0f ;
 		lw->dive_spd_y = pl_w->spd.y * 2.0f ;
 		pl_w->dir = 0 ;
@@ -1346,6 +1436,8 @@ static void rolling_init( PLAYER_WORK *pl_w )
 	pl_w->timer0 = 30 ;
 	pl_w->acc.x = pl_w->pl_dir ? rolling_roll_spd[pl_w->atck_level][0] : -rolling_roll_spd[pl_w->atck_level][0] ;
 	pl_w->spd.y = pl_w->pl_dir ? rolling_roll_spd[pl_w->atck_level][1] : -rolling_roll_spd[pl_w->atck_level][1] ;
+	if( FEL_LW( pl_w )->med ) pl_w->spd.y = pl_w->pl_dir ? DOT_X( 10.0f ) : -DOT_X( 10.0f ) ;	/* the top speed, halfway */
+	FEL_LW( pl_w )->mp_up = 0 ;
 	pls20_00_set( pl_w, 0, 0 ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level ? 9 : 8 ) ;
 }
@@ -1354,6 +1446,15 @@ static void rolling_init( PLAYER_WORK *pl_w )
 /*			Rolls up to the top speed held in spd.y; a hit		*/
 /*			or a button gives a follow-up						*/
 /*==============================================================*/
+static int fel_mp( PLAYER_WORK *pl_w, Uint16 sw )
+{
+	/* mediums mod: MP (which also reads as LP) asks for the uppercut, a bit lower than HP's */
+	if( !mod_med_on( pl_w ) || !( sw & KEY_MP ) || ( sw & KEY_LP_REAL ) ) return 0 ;
+	FEL_LW( pl_w )->mp_up = 1 ;
+	return 1 ;
+}
+
+/*--------------------------------------------------------------*/
 static void rolling_roll( PLAYER_WORK *pl_w )
 {
 	pl_char_move( pl_w ) ;
@@ -1364,7 +1465,8 @@ static void rolling_roll( PLAYER_WORK *pl_w )
 			else if( pl_w->atck_level ) rolling_up( pl_w ) ;
 			else rolling_punch( pl_w ) ;
 			return ;
-		} else if( pl_w->pl_stop_now & KEY_LP ){ rolling_punch( pl_w ) ; return ; }
+		} else if( fel_mp( pl_w, pl_w->pl_stop_now ) ){ rolling_up( pl_w ) ; return ; }
+		else if( pl_w->pl_stop_now & KEY_LP ){ rolling_punch( pl_w ) ; return ; }
 		else if( pl_w->pl_stop_now & KEY_HP ){ rolling_up( pl_w ) ; return ; }
 		else if( pl_w->pl_stop_now & KEY_KICK ){ rolling_kick( pl_w ) ; return ; }
 		pl_w->routine_2 = 4 ;
@@ -1377,7 +1479,8 @@ static void rolling_roll( PLAYER_WORK *pl_w )
 		pl_char_set( pl_w, Char_Special, pl_w->atck_level ? 13 : 12 ) ;
 		return ;
 	}
-		if( pl_w->pl_now_lvbt & KEY_LP ){ rolling_punch( pl_w ) ; return ; }
+		if( fel_mp( pl_w, pl_w->pl_now_lvbt ) ){ rolling_up( pl_w ) ; return ; }
+		else if( pl_w->pl_now_lvbt & KEY_LP ){ rolling_punch( pl_w ) ; return ; }
 		else if( pl_w->pl_now_lvbt & KEY_HP ){ rolling_up( pl_w ) ; return ; }
 		else if( pl_w->pl_now_lvbt & KEY_KICK ){ rolling_kick( pl_w ) ; return ; }
 		pl_w->pos.x += pl_w->spd.x ;
@@ -1411,6 +1514,11 @@ static void rolling_jump( PLAYER_WORK *pl_w )
 		pl_w->acc.x = pl_w->pl_dir ? rolling_jump_spd[pl_w->atck_level].acc_x : -rolling_jump_spd[pl_w->atck_level].acc_x ;
 		pl_w->spd.y = rolling_jump_spd[pl_w->atck_level].spd_y ;
 		pl_w->acc.y = rolling_jump_spd[pl_w->atck_level].acc_y ;
+		if( FEL_LW( pl_w )->med ){	/* Vampire Savior's medium height, and halfway forward */
+			pl_w->spd.x = pl_w->pl_dir ? ( DOT_X( 4.0f ) + 12.5f ) * 0.5f : -( DOT_X( 4.0f ) + 12.5f ) * 0.5f ;
+			pl_w->spd.y = DOT_Y( 8.0f ) ;
+		}
+		if( FEL_LW( pl_w )->mp_up ) pl_w->spd.y *= 0.9f ;
 	}
 }
 
@@ -1429,7 +1537,7 @@ static void rolling_rise( PLAYER_WORK *pl_w )
 	}
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
-		pl_w->atck_no = pl_w->atck_level ? 61 : 60 ;
+		pl_w->atck_no = pl_w->atck_level || FEL_LW( pl_w )->med ? 61 : 60 ;
 		HIT_RESET( pl_w ) ;
 	}
 	if( pl_w->pos.y <= pl_w->ground_y ){
@@ -1474,7 +1582,7 @@ static void rolling_land( PLAYER_WORK *pl_w )
 static void rolling_up( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl_w->atck_level ? 59 : 58 ;
+	pl_w->atck_no = FEL_LW( pl_w )->med ? pl20_at_med_up : pl_w->atck_level ? 59 : 58 ;
 	HIT_RESET( pl_w ) ;
 	pl_char_set( pl_w, Char_Special, pl_w->atck_level ? 11 : 10 ) ;
 }
@@ -1614,8 +1722,13 @@ static void sp_spike( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void spike_init( PLAYER_WORK *pl_w )
 {
+	PL20_LOCAL_W *lw = FEL_LW( pl_w ) ;
+
 	pl_w->routine_2 ++ ;
-	pl_w->atck_no = pl_w->atck_level ? 69 : 68 ;
+	/* mediums mod: MP is MvC2's heavy hop, and HP the long leap (its third, unused, animation) as in Vampire Savior */
+	lw->spike = !mod_med_on( pl_w ) || pl_w->cpu_flag ? pl_w->atck_level : lw->med ? 1 : pl_w->atck_level ? 2 : 0 ;
+	pl_w->atck_level = lw->spike ? 1 : 0 ;
+	pl_w->atck_no = lw->spike ? 69 : 68 ;
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1628,7 +1741,7 @@ static void spike_init( PLAYER_WORK *pl_w )
 	pl_sp_ef_set( pl_w ) ;
 	shl20_00_set( pl_w, 0 ) ;
 	pls20_00_set( pl_w, 1, 0 ) ;
-	pl_char_set( pl_w, Char_Special, pl_w->atck_level + 18 ) ;
+	pl_char_set( pl_w, Char_Special, lw->spike + 18 ) ;
 }
 
 /*==============================================================*/
@@ -1640,7 +1753,7 @@ static void spike_jump( PLAYER_WORK *pl_w )
 	static JUMP_SPD spike_jump_spd[3] = {
 		{ DOT_X( 4.0f ), -0.052083332f, 0.0f, 0.0f },
 		{ 7.5f, -0.013020833f, DOT_Y( 3.0f ), -DOT_Y( 0.25f ) },
-		{ 1.6666666f, -0.0f, 15.0f, -DOT_Y( 0.25f ) },
+		{ 8.5f, -0.0f, DOT_Y( 4.25f ), -DOT_Y( 0.25f ) },	/* a long leap that comes down on its ball (which goes 9.2) */
 	} ;
 	Float step ;
 
@@ -1649,10 +1762,10 @@ static void spike_jump( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		pl_air_set( pl_w ) ;
 		pl_w->timer0 = 12 ;
-		pl_w->spd.x = pl_w->pl_dir ? spike_jump_spd[pl_w->atck_level].spd_x : -spike_jump_spd[pl_w->atck_level].spd_x ;
-		pl_w->acc.x = pl_w->pl_dir ? spike_jump_spd[pl_w->atck_level].acc_x : -spike_jump_spd[pl_w->atck_level].acc_x ;
-		pl_w->spd.y = spike_jump_spd[pl_w->atck_level].spd_y ;
-		pl_w->acc.y = spike_jump_spd[pl_w->atck_level].acc_y ;
+		pl_w->spd.x = pl_w->pl_dir ? spike_jump_spd[FEL_LW( pl_w )->spike].spd_x : -spike_jump_spd[FEL_LW( pl_w )->spike].spd_x ;
+		pl_w->acc.x = pl_w->pl_dir ? spike_jump_spd[FEL_LW( pl_w )->spike].acc_x : -spike_jump_spd[FEL_LW( pl_w )->spike].acc_x ;
+		pl_w->spd.y = spike_jump_spd[FEL_LW( pl_w )->spike].spd_y ;
+		pl_w->acc.y = spike_jump_spd[FEL_LW( pl_w )->spike].acc_y ;
 	}
 	step = pl_w->cg_flag1 ;
 	if( step ){
@@ -1677,12 +1790,12 @@ static void spike_rise( PLAYER_WORK *pl_w )
 	if( ( !pl_w->pl_dir && pl_w->spd.x > 0.0f ) || ( pl_w->pl_dir && pl_w->spd.x < 0.0f ) ){
 		pl_w->spd.x = pl_w->acc.x = 0.0f ;
 	}
-	if( ( pl_w->spd.y < 0.0f && pl_w->pos.y <= pl_w->ground_y ) || ( !pl_w->atck_level && !--pl_w->timer0 ) ){
+	if( ( pl_w->spd.y < 0.0f && pl_w->pos.y <= pl_w->ground_y ) || ( !FEL_LW( pl_w )->spike && !--pl_w->timer0 ) ){
 		pl_w->routine_2 ++ ;
 		pl_w->pos.y = pl_w->ground_y ;
 		pl_w->pl_stance = STANCE_STAND ;
 		pl_land_ef_set( pl_w ) ;
-		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 21 ) ;
+		pl_char_set( pl_w, Char_Special, FEL_LW( pl_w )->spike + 21 ) ;
 	}
 }
 
@@ -2366,6 +2479,83 @@ static void snapback_move( PLAYER_WORK *pl_w )
 		pl_w->cg_type = 0 ;
 		pl_se_req( pl_w, SE_SWING_H ) ;
 	}
+}
+
+/*==============================================================*/
+/*			mediums mod: Hissing Charge. Builds the meter, a	*/
+/*			point every 4 frames as in Vampire Savior, while	*/
+/*			a kick is held										*/
+/*==============================================================*/
+static void sp_charge( PLAYER_WORK *pl_w )
+{
+	switch( pl_w->routine_2 ){
+	case 0:
+		pl_w->routine_2 ++ ;
+		pl_w->pl_stance = STANCE_STAND ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_w->timer0 = 0 ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, Char_Special, 30 ) ;
+		mvc1_snd_req( 0x291 ) ;
+		break ;
+	case 1:
+		pl_char_move( pl_w ) ;
+		if( !( ++ pl_w->timer0 & 3 ) ) pl_gauge_add( pl_w, 1 ) ;
+		if( pl_w->timer0 >= 12 && !( pl_w->pl_sw_new & KEY_KICK ) ){
+			pl_w->routine_2 ++ ;
+			pl_char_set( pl_w, Char_Special, 31 ) ;
+		}
+		break ;
+	default:
+		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		break ;
+	}
+}
+
+/*==============================================================*/
+/*			mediums mod: the head ride. She sits until she		*/
+/*			presses anything, or the opponent does, and then	*/
+/*			hops off											*/
+/*==============================================================*/
+static void sit_off( PLAYER_WORK *pl_w )
+{
+	Float x = DOT_X( 3.0f ) ;
+
+	if( pl_w->pl_sw_new & KEY_BACK ) x = -x ;
+	else if( !( pl_w->pl_sw_new & KEY_FORWARD ) ) x = 0.0f ;
+	pl_w->spd.x = pl_w->pl_dir ? x : -x ;
+	pl_w->acc.x = 0.0f ;
+	pl_w->spd.y = DOT_Y( 7.0f ) ;
+	pl_w->acc.y = -DOT_Y( 0.5f ) ;
+	pl_jump_ret( pl_w ) ;
+	pl_nml_atck_ck( pl_w ) ;	/* what was pressed to get off comes out */
+}
+
+static void sp_sit( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *em = pl_w->em_w ;
+	Uint16 press ;
+
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 ++ ;
+		pl_w->pl_stance = STANCE_AIR ;
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_w->timer0 = 0 ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, Char_Special, 32 ) ;
+		/* it stops the opponent's standing attack */
+		if( em->act_st == N_NML_ATCK || em->act_st == N_SPECIAL || em->act_st == N_CMD_ATCK ) pl_stand_ret( em ) ;
+	}
+	pl_char_move( pl_w ) ;
+	pl_w->pos.x = em->pos.x ;
+	pl_w->pos.y = em->pos.y + FEL_LW( pl_w )->ride_y ;
+	pl_w->timer0 ++ ;
+	press = pl_w->pl_sw_new & ~pl_w->pl_sw_old ;
+	/* she stays for as long as down is held (joseph's choice); a button or up jumps off */
+	if( !( pl_w->pl_sw_new & KEY_DOWN ) || ( press & ( KEY_UP | KEY_PUNCH | KEY_KICK ) )
+	 || em->routine_1 == PL_DAMAGE || em->routine_1 == PL_CAUGHT || em->pl_stance == STANCE_DOWN
+	 || em->act_st == N_CHANGE || !em->vital_new || !em->be_flag ) sit_off( pl_w ) ;
 }
 
 /*==============================================================*/
@@ -3057,6 +3247,14 @@ void	pl20_sp_gattai( PLAYER_WORK *pl_w )
 }
 
 /****************************************************************/
+/* mediums mod: the assists and counters are the medium ones */
+static void assist_med( PLAYER_WORK *pl_w )
+{
+	FEL_LW( pl_w )->med = mod_med_on( pl_w ) ;
+	if( FEL_LW( pl_w )->med ) pl_w->atck_level = 0 ;
+}
+
+/****************************************************************/
 void	pl20_sp_assist( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 = pl_w->routine_3 = pl_w->routine_1 = PL_NORM ;
@@ -3074,6 +3272,7 @@ void	pl20_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	assist_med( pl_w ) ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -3096,6 +3295,7 @@ void	pl20_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	assist_med( pl_w ) ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

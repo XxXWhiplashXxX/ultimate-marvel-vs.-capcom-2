@@ -237,11 +237,13 @@ static Uint8 repulsor_ck( PLAYER_WORK *pl_w )
 /*			Its strength comes from the stick: forward, back	*/
 /*			or neither											*/
 /*==============================================================*/
-/* mediums mod: any punch and any kick of different strengths, as Wolverine's Drill Claw. The computer's is as before */
+/* mediums mod: any punch and any kick of different strengths, as Wolverine's Drill Claw; with F1's LP+LK MOVES,
+   both lights. The computer's is as before */
 static int bomb_sw_ck( PLAYER_WORK *pl_w, Uint16 *sw )
 {
 	Uint16 w = pl_w->pl_now_lvbt ;
 
+	if( !pl_w->cpu_flag && MOD_SW_LPLK_ON( pl_w->pl_no ) ) return ( pl_w->pl_now_lvbt & ( KEY_LP_REAL | KEY_LK_REAL ) ) == ( KEY_LP_REAL | KEY_LK_REAL ) ;
 	if( !warm_own( pl_w ) || mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ) return sw_now_ck( pl_w, 0x0140, sw, 3 ) ;
 	if( ( w & KEY_LP_REAL ) && ( w & ( KEY_MK | KEY_HK ) ) ) return 1 ;
 	if( ( w & KEY_MP ) && ( w & ( KEY_LK_REAL | KEY_HK ) ) ) return 1 ;

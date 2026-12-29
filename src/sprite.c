@@ -224,9 +224,12 @@ void col_set( void *col, int no, int cnt )
 /*==============================================================*/
 extern void *sfa3_sprite( int no, void *spr_adrs ) ;
 extern void *sfa3_cell( int no ) ;
+extern void *art_sprite( int no, const unsigned char *spr_adrs, const unsigned char *cell_adrs ) ;	/* joseph's */
 extern void *sfa3_tile( int no ) ;	/* their tiles, by place in the frame's list */
 extern void *sfa3_buff( void ) ;	/* and where they are unpacked */
 extern int sfa3_room( int no ) ;	/* the tiles the list keeps for a sprite, whatever it is drawn with */
+
+extern int sfa3_own_set( int no ) ;	/* without the ROM, one of this game's own drawings to put there; 0 for none */
 
 #define SPR_MADE( w )	( ( ( w )->spr_no & SPR_NO_MASK ) >= 0x7000 )
 
@@ -235,6 +238,7 @@ static Uint16 *spr_data( PLAYER_WORK *w )
 	Uint16 *p ;
 	int no = w->spr_no & SPR_NO_MASK ;
 
+	if( no >= 0x7400 && ( p = art_sprite( no, w->spr_adrs, w->cell_adrs ) ) ) return p ;
 	if( no >= 0x7000 && ( p = sfa3_sprite( no, w->spr_adrs ) ) ) return p ;
 	return ( Uint16 * )( w->spr_adrs + ( ( Sint32 * )w->spr_adrs )[no] ) ;
 }
@@ -641,6 +645,40 @@ void hit_box_sel_disp( PLAYER_WORK *w, int sel )
 	pos_mark_disp( w ) ;
 }
 
+static int sprite_put( PLAYER_WORK *w ) ;
+
+extern int mod_jug_sunk( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_dm.c */
+extern float nl_spr_floor ;	/* nl_sprite.c */
+
+/* mediums mod: the one in Juggernaut's command grab is drawn deeper in the ground after each blow, what is under it
+   cut off. That game's drawings show 62, 46 and then 30 of the 110 dots of the pose. Only the picture: the state's
+   position stays on the ground */
+static int sprite_put_sunk( PLAYER_WORK *w )
+{
+	static const Float show[4] = { 0.0f, 62.0f / 110.0f, 46.0f / 110.0f, 30.0f / 110.0f } ;
+	int deep = mod_jug_sunk( w ), i, cnt, y, top, end, n ;
+	Uint16 *p ;
+	Float keep ;
+
+	if( !deep || w->disp_ang ) return sprite_put( w ) ;
+	p = spr_data( w ) ;
+	cnt = *p ++ ;
+	y = 0, top = 9999, end = -9999 ;
+	for( i = 0 ; i < cnt ; i ++, p += 4 ){
+		y -= PART( p )->y ;
+		n = cell_data( w, PART( p )->no )[1] * 8 ;
+		if( y < top ) top = y ;
+		if( y + n > end ) end = y + n ;
+	}
+	keep = w->disp_y ;
+	nl_spr_floor = nlFloor( keep ) ;
+	w->disp_y = keep - ( top + ( end - top ) * show[deep] ) * w->disp_zm_y ;
+	n = sprite_put( w ) ;
+	w->disp_y = keep ;
+	nl_spr_floor = 1e9f ;
+	return n ;
+}
+
 /*==============================================================*/
 /*			Draw a work's sprite from the tiles					*/
 /*			sprite_tex_set loaded for it this frame; returns	*/
@@ -882,8 +920,16 @@ int sprite_disp( PLAYER_WORK *w )
 	int n ;
 
 	if( w->spr_no == -1 ) return 0 ;
+	if( SPR_MADE( w ) && ( n = sfa3_own_set( w->spr_no & SPR_NO_MASK ) ) ){	/* mediums mod */
+		Sint32 no = w->spr_no ;
+
+		w->spr_no = n ;
+		sprite_set_put( w ) ;
+		w->spr_no = no ;
+		return sfa3_room( no & SPR_NO_MASK ) ;
+	}
 	if( w->spr_no & SPR_NO_SET ) n = sprite_set_put( w ) ;
-	else n = sprite_put( w ) ;
+	else n = sprite_put_sunk( w ) ;
 	return n ;
 }
 

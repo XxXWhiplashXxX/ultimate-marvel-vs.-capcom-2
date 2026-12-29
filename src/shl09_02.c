@@ -9,6 +9,9 @@
 #include "effect.h"
 #include "o_sub1.h"
 #include "pl_char.h"
+#include "key.h"
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
+extern int mod_switch( int side, int which ) ;
 
 static void shl09_02_main( PLAYER_WORK *ew );
 
@@ -151,6 +154,13 @@ static void shl09_02_block_init( PLAYER_WORK *ew )
 	} else {
 		ew->spd.x = 0.0f ;
 		ew->acc.x = 0.0f ;
+	}
+	/* mediums mod: the medium drops where the light did, and the light now starts there too and
+	   falls diagonally back toward him, the heavy's arc the other way round. The heavy, and all of
+	   them with mediums off, are as they were */
+	if( ew->atck_level == 0 && !( ew->sub_type & 1 ) && !ew->master_w->cpu_flag && mod_ultimate( PL_ICEMAN ) && !mod_switch( ew->master_w->pl_no, MOD_SW_NO_MED ) ){
+		ew->spd.x = ew->disp_dir ? -DOT_X( 4.0f ) : DOT_X( 4.0f ) ;
+		ew->acc.x = ew->disp_dir ? 0.104166664f : -0.104166664f ;
 	}
 	ew->spd.y = -DOT_Y( 5.0f ) ;
 	ew->acc.y = -DOT_Y( 0.125f ) ;

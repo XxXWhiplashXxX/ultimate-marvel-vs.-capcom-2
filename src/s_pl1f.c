@@ -19,6 +19,22 @@
 #include "pl_color.h"
 #include "pl1f_def.h"
 
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod: the ultimate version is on for this player (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;		/* and the special just asked for is the medium one */
+
+/* mediums mod: Vampire Savior's command normals on the medium buttons */
+static int bbh_meds( PLAYER_WORK *pl_w )
+{
+	return mod_med_on( pl_w ) ;
+}
+
+/* mediums mod: the assist and the counter are the medium ones */
+static void bbh_assist_med( PLAYER_WORK *pl_w )
+{
+	PL1F_LW( pl_w )->med = mod_med_on( pl_w ) ;
+	if( PL1F_LW( pl_w )->med ) pl_w->atck_level = 0 ;
+}
+
 void pl1f_main( PLAYER_WORK *pl_w );
 void pl1f_com_ck( PLAYER_WORK *pl_w );
 void pl1f_atck_set( PLAYER_WORK *pl_w );
@@ -199,6 +215,7 @@ static Uint8 shyness_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_shyness, &pl_w->com_w3 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	PL1F_LW( pl_w )->med = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1f_sp_shyness ;
@@ -211,6 +228,7 @@ static Uint8 cheer_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_cheer, &pl_w->com_w5 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w5 ) ;
+	PL1F_LW( pl_w )->med = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1f_sp_cheer ;
@@ -229,6 +247,7 @@ static Uint8 cheer_k_ck( PLAYER_WORK *pl_w )
 		pl_w->jump_com_cnt ++ ;
 	}
 	com_sw_set( pl_w, &pl_w->com_w10 ) ;
+	PL1F_LW( pl_w )->med = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1f_sp_cheer_k ;
@@ -242,6 +261,7 @@ static Uint8 missile_ck( PLAYER_WORK *pl_w )
 	if( !com_tame_ck( pl_w, com_missile, &pl_w->com_w6 ) ) return 0 ;
 	if( PL1F_LW( pl_w )->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w6 ) ;
+	PL1F_LW( pl_w )->med = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1f_sp_missile ;
@@ -255,6 +275,7 @@ static Uint8 happy_ck( PLAYER_WORK *pl_w )
 	if( !com_tame_ck( pl_w, com_happy, &pl_w->com_w7 ) ) return 0 ;
 	if( PL1F_LW( pl_w )->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w7 ) ;
+	PL1F_LW( pl_w )->med = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1f_sp_happy ;
@@ -268,6 +289,7 @@ static Uint8 missile_j_ck( PLAYER_WORK *pl_w )
 	if( !com_tame_ck( pl_w, com_missile_j, &pl_w->com_w8 ) ) return 0 ;
 	if( PL1F_LW( pl_w )->shot_flag ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w8 ) ;
+	PL1F_LW( pl_w )->med = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl1f_sp_missile_j ;
@@ -381,10 +403,12 @@ void pl1f_atck_set( PLAYER_WORK *pl_w )
 static void nml_atck_dash( PLAYER_WORK *pl_w )
 {
 	pl_color_set( pl_w, PC_DEFAULT ) ;
-	if( !pl_w->atck_pk && !pl_w->pl_stance && pl_w->nml_no == 2 && ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ){
-		pl_se_req( pl_w, SE_SWING_H ) ;
+	/* mediums mod: Stumble & Blade is on MP */
+	if( !pl_w->atck_pk && !pl_w->pl_stance && pl_w->nml_no == ( bbh_meds( pl_w ) ? 1 : 2 )
+	 && ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) ){
+		pl_se_req( pl_w, bbh_meds( pl_w ) ? SE_SWING_M : SE_SWING_H ) ;
 		pl_w->acc.x *= 2.0f ;
-		pl_w->nml_level = 2 ;
+		pl_w->nml_level = bbh_meds( pl_w ) ? 1 : 2 ;
 		pl_w->chain_tbl = 0 ;
 		pl_w->routine_2 = 2 ;
 		pl_w->pl_stance = STANCE_AIR ;
@@ -422,11 +446,20 @@ static void stand_punch( PLAYER_WORK *pl_w )
 	case 1:
 		pl_w->chain_tbl = mp_tbl ;
 		pl_w->nml_level = 1 ;
+		/* mediums mod: Tricky Basket */
+		if( ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && bbh_meds( pl_w ) ){
+			pl_w->chain_tbl = 0 ;
+			pl_w->routine_2 = 1 ;
+			pl_w->atck_no = pl1f_at_fwd_hp ;
+			HIT_RESET( pl_w ) ;
+			pl_char_set( pl_w, Char_Stand_P, 6 ) ;
+			return ;
+		}
 		break ;
 	case 2:
 		pl_w->chain_tbl = hp_tbl ;
 		pl_w->nml_level = 2 ;
-		if( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ){
+		if( ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && !bbh_meds( pl_w ) ){
 			pl_w->chain_tbl = 0 ;
 			pl_w->routine_2 = 1 ;
 			pl_w->atck_no = pl1f_at_fwd_hp ;
@@ -478,11 +511,19 @@ static void stand_kick( PLAYER_WORK *pl_w )
 	case 1:
 		pl_w->chain_tbl = mk_tbl ;
 		pl_w->nml_level = 1 ;
+		/* mediums mod: Surprise & Hop */
+		if( ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && bbh_meds( pl_w ) ){
+			pl_w->chain_tbl = hk_tbl ;
+			no = 6 ;
+			pl_w->routine_2 = 1 ;
+			atck = 19 ;
+			pls1f_03_set( pl_w, 22 ) ;
+		}
 		break ;
 	case 2:
 		pl_w->chain_tbl = hk_tbl ;
 		pl_w->nml_level = 2 ;
-		if( pl_w->atck_lever & KEY_FORWARD ){
+		if( ( pl_w->atck_lever & KEY_FORWARD ) && !bbh_meds( pl_w ) ){
 			no = 6 ;
 			pl_w->routine_2 = 1 ;
 			atck = 19 ;
@@ -693,7 +734,8 @@ static void nml_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void stand_punch_move( PLAYER_WORK *pl_w )
 {
-	switch( pl_w->nml_no ){
+	/* mediums mod: on MP it is routine_2 that says Tricky Basket */
+	switch( pl_w->nml_no == 1 && pl_w->routine_2 ? 2 : pl_w->nml_no ){
 	case 2:
 		if( !pl_w->routine_2 ){
 			if( pl_w->cg_type & 1 ){
@@ -769,7 +811,8 @@ static void crouch_punch_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void stand_kick_move( PLAYER_WORK *pl_w )
 {
-	switch( pl_w->nml_no ){
+	/* mediums mod: and on MK, Surprise & Hop */
+	switch( pl_w->nml_no == 1 && pl_w->routine_2 ? 2 : pl_w->nml_no ){
 	case 2:
 		if( pl_w->routine_2 != 0 ){
 			pl_char_move( pl_w ) ;
@@ -2043,6 +2086,10 @@ static void shyness_spd_set( PLAYER_WORK *pl_w )
 	pl_w->acc.y = 0.0f ;
 	pl_w->spd.x = shyness_spd[pl_w->atck_level * 2] ;
 	pl_w->acc.x = shyness_spd[pl_w->atck_level * 2 + 1] ;
+	if( PL1F_LW( pl_w )->med ){	/* mediums mod: halfway */
+		pl_w->spd.x = -DOT_X( 8.0f ) ;
+		pl_w->acc.x = DOT_Y( 1.0f ) ;
+	}
 	if( pl_w->disp_dir ){
 		pl_w->spd.x = -pl_w->spd.x ;
 		pl_w->acc.x = -pl_w->acc.x ;
@@ -2140,6 +2187,7 @@ static void cheer_init( PLAYER_WORK *pl_w )
 		HIT_RESET( pl_w ) ;
 		pl_char_set( pl_w, Char_Special, pl_w->atck_level + 3 ) ;
 	}
+	if( PL1F_LW( pl_w )->med ) pl_w->cg_ctr ++ ;	/* mediums mod: start-up halfway between */
 }
 
 /*--------------------------------------------------------------*/
@@ -2165,6 +2213,8 @@ static void cheer_keep( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		if( pl_w->pl_sp_type == pl1f_sp_cheer_k ) pl_char_set( pl_w, Char_Special, pl_w->atck_level + 17 ) ;
 		else pl_char_set( pl_w, Char_Special, pl_w->atck_level + 15 ) ;
+		/* mediums mod: recovery halfway between */
+		if( PL1F_LW( pl_w )->med ) pl_w->cg_ctr += pl_w->pl_sp_type == pl1f_sp_cheer_k ? 4 : 3 ;
 	}
 }
 
@@ -2529,7 +2579,8 @@ PLAYER_WORK *pl1f_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	em = 0 ;
-	if( ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && !pl_w->atck_pk && pl_w->atck_level ){
+	if( ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) && !pl_w->atck_pk
+	 && ( pl_w->atck_level || ( pl_w->nml_no == 1 && bbh_meds( pl_w ) ) ) ){	/* mediums mod: and MP */
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			if( pl_w->pl_stance == STANCE_AIR ) pl_w->catch_no = 1 ;
 			else if( !pl_w->pl_stance ) pl_w->catch_no = 0 ;
@@ -2725,6 +2776,7 @@ void pl1f_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	bbh_assist_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2747,6 +2799,7 @@ void pl1f_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	bbh_assist_med( pl_w ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

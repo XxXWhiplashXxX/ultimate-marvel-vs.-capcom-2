@@ -30,6 +30,7 @@ extern float nl_cnv_proj_pers[16];
 
 static NLV3 light = { 1.0f, 0.0f, 0.0f };
 static float global_ambience = 0.3f;
+static int on_white;             /* mediums mod: nlObjPutSetOnWhite */
 static int trnsl_blend = 0x68;      /* nlObjPutSetTrnslMode's form: SRC_ALPHA, INV_SRC_ALPHA */
 /* each list's last intensity-mode-1 face colour, which an intensity-mode-2 group takes as the PVR does */
 static float last_face[8][4] = { [0 ... 7] = { 1.0f, 1.0f, 1.0f, 1.0f } };
@@ -147,6 +148,57 @@ static const RD_TEXTURE* group_texture(uint32_t pcw, uint32_t tcw, int texno) {
     }
     nl_tex_use(&nl_tex[index]);
     return &nl_tex[index].tex;
+}
+
+/* mediums mod: an additive effect's texture for painting over white: what was black, which added nothing, is clear,
+   and the rest is as solid as it was bright */
+static const RD_TEXTURE* clear_black(const RD_TEXTURE* t) {
+    static struct {
+        const void* texels;
+        uint32_t serial;
+        RD_TEXTURE tex;
+    } made[32];
+    static int next;
+    static uint32_t serial = 0x80000000u;
+    const uint16_t* in = (const uint16_t*)t->texels;
+    uint16_t* out;
+    int k, n = t->width * t->height;
+    for (k = 0; k < 32; k++) {
+        if (made[k].texels == t->texels && made[k].serial == t->serial && made[k].tex.width == t->width &&
+            made[k].tex.height == t->height) {
+            return &made[k].tex;
+        }
+    }
+    out = (uint16_t*)realloc(made[next].tex.texels, (size_t)n * 2);
+    if (out == NULL) {
+        return t;
+    }
+    for (k = 0; k < n; k++) {
+        int r, g, b, m, a = 255;
+        if (t->format == RD_ARGB4444) {
+            a = (in[k] >> 12) * 17;
+            r = (in[k] >> 8 & 15) * 17, g = (in[k] >> 4 & 15) * 17, b = (in[k] & 15) * 17;
+        } else {
+            int five = t->format == RD_ARGB1555;
+            r = (in[k] >> (five ? 10 : 11) & 31) * 255 / 31, b = (in[k] & 31) * 255 / 31;
+            g = five ? (in[k] >> 5 & 31) * 255 / 31 : (in[k] >> 5 & 63) * 255 / 63;
+        }
+        m = r > g ? r : g;
+        m = b > m ? b : m;
+        a = a * m / 255;
+        out[k] = m < 16 ? 0 : (uint16_t)((a >> 4) << 12 | (r * 255 / m >> 4) << 8 | (g * 255 / m >> 4) << 4 |
+                                         (b * 255 / m >> 4));
+    }
+    k = next;
+    next = (next + 1) % 32;
+    made[k].texels = t->texels;
+    made[k].serial = t->serial;
+    made[k].tex = *t;
+    made[k].tex.format = RD_ARGB4444;
+    made[k].tex.texels = out;
+    made[k].tex.levels = 0;
+    made[k].tex.serial = ++serial;
+    return &made[k].tex;
 }
 
 static uint8_t put_origin;  /* RD_SCENE or RD_FRONT */
@@ -1069,8 +1121,20 @@ static void draw(const int* obj, const float* model, const float* toscreen, floa
             p = end;
             continue;
         }
+        if (on_white && (tsp >> 26 & 7) == 1) { /* mediums mod: additive becomes plain alpha */
+            tsp = (tsp & 0x03F7FFFF) | 4u << 29 | 5u << 26 | 1u << 20;
+        }
         cache_start(prim);
-        pvr_state(&g.state, pcw, isp, tsp, tcw, group_texture(pcw, tcw, texno));
+        {
+            const RD_TEXTURE* tex = group_texture(pcw, tcw, texno);
+            if (on_white && (tsp >> 26 & 7) == 5 && tex != NULL && tex->format <= RD_ARGB4444) {
+                tex = clear_black(tex);     /* mediums mod */
+            }
+            pvr_state(&g.state, pcw, isp, tsp, tcw, tex);
+            if (tex != NULL && tex->format == RD_ARGB4444) {
+                g.state.palette = 0;
+            }
+        }
         if (obj_log) {
             host_log("  group pcw %08X isp %08X tsp %08X tcw %08X tex %d mode %d", pcw, isp, tsp, tcw, texno, mode);
         }
@@ -1232,6 +1296,10 @@ void nlObjPutSetGlobalAmbience(float amb) {
 
 void nlObjPutSetLightDirectionV(const NLV3* v) {
     light = *v;
+}
+
+void nlObjPutSetOnWhite(int on) {
+    on_white = on;
 }
 
 void nlObjPutSetTrnslMode(int src, int dst) {

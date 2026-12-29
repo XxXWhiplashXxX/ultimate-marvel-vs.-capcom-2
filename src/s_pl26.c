@@ -49,6 +49,12 @@ static int bis_own( PLAYER_WORK *pl_w )
 	return !pl_w->cpu_flag && mod_ultimate( PL_BISON ) ;
 }
 
+/* mediums mod: his air dash goes any of eight ways (pl_com.c and pl_fly.c ask) */
+int bis_dash8( PLAYER_WORK *pl_w )
+{
+	return pl_w->pl_type == PL_BISON && bis_own( pl_w ) ;
+}
+
 /* is the special just asked for the medium one? MP or MK without the light button (PL_SW as com_sw_set left it) */
 static void bis_med_set( PLAYER_WORK *pl_w )
 {
@@ -117,6 +123,7 @@ static Uint16 com_head[] = { 32, 0, pl26_sp_head, 0, KEY_DOWN, KEY_UP, KEY_KICK 
 static Uint16 com_skull[] = { 32, 0, pl26_sp_skull, 0, KEY_DOWN, KEY_UP, KEY_PUNCH } ;	/* Somersault Skull Diver */
 static Uint16 com_crusher[] = { 3, COM_HYPER | COM_ALL_SW, pl26_sp_crusher, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Psycho Crusher (hyper) */
 static Uint16 com_nightmare[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl26_sp_nightmare, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Knee Press Nightmare (hyper) */
+static Uint16 com_nightmare_air[] = { 3, COM_HYPER | COM_ALL_SW, pl26_sp_nightmare, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* mediums mod: in the air too */
 static Uint16 com_fly[] = { 3, COM_ALL_SW, pl26_sp_fly, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Flight */
 static Uint16 com_explosion[] = { 5, COM_GROUND | COM_HYPER | COM_ALL_SW, pl26_sp_explosion, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Psycho Explosion (hyper) */
 
@@ -200,6 +207,7 @@ void pl26_com_ck( PLAYER_WORK *pl_w )
 	if( field_ck( pl_w ) ) return ;
 	if( snapback_ck( pl_w ) ) return ;
 	if( chouhatsu_ck( pl_w ) ) return ;
+	if( bis_own( pl_w ) && pl_air_dash_ck( pl_w, &pl_w->com_w11 ) ) return ;	/* mediums mod */
 	pl_dash_ck( pl_w ) ;
 	pl_sjump_ck( pl_w ) ;
 }
@@ -332,6 +340,7 @@ static Uint8 skull_ck( PLAYER_WORK *pl_w )
 {
 	PL26_LOCAL_W *lw = ( PL26_LOCAL_W * )pl_w->tlocal ;
 
+	if( bis_own( pl_w ) ) return 0 ;	/* mediums mod: only out of the Head Press (head_reverse) */
 	if( !com_tame_ck( pl_w, com_skull, &pl_w->com_w5 ) ) return 0 ;
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
@@ -370,8 +379,12 @@ static Uint8 crusher_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 nightmare_ck( PLAYER_WORK *pl_w )
 {
-	if( !com_nml_ck( pl_w, com_nightmare, &pl_w->com_w7 ) ) return 0 ;
+	if( !com_nml_ck( pl_w, bis_own( pl_w ) ? com_nightmare_air : com_nightmare, &pl_w->com_w7 ) ) return 0 ;
 	if( !*pl_w->gauge_level ) return 0 ;
+	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){	/* mediums mod: as the Psycho Crusher hyper */
+		if( pl_w->jump_com_cnt && pl_w->act_st != N_SPECIAL ) return 0 ;
+		pl_w->jump_com_cnt ++ ;
+	}
 	com_sw_set( pl_w, &pl_w->com_w7 ) ;
 	if( pl_w->fly_flag ) fly_stop( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
@@ -1755,6 +1768,8 @@ static void warp_appear( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 }
 
 static void head_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
+static int head_reverse( PLAYER_WORK *pl_w );
+static void skull_reverse( PLAYER_WORK *pl_w );
 static void head_wait( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 static void head_rise( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 static void head_fall( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
@@ -1828,12 +1843,27 @@ static void head_rise( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	pl_w->pos.y += pl_w->spd.y ;
 	pl_w->spd.y += pl_w->acc.y ;
 	pl_char_move( pl_w ) ;
+	if( head_reverse( pl_w ) ) return ;
 	if( pl_w->spd.y < 0.0f ){
 		pl_w->routine_2 ++ ;
 		pl_w->atck_no = pl26_at_head ;
 		HIT_RESET( pl_w ) ;
 		pl_char_set( pl_w, Char_Special, 8 ) ;
 	}
+}
+
+/*==============================================================*/
+/*			Mediums mod: a punch on the way to the stomp turns	*/
+/*			it into the Devil's Reverse, as in the newer games	*/
+/*==============================================================*/
+static int head_reverse( PLAYER_WORK *pl_w )
+{
+	if( !bis_own( pl_w ) || pl_w->pos.y - pl_w->ground_y <= DOT_Y( 64.0f ) || !( pl_w->pl_new_lvbt & KEY_PUNCH ) ) return 0 ;
+	pl_w->pl_sp_type = pl26_sp_skull ;
+	pl_w->atck_level = 1 ;
+	skull_reverse( pl_w ) ;
+	pl_w->routine_2 = 3 ;	/* skull_dive */
+	return 1 ;
 }
 
 /*==============================================================*/
@@ -1852,6 +1882,7 @@ static void head_fall( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 			pl_w->routine_2 ++ ;
 			return ;
 		}
+		head_reverse( pl_w ) ;
 	} else {
 		pl_w->routine_2 = 8 ;
 		pl_w->pos.y = pl_w->ground_y ;
@@ -1977,6 +2008,20 @@ static void skull_jump( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 static void skull_dive( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 static void skull_end( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 
+/* the Devil's Reverse itself, from the leap */
+static void skull_reverse( PLAYER_WORK *pl_w )
+{
+	pl_w->routine_2 ++ ;
+	pl_w->atck_no = pl26_at_skull ;
+	HIT_RESET( pl_w ) ;
+	pl_dir_set( pl_w ) ;
+	pl_w->spd.x = pl_w->pl_dir ? -DOT_X( 8.0f ) : DOT_X( 8.0f ) ;
+	pl_w->acc.x = pl_w->pl_dir ? DOT_X( 0.375f ) : -DOT_X( 0.375f ) ;
+	pl_w->spd.y = DOT_Y( 6.0f ) ;
+	pl_w->acc.y = -DOT_Y( 0.375f ) ;
+	pl_char_set( pl_w, Char_Special, 14 ) ;
+}
+
 /*==============================================================*/
 /*			The skull crusher: a jump at the enemy, then a		*/
 /*			dive on a button									*/
@@ -2038,15 +2083,7 @@ static void skull_jump( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	pl_char_move( pl_w ) ;
 	if( pl_w->pos.y - pl_w->ground_y > DOT_Y( 64.0f ) ){
 		if( ( pl_w->cpu_flag && pl_w->atck_pk ) || ( !pl_w->cpu_flag && ( pl_w->pl_new_lvbt & KEY_PUNCH ) ) ){
-			pl_w->routine_2 ++ ;
-			pl_w->atck_no = pl26_at_skull ;
-			HIT_RESET( pl_w ) ;
-			pl_dir_set( pl_w ) ;
-			pl_w->spd.x = pl_w->pl_dir ? -DOT_X( 8.0f ) : DOT_X( 8.0f ) ;
-			pl_w->acc.x = pl_w->pl_dir ? DOT_X( 0.375f ) : -DOT_X( 0.375f ) ;
-			pl_w->spd.y = DOT_Y( 6.0f ) ;
-			pl_w->acc.y = -DOT_Y( 0.375f ) ;
-			pl_char_set( pl_w, Char_Special, 14 ) ;
+			skull_reverse( pl_w ) ;
 		}
 	}
 	if( pl_w->pos.y <= pl_w->ground_y ){
@@ -2100,6 +2137,7 @@ static void skull_end( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	}
 }
 
+#define BIS_BEAT 3
 static void nightmare_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 static void nightmare_flash( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
 static void nightmare_flash_wait( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw );
@@ -2123,6 +2161,28 @@ static void sp_nightmare( PLAYER_WORK *pl_w )
 	} ;
 
 	nightmare_jmp[pl_w->routine_2]( pl_w, ( PL26_LOCAL_W * )pl_w->tlocal ) ;
+
+	/* mediums mod: once it has caught them he carries them forward with him to the end */
+	if( bis_own( pl_w ) && pl_w->routine_1 == PL_NORM && pl_w->target_w->routine_1 == PL_DAMAGE && pl_w->target_w->vital_new ){
+		PLAYER_WORK *tw = pl_w->target_w ;
+
+		tw->recover_ng_flag = 1 ;
+		if( pl_w->routine_2 >= 5 ){
+			Float x = pl_w->pos.x + ( pl_w->pl_dir ? DOT_X( 40.0f ) : -DOT_X( 40.0f ) ) ;
+			Float y = pl_w->pos.y > pl_w->ground_y ? pl_w->pos.y : pl_w->ground_y ;
+
+			tw->pos.x += ( x - tw->pos.x ) * 0.6f ;
+			tw->pos.y += ( y - tw->pos.y ) * 0.6f ;
+			tw->pl_stance = STANCE_AIR ;
+		}
+		if( pl_w->routine_2 < 6 && tw->hit_stop < 2 ) tw->hit_stop = 2 ;	/* and does not fall while he winds up */
+	}
+}
+
+/* mediums mod: begun in the air, the first kick comes down from there */
+static int nightmare_in_air( PLAYER_WORK *pl_w )
+{
+	return bis_own( pl_w ) && pl_w->pl_stance == STANCE_AIR && pl_w->pos.y > pl_w->ground_y ;
 }
 
 /*==============================================================*/
@@ -2134,14 +2194,16 @@ static void nightmare_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	}
 	pl_w->routine_2 ++ ;
 	pl_dir_set( pl_w ) ;
-	pl_w->pos.y = pl_w->ground_y ;
-	pl_w->pl_stance = STANCE_STAND ;
+	if( !nightmare_in_air( pl_w ) ){	/* mediums mod: else he starts where he is */
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+	}
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
 	pl_voice_req( pl_w, 22 ) ;
-	pl_sp_ef_set( pl_w ) ;
+	if( !nightmare_in_air( pl_w ) ) pl_sp_ef_set( pl_w ) ;
 	lw->start_flag = 0 ;
 	pl_char_set( pl_w, Char_Special, 16 ) ;
 }
@@ -2211,8 +2273,10 @@ static void nightmare_kick_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	pl_w->hyper_bg_tm = 5 ;
 	pl_w->routine_2 ++ ;
 	pl_w->timer0 = 4 ;
-	pl_w->pos.y = pl_w->ground_y ;
-	pl_w->pl_stance = STANCE_STAND ;
+	if( !nightmare_in_air( pl_w ) ){	/* mediums mod */
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->pl_stance = STANCE_STAND ;
+	}
 	pl_w->spd.x = 0.0f ;
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
@@ -2220,6 +2284,10 @@ static void nightmare_kick_init( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	pl_w->atck_no = pl26_at_nightmare_kick ;
 	HIT_RESET( pl_w ) ;
 	lw->start_flag = 1 ;
+	if( bis_own( pl_w ) && pl_w->target_w->routine_1 != PL_DAMAGE ){	/* mediums mod: a beat more, so a guard put up as the pause ends is in time; none in a combo */
+		pl_w->timer0 += BIS_BEAT ;
+		lw->start_flag = 0 ;	/* the images wait it out with him */
+	}
 	pl_char_set( pl_w, Char_Special, 18 ) ;
 }
 
@@ -2229,17 +2297,20 @@ static void nightmare_kick_wait( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	pl_w->delay_timer = 2 ;
 	pl_w->hyper_bg_tm = 5 ;
 	if( -- pl_w->timer0 < 0 ){
+		lw->start_flag = 1 ;
 		pl_char_move( pl_w ) ;
 		if( HI_BYTE( pl_w->cg_rival ) ){
 			pl_w->routine_2 ++ ;
 			pl_w->pl_stance = STANCE_AIR ;
 			lw->hit_voice = 0 ;
-			pl_w->spd.x = pl_w->pl_dir ? DOT_X( 8.0f ) : -DOT_X( 8.0f ) ;
+			pl_w->spd.x = bis_own( pl_w ) ? DOT_X( 12.0f ) : DOT_X( 8.0f ) ;	/* mediums mod: further */
+			if( !pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
 			pl_w->acc.x = pl_w->pl_dir ? -0.3125f : 0.3125f ;
 			pl_w->spd.y = DOT_Y( 3.0f ) ;
 			pl_w->acc.y = -DOT_Y( 0.375f ) ;
 		}
 	}
+	if( bis_own( pl_w ) ) pl_w->cg_atck_flag |= 0x80 ;	/* mediums mod: an attack is out, so holding back guards it once the pause ends */
 }
 
 /*--------------------------------------------------------------*/
@@ -2252,6 +2323,7 @@ static void nightmare_kick1( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	pl_w->pos.y += pl_w->spd.y ;
 	pl_w->spd.y += pl_w->acc.y ;
 	pl_char_move( pl_w ) ;
+	if( bis_own( pl_w ) ) pl_w->cg_atck_flag |= 0x80 ;	/* mediums mod: an attack is out, so holding back guards it once the pause ends */
 	if( pl_w->cg_type ){
 		pl_w->cg_type = 0 ;
 		pl_w->atck_no = pl26_at_nightmare_kick ;
@@ -2268,7 +2340,8 @@ static void nightmare_kick1( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 		lw->hit_voice = 0 ;
 		pl_w->atck_no = pl26_at_nightmare_kick ;
 		HIT_RESET( pl_w ) ;
-		pl_w->spd.x = pl_w->pl_dir ? DOT_X( 13.0f ) : -DOT_X( 13.0f ) ;
+		pl_w->spd.x = bis_own( pl_w ) ? DOT_X( 16.0f ) : DOT_X( 13.0f ) ;	/* mediums mod */
+		if( !pl_w->pl_dir ) pl_w->spd.x = -pl_w->spd.x ;
 		pl_w->acc.x = pl_w->pl_dir ? -0.3125f : 0.3125f ;
 		pl_w->spd.y = DOT_Y( 3.0f ) ;
 		pl_w->acc.y = -DOT_Y( 0.375f ) ;
@@ -2758,10 +2831,13 @@ static void final_flash( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 	if( -- pl_w->timer0 >= 0 ) return ;
 	pl_w->routine_3 ++ ;
 	pl_w->timer0 = 32 ;
+	/* off the screen behind him by the end of the pause, faster all the way */
+	pl_w->acc.x = ( scr_work.eye[0].x + ( pl_w->pl_dir ? -1.0f : 1.0f ) * ( SCREEN_HALF + DOT_X( 96.0f ) ) - pl_w->pos.x ) / 528.0f ;
 	ofs.x = 0.0f ;
 	ofs.y = DOT_Y( 72.0f ) ;
 	ofs.z = 0.0f ;
 	pl_hyper_start( pl_w, &ofs, 3 ) ;
+	pl_voice_req( pl_w, 22 ) ;	/* mediums mod: his laugh, in place of the hyper shout just asked for */
 	pl_w->stop_move_flag = 0xff ;	/* the flash stops the fight, but not him: he flies in as it ends */
 	pl_w->stop_move_timer = 2 ;
 	pls26_00_set( pl_w, 16 ) ;
@@ -2774,8 +2850,10 @@ static void final_flash( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 static void final_back( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 {
 	pl_w->push_ng_timer = 1 ;
+	pl_w->wall_ng_timer = 2 ;	/* past the screen's edge */
 	pl_char_move( pl_w ) ;
-	pl_w->pos.x += pl_w->pl_dir ? -DOT_X( 3.0f ) : DOT_X( 3.0f ) ;
+	pl_w->spd.x += pl_w->acc.x ;
+	pl_w->pos.x += pl_w->spd.x ;
 	if( pl_w->timer0 == 26 ) ef_color_set( pl_w, 0, pl_w->pl_color * 2, 1 ) ;
 	if( -- pl_w->timer0 >= 0 ) return ;
 	pl_w->routine_3 ++ ;
@@ -2786,8 +2864,11 @@ static void final_back( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 static void final_vanish( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 {
 	pl_w->push_ng_timer = 1 ;
+	pl_w->wall_ng_timer = 2 ;
+	pl_w->pos.x += pl_w->spd.x ;
 	if( pl_char_move( pl_w ) < 0 ){
 		pl_w->routine_3 ++ ;
+		pl_w->spd.x = pl_w->acc.x = 0.0f ;
 		pl_w->disp_flag = 0 ;
 		pl_w->timer0 = 0 ;
 		pl_color_set( pl_w, PC_DEFAULT ) ;
@@ -2807,6 +2888,8 @@ static void final_wait( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 {
 	pl_w->disp_flag = 0 ;
 	pl_w->push_ng_timer = 1 ;
+	/* switched into from another hyper combo, the pause lasts until he says his own flash is over (hyper_ef.c) */
+	if( pl_w->team_type == 6 ) pl_w->stop_move_flag = pl_w->stop_move_timer = 0 ;
 	if( vs_sys_work.game_stop || -- pl_w->timer0 >= 0 ) return ;
 	pl_w->stop_move_flag = 0 ;
 	pl_w->stop_move_timer = 0 ;
@@ -2848,12 +2931,15 @@ static void final_fly( PLAYER_WORK *pl_w, PL26_LOCAL_W *lw )
 		pl_w->atck_no = ( ++ lw->hit_cnt == FINAL_HITS - 1 ) ? pl26_at_final_last : pl26_at_final ;
 		HIT_RESET( pl_w ) ;
 	}
+	/* once the last hit has sent them flying he is quickly away, to be back and ready while they are down */
+	if( lw->hit_cnt == FINAL_HITS - 1 && pl_w->target_w->routine_1 == PL_DAMAGE && ( pl_w->spd.x < 0.0f ? -pl_w->spd.x : pl_w->spd.x ) == FINAL_SPD
+	 && pl_w->hit_flag ) pl_w->spd.x *= 2.5f ;
 	from = pl_w->pos.x - scr_work.eye[0].x ;
 	if( !pl_w->pl_dir ) from = -from ;
 	if( from < SCREEN_HALF + DOT_X( 40.0f ) ) return ;
 	pl_w->routine_3 ++ ;
+	pl_w->timer0 = ( pl_w->target_w->routine_1 == PL_DAMAGE ) ? 12 : 36 ;
 	pl_w->spd.x = 0.0f ;
-	pl_w->timer0 = 36 ;
 	pls26_00_set( pl_w, 18 ) ;	/* the aura's tail goes on past */
 	pl_char_set( pl_w, Char_Special, 6 ) ;
 	pl_w->disp_flag = 0 ;

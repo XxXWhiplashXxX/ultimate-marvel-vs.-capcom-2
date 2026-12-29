@@ -27,6 +27,7 @@ extern Sint16 air_dash_y_tbl[];
 #endif
 
 static Uint8 dash_cancel_ck( PLAYER_WORK *pl_w );
+extern int bis_dash8( PLAYER_WORK *pl_w ) ;	/* mediums mod: s_pl26.c */
 static Uint8 sjump_ukemi_ck( PLAYER_WORK *pl_w );
 static Uint8 cpu_partner_sel( PLAYER_WORK *pl_w );
 static Uint8 cpu_snapback_sel( PLAYER_WORK *pl_w );
@@ -64,6 +65,13 @@ static Uint8 com_ok( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw, Uint16 sw );
 static Uint8 sp_ok_cut_ck( PLAYER_WORK *pl_w );
 static void com_timer_set( PLAYER_WORK *pl_w, COM_WORK *cw );
 static int cpu_renda_ck( PLAYER_WORK *pl_w );
+
+/* mediums mod: F1's EASY INPUTS, for the player's own side. A mashed move takes 3 presses of one button, up to
+   16 frames apart (MvC2: 4, up to 10); a button sequence (Raging Demon and its like) gets 30 frames a step */
+#define EASY_INPUTS( w )	mod_switch( ( w )->pl_no, MOD_SW_EASY )
+#define EASY_MASH	3
+#define EASY_MASH_TIME	16
+#define EASY_SEQ_TIME	30
 
 /****************************************************************/
 Uint8 pl_dash_ck( PLAYER_WORK *pl_w )
@@ -156,7 +164,7 @@ Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 		cw->sw = pl_w->pl_sw_new ;
 	} else {
 		sw = 0x0800 ;
-		if( DASH8_CK( pl_w ) ) sw = 0x3c00 ;
+		if( DASH8_CK( pl_w ) || bis_dash8( pl_w ) ) sw = 0x3c00 ;	/* mediums mod: M. Bison */
 		if( DASH2_CK( pl_w ) ) sw = 0x0c00 ;
 		if( !cw->step ){
 			if( cw->sw = pl_w->pl_sw_now & sw ){
@@ -182,7 +190,7 @@ Uint8 pl_air_dash_ck( PLAYER_WORK *pl_w, COM_WORK *cw )
 	if( pl_w->act_st == N_CHANGE ) return 0 ;
 	if( !pl_w->fly_flag ) pl_w->jump_dash_cnt ++ ;
 	sw = 0x0800 ;
-	if( DASH8_CK( pl_w ) ) sw = 0x3c00 ;
+	if( DASH8_CK( pl_w ) || bis_dash8( pl_w ) ) sw = 0x3c00 ;	/* mediums mod: M. Bison */
 	if( DASH2_CK( pl_w ) ) sw = 0x0c00 ;
 	pl_w->dir = ( cw->sw & sw ) >> 10 ;
 	return pl_act_set( pl_w, N_AIR_DASH ) ;
@@ -330,13 +338,31 @@ Uint8 mod_fz_kind[6] ;
 Sint32 mod_fz_t0[6] ;
 Uint8 mod_fz_len[6] ;
 extern void pl_color_set( PLAYER_WORK *pl_w, int no ) ;
+/* the white flash still on, and the frame it started: taken off by the clock, whatever the player is doing by then */
+static Uint8 mod_fz_white[6] ;
+static Sint32 mod_fz_white_t0[6] ;
 
 void mod_fz_set( PLAYER_WORK *pl_w, int kind, int len )
 {
 	mod_fz_kind[pl_w->work_no] = kind ;
 	mod_fz_t0[pl_w->work_no] = Sys->game_timer0 ;
 	mod_fz_len[pl_w->work_no] = len ;
-	if( kind == FZ_ROLL || kind == FZ_UP || kind == FZ_AIR ) pl_color_set( pl_w, 8 ) ;	/* the white flash */
+	if( kind == FZ_ROLL || kind == FZ_UP || kind == FZ_AIR ){
+		pl_color_set( pl_w, 8 ) ;	/* the white flash */
+		mod_fz_white[pl_w->work_no] = 1 ;
+		mod_fz_white_t0[pl_w->work_no] = Sys->game_timer0 ;
+	}
+}
+
+/* each frame of each player (pl_main.c): the colours back 4 frames after the white flash. A recovery that lands or is
+   cut off first, or a clock that steps past the 4th frame, left the player white */
+void mod_fz_white_end( PLAYER_WORK *pl_w )
+{
+	int n = pl_w->work_no ;
+	if( !mod_fz_white[n] ) return ;
+	if( ( Uint32 )( Sys->game_timer0 - mod_fz_white_t0[n] ) < 4 ) return ;
+	mod_fz_white[n] = 0 ;
+	pl_color_set( pl_w, 1 ) ;
 }
 
 /* each frame of a get-up (pl_main.c's act_get_up): 1 when it was done here, not by the get-up itself */
@@ -350,7 +376,6 @@ int mod_fz_get_up( PLAYER_WORK *pl_w )
 	case FZ_ROLL :	/* 21 frames, all invincible, then standing */
 	case FZ_RISE :	/* 15 */
 		pl_w->catch_ng_timer = 2 ;
-		if( t == 4 && mod_fz_kind[n] == FZ_ROLL ) pl_color_set( pl_w, 1 ) ;
 		if( t < mod_fz_len[n] ) return 0 ;
 		if( mod_fz_kind[n] == FZ_ROLL ) pl_color_set( pl_w, 1 ) ;
 		mod_fz_kind[n] = 0 ;
@@ -395,7 +420,6 @@ int mod_fz_air( PLAYER_WORK *pl_w )
 		pl_w->spd.y = sw & KEY_UP ? DOT_Y( 10.0f ) : sw & KEY_DOWN ? DOT_Y( -2.0f ) : DOT_Y( 6.0f ) ;
 	}
 	pl_w->catch_ng_timer = 2 ;	/* invincible */
-	if( t == 4 ) pl_color_set( pl_w, 1 ) ;
 	if( t < mod_fz_len[n] ) return 1 ;
 	mod_fz_kind[n] = 0 ;
 	pl_color_set( pl_w, 1 ) ;
@@ -545,8 +569,8 @@ cpu :
 	if( no <= 2 ){
 		if( pl_w->pl_stance == STANCE_DOWN || pl_w->pl_stance == STANCE_AIR ) return 0 ;
 	} else {
-		if( pl_w->pl_stance == STANCE_DOWN || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) return 0 ;
-		if( pl_w->act_st == N_NML_ATCK && pl_w->atck_type == 2 ) return 0 ;
+		if( pl_w->pl_stance == STANCE_DOWN || pl_w->pl_stance == STANCE_AIR && SJ_PHYS( pl_w ) ) return 0 ;
+		if( pl_w->act_st == N_NML_ATCK && pl_w->atck_type == 2 && !( pl_w->sjump_flag & SJ_NORMAL ) ) return 0 ;
 	}
 #ifndef TARGET_DC
 	if( 0 ) flag = 0 ;	/* left out of the build */
@@ -617,9 +641,11 @@ Uint8 pl_change_ck( PLAYER_WORK *pl_w )
 #endif
 		{
 			no = 1 ;
-			if( !sw_now_ck( pl_w, 0x0240, &sw, 0 ) || ( pl_w->pl_now_lvbt & KEY_MEDIUM ) ){	/* mediums mod: real lights only */
+			/* mediums mod: F1's LP+LK MOVES leaves LP+LK to moves: MP+MK brings partner 1, HP+HK partner 2 */
+			if( MOD_SW_LPLK_ON( pl_w->pl_no ) ? !sw_now_ck( pl_w, KEY_MEDIUM, &sw, 0 )
+					: !sw_now_ck( pl_w, 0x0240, &sw, 0 ) || ( pl_w->pl_now_lvbt & KEY_MEDIUM ) ){	/* mediums mod: real lights only */
 				no = 2 ;	/* mediums mod: MP+MK as well as HP+HK */
-				if( !sw_now_ck( pl_w, 0x0120, &sw, 0 ) && !sw_now_ck( pl_w, KEY_MEDIUM, &sw, 0 ) ) return 0 ;
+				if( !sw_now_ck( pl_w, 0x0120, &sw, 0 ) && ( MOD_SW_LPLK_ON( pl_w->pl_no ) || !sw_now_ck( pl_w, KEY_MEDIUM, &sw, 0 ) ) ) return 0 ;
 			}
 		}
 	}
@@ -952,7 +978,7 @@ static Uint8 com_renda_start( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw )
 	cw->sw = pl_w->pl_sw_now & com[4] ;
 	cw->cnt = 1 ;
 	cw->step ++ ;
-	cw->timer = com[1] ;
+	cw->timer = EASY_INPUTS( pl_w ) ? EASY_MASH_TIME : com[1] ;
 	if( com[0] == cw->cnt ){
 		cw->step = 2 ;
 		cw->timer = 14 + COM_TIME_ADD( pl_w ) ;
@@ -968,8 +994,8 @@ static Uint8 com_renda_count( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw )
 	if( !( pl_w->pl_sw_now & com[4] ) ) return 0 ;
 	if( ( pl_w->pl_sw_now & com[4] ) != cw->sw ) return 0 ;
 	cw->cnt ++ ;
-	cw->timer = com[1] ;
-	if( com[0] == cw->cnt ){
+	cw->timer = EASY_INPUTS( pl_w ) ? EASY_MASH_TIME : com[1] ;
+	if( com[0] == cw->cnt || ( EASY_INPUTS( pl_w ) && cw->cnt >= EASY_MASH ) ){
 		cw->step = 2 ;
 		cw->timer = 14 + COM_TIME_ADD( pl_w ) ;
 		return com_renda_end( pl_w, com, cw ) ;
@@ -1085,6 +1111,7 @@ static Uint8 com_seq_start( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw )
 	cw->cnt = 0 ;
 	if( ( pl_w->pl_sw_now & ( KEY_LEVER | KEY_ATCK ) ) == com[4] ){
 		com_timer_set( pl_w, cw ) ;
+		if( EASY_INPUTS( pl_w ) ) cw->timer = EASY_SEQ_TIME ;	/* mediums mod */
 		cw->step = 1 ;
 		cw->cnt = 1 ;
 	}
@@ -1097,9 +1124,10 @@ static Uint8 com_seq_next( PLAYER_WORK *pl_w, Uint16 *com, COM_WORK *cw )
 	if( -- cw->timer <= 0 ) return cw->step = 0 ;
 	if( ( pl_w->pl_sw_now & ( KEY_LEVER | KEY_ATCK ) ) == com[cw->cnt + 4] ){
 		com_timer_set( pl_w, cw ) ;
+		if( EASY_INPUTS( pl_w ) ) cw->timer = EASY_SEQ_TIME ;	/* mediums mod */
 		if( ++ cw->cnt == com[0] ){
 			cw->step = 2 ;
-			cw->timer = 15 + COM_TIME_ADD( pl_w ) ;
+			cw->timer = EASY_INPUTS( pl_w ) ? EASY_SEQ_TIME : 15 + COM_TIME_ADD( pl_w ) ;
 		}
 	}
 	return 0 ;
@@ -1380,12 +1408,28 @@ int lever_gacha_ck( PLAYER_WORK *pl_w )
 	return 0 ;
 }
 
+/* mediums mod: the buttons that count for mashing. With EASY INPUTS, letting an attack button go counts as a press
+   too, so each tap counts twice */
+Uint16 mod_mash_sw( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = pl_w->pl_now_lvbt ;
+
+	if( !pl_w->cpu_flag && EASY_INPUTS( pl_w ) ) sw |= pl_w->pl_sw_old & ~pl_w->pl_sw_new & KEY_NML ;
+	return sw ;
+}
+
 /****************************************************************/
 int sw_renda_ck( PLAYER_WORK *pl_w )
 {
 	if( pl_w->team_no ) return 0 ;
 	if( pl_w->cpu_flag ) return cpu_renda_ck( pl_w ) ;
-	else if( pl_w->pl_now_lvbt & KEY_NML ) return 1 ;	/* mediums mod: was KEY_ATCK */
+	else if( mod_mash_sw( pl_w ) & KEY_NML ){	/* mediums mod: was KEY_ATCK */
+		pl_w->mash_kept = 2 ;	/* counted */
+		return 1 ;
+	} else if( pl_w->mash_kept == 1 && !pl_w->hit_stop && EASY_INPUTS( pl_w ) ){	/* mediums mod: a press made during the hit stop */
+		pl_w->mash_kept = 0 ;
+		return 1 ;
+	}
 	return 0 ;
 }
 

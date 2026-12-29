@@ -17,6 +17,7 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl25_def.h"
+#include "mod_sfa3.h"
 #include "key.h"
 
 extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
@@ -112,6 +113,10 @@ static Uint16 com_teleport_0[] = { 3, COM_ALL_SW, pl25_sp_teleport, 0, KEY_FORWA
 static Uint16 com_teleport_1[] = { 3, COM_ALL_SW, pl25_sp_teleport, 0, KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_PUNCH } ;	/* Yoga Teleport */
 static Uint16 com_teleport_2[] = { 3, COM_ALL_SW, pl25_sp_teleport, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_KICK } ;	/* Yoga Teleport */
 static Uint16 com_teleport_3[] = { 3, COM_ALL_SW, pl25_sp_teleport, 0, KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_KICK } ;	/* Yoga Teleport */
+/* mediums mod: his ultimate version's forward ones take one button, as M. Bison's */
+static Uint16 com_teleport_0b[] = { 3, 0, pl25_sp_teleport, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_PUNCH } ;
+static Uint16 com_teleport_2b[] = { 3, 0, pl25_sp_teleport, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_KICK } ;
+static Uint16 com_stream[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl25_sp_stream, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* mediums mod: Yoga Stream (hyper) */
 static Uint16 com_inferno[] = { 3, COM_HYPER | COM_ALL_SW, pl25_sp_inferno, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Yoga Inferno (hyper) */
 static Uint16 com_strike[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl25_sp_strike, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Yoga Strike (hyper) */
 static Uint16 com_float[] = { 3, COM_ALL_SW, pl25_sp_float, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;	/* Yoga Float */
@@ -149,6 +154,7 @@ static Uint8 teleport_0_ck( PLAYER_WORK *pl_w );
 static Uint8 teleport_1_ck( PLAYER_WORK *pl_w );
 static Uint8 teleport_2_ck( PLAYER_WORK *pl_w );
 static Uint8 teleport_3_ck( PLAYER_WORK *pl_w );
+static int stream_ck( PLAYER_WORK *pl_w );
 static Uint8 inferno_ck( PLAYER_WORK *pl_w );
 static Uint8 strike_ck( PLAYER_WORK *pl_w );
 static Uint8 float_ck( PLAYER_WORK *pl_w );
@@ -176,12 +182,21 @@ void pl25_com_ck( PLAYER_WORK *pl_w )
 	if( pl_assist_ck( pl_w ) ) return ;
 	if( pl_change_ck( pl_w ) ) return ;
 	if( pl_vcounter_ck( pl_w ) ) return ;
-	if( teleport_0_ck( pl_w ) ) return ;
-	if( teleport_1_ck( pl_w ) ) return ;
-	if( teleport_2_ck( pl_w ) ) return ;
-	if( teleport_3_ck( pl_w ) ) return ;
+	if( !dhal_own( pl_w ) ){	/* mediums mod: with his ultimate version on, after the hyper combos, which take two buttons */
+		if( teleport_0_ck( pl_w ) ) return ;
+		if( teleport_1_ck( pl_w ) ) return ;
+		if( teleport_2_ck( pl_w ) ) return ;
+		if( teleport_3_ck( pl_w ) ) return ;
+	}
+	if( stream_ck( pl_w ) ) return ;
 	if( inferno_ck( pl_w ) ) return ;
 	if( strike_ck( pl_w ) ) return ;
+	if( dhal_own( pl_w ) ){
+		if( teleport_0_ck( pl_w ) ) return ;
+		if( teleport_1_ck( pl_w ) ) return ;
+		if( teleport_2_ck( pl_w ) ) return ;
+		if( teleport_3_ck( pl_w ) ) return ;
+	}
 	if( catch_com_ck( pl_w ) ) return ;
 	if( float_ck( pl_w ) ) return ;
 	if( fire_ck( pl_w ) ) return ;
@@ -247,13 +262,99 @@ static Uint8 brast_ck( PLAYER_WORK *pl_w )
 /*			Yoga Teleport in four ways, by atck_level;			*/
 /*			it clears the hyper combos' commands				*/
 /*==============================================================*/
+/*			mediums mod: in his ultimate version the teleport	*/
+/*			is M. Bison's: punches come out high and kicks		*/
+/*			low, light by the left of the screen, heavy by the	*/
+/*			right and medium in the middle, whichever way the	*/
+/*			stick went. Images of him show at the other places	*/
+/*==============================================================*/
+static void dhal_warp_set( PLAYER_WORK *pl_w, int pk )
+{
+	PL25_LW( pl_w )->warp = 0 ;
+	if( !dhal_own( pl_w ) ) return ;
+	if( !pl_w->atck_level && dhal_mp( pl_w ) && dhal_med_btn( pl_w ) ) PL25_LW( pl_w )->warp = 5 + pk ;
+	else PL25_LW( pl_w )->warp = 1 + ( pl_w->atck_level != 0 ) + pk * 2 ;
+}
+
+static const Float dhal_warp_pos[6][2] = {	/* M. Bison's */
+	{ -DOT_X( 128.0f ), DOT_Y( 96.0f ) }, { DOT_X( 608.0f ), DOT_Y( 96.0f ) },
+	{ -DOT_X( 128.0f ), 0.0f }, { DOT_X( 608.0f ), 0.0f },
+	{ 320.0f, DOT_Y( 96.0f ) }, { 320.0f, 0.0f },
+} ;
+
+/* an image of him at a place he could have come out: routine_1 0 waits for him, 1 comes out, 2 goes */
+static void dhal_image_main( PLAYER_WORK *ew )
+{
+	PLAYER_WORK *pl_w = ew->master_w ;
+	Float dx ;
+	int dest ;
+
+	if( ew->routine_0 || pl_w->routine_0 != 1 || pl_w->routine_1 || pl_w->act_st != N_SUPER || pl_w->pl_sp_type != pl25_sp_teleport ){
+		Push_work( ew ) ;
+		return ;
+	}
+	dest = PL25_LW( pl_w )->warp - 1 ;
+	switch( ew->routine_1 ){
+	case 0:
+		if( !pl_w->disp_flag || pl_w->routine_2 != 3 ) break ;
+		ew->routine_1 ++ ;
+		ew->disp_flag = 1 ;
+		dx = dest >= 4 ? 285.0f : fabs( scr_work.eye[0].x - pl_w->pos.x ) ;	/* he's in the middle: where the sides are */
+		if( ew->sub_type >= 4 ) dx = 0.0f ;
+		ew->pos.x = scr_work.eye[0].x + ( ( ew->sub_type & 1 ) ? dx : -dx ) ;
+		ew->pos.y = pl_w->target_w->pos.y + dhal_warp_pos[ew->sub_type][1] ;
+		ew->disp_dir = ( ew->sub_type & 1 ) ? 0 : 1 ;
+		if( ew->sub_type >= 4 ) ew->disp_dir = pl_w->target_w->pos.x > ew->pos.x ;
+		pl_char_set( ew, Char_Special, 6 ) ;
+		break ;
+	case 1:
+		if( pl_char_move( ew ) < 0 ){
+			ew->routine_1 ++ ;
+			pl_char_set( ew, Char_Special, 5 ) ;
+		}
+		break ;
+	default:
+		if( pl_char_move( ew ) < 0 ) ew->routine_0 = 1 ;
+		ew->cg_type = 0 ;
+		break ;
+	}
+}
+
+static void dhal_images_set( PLAYER_WORK *pl_w )
+{
+	PLAYER_WORK *ew ;
+	int i, n = dhal_mp( pl_w ) ? 6 : 4 ;
+
+	for( i = 0 ; i < n ; i ++ ){
+		if( i == PL25_LW( pl_w )->warp - 1 ) continue ;
+		if( !( ew = work_get( 0, CHAIN_PLS, LIST_TOP ) ) ) break ;
+		CHAR_PART_COPY( ew, pl_w ) ;
+		ew->jmp_addr = dhal_image_main ;
+		ew->master_w = pl_w ;
+		ew->sub_type = i ;
+		ew->ef_no = 0x2500 ;
+		ew->pl_no = pl_w->pl_no ;
+		ew->pl_type = pl_w->pl_type ;
+		ew->work_no = pl_w->work_no ;
+		ew->col_cnt = pl_w->col_cnt ;
+		ew->col_flag = pl_w->col_flag ;
+		ew->scale = pl_w->scale ;
+		ew->prio = 0 ;
+		ew->routine_0 = ew->routine_1 = 0 ;
+		ew->disp_flag = 0 ;
+	}
+}
+
+/*==============================================================*/
 static Uint8 teleport_0_ck( PLAYER_WORK *pl_w )
 {
-	if( !com_nml_ck( pl_w, com_teleport_0, &pl_w->com_w3 ) ) return 0 ;
+	if( !com_nml_ck( pl_w, dhal_own( pl_w ) ? com_teleport_0b : com_teleport_0, &pl_w->com_w3 ) ) return 0 ;
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
 	}
+	if( dhal_own( pl_w ) ) com_sw_set( pl_w, &pl_w->com_w3 ) ;	/* mediums mod: which button */
+	dhal_warp_set( pl_w, 0 ) ;	/* mediums mod */
 	pl_w->atck_level = 0 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -272,6 +373,8 @@ static Uint8 teleport_1_ck( PLAYER_WORK *pl_w )
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
 	}
+	if( dhal_own( pl_w ) ) com_sw_set( pl_w, &pl_w->com_w4 ) ;	/* mediums mod: which button */
+	dhal_warp_set( pl_w, 0 ) ;	/* mediums mod */
 	pl_w->atck_level = 1 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -285,11 +388,13 @@ static Uint8 teleport_1_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 teleport_2_ck( PLAYER_WORK *pl_w )
 {
-	if( !com_nml_ck( pl_w, com_teleport_2, &pl_w->com_w5 ) ) return 0 ;
+	if( !com_nml_ck( pl_w, dhal_own( pl_w ) ? com_teleport_2b : com_teleport_2, &pl_w->com_w5 ) ) return 0 ;
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
 	}
+	if( dhal_own( pl_w ) ) com_sw_set( pl_w, &pl_w->com_w5 ) ;	/* mediums mod: which button */
+	dhal_warp_set( pl_w, 1 ) ;	/* mediums mod */
 	pl_w->atck_level = 2 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -308,6 +413,8 @@ static Uint8 teleport_3_ck( PLAYER_WORK *pl_w )
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;
 	}
+	if( dhal_own( pl_w ) ) com_sw_set( pl_w, &pl_w->com_w6 ) ;	/* mediums mod: which button */
+	dhal_warp_set( pl_w, 1 ) ;	/* mediums mod */
 	pl_w->atck_level = 3 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
@@ -320,6 +427,22 @@ static Uint8 teleport_3_ck( PLAYER_WORK *pl_w )
 
 /*==============================================================*/
 /*			Hyper combos										*/
+/*==============================================================*/
+/*			mediums mod: Alpha 3's Yoga Stream: quarter circle	*/
+/*			back and two punches								*/
+/*==============================================================*/
+static int stream_ck( PLAYER_WORK *pl_w )
+{
+	if( !dhal_own( pl_w ) || !com_nml_ck( pl_w, com_stream, &pl_w->com_w11 ) ) return 0 ;
+	if( !*pl_w->gauge_level || pl_w->pl_stance == STANCE_AIR ) return 0 ;
+	com_sw_set( pl_w, &pl_w->com_w11 ) ;
+	pl_w->routine_1 = PL_NORM ;
+	pl_w->routine_2 = pl_w->routine_3 = 0 ;
+	pl_w->pl_sp_type = pl25_sp_stream ;
+	act_st_set( pl_w, N_SUPER ) ;
+	return 1 ;
+}
+
 /*==============================================================*/
 static Uint8 inferno_ck( PLAYER_WORK *pl_w )
 {
@@ -483,6 +606,16 @@ void pl25_atck_set( PLAYER_WORK *pl_w )
 static void nml_atck( PLAYER_WORK *pl_w )
 {
 	pl_brake_set( pl_w ) ;
+	if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod: back and MP: Yoga Shock if it is held, the punch if not */
+		pl_w->routine_2 = 0 ;
+		pl_w->routine_3 = 0 ;
+		pl_w->atck_no = pl25_at_shock ;
+		pl_w->chain_tbl = pl_w->nml_no ? mp_tbl : lp_tbl ;
+		pl_w->nml_level = pl_w->nml_no ? 1 : 0 ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, 20, DHAL_CH_CHARGE ) ;
+		return ;
+	}
 	if( pl_w->atck_pk == 1 ){
 		if( pl_w->pl_stance == STANCE_CROUCH ) crouch_kick( pl_w ) ;
 		else stand_kick( pl_w ) ;
@@ -866,8 +999,39 @@ static void nml_move_dash( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+/*==============================================================*/
+/*			mediums mod: Yoga Shock: the pose while MP is held;	*/
+/*			let go early it is the plain punch		*/
+/*==============================================================*/
+static void shock_move( PLAYER_WORK *pl_w )
+{
+	extern void mvc1_snd_req( int no ) ;	/* the port's (mvc1_snd.c) */
+
+	if( pl_w->routine_2 ){
+		if( pl_char_move( pl_w ) < 0 ) pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	if( !( pl_w->pl_sw_new & ( pl_w->nml_no ? KEY_MP : KEY_LP ) ) ){
+		pl_w->atck_lever &= ( Uint16 )~KEY_SFA ;
+		stand_punch( pl_w ) ;
+		return ;
+	}
+	pl_char_move( pl_w ) ;
+	if( ++ pl_w->routine_3 >= DHAL_SHOCK_HOLD ){
+		pl_w->routine_2 = 1 ;
+		mvc1_snd_req( 0x4ef ) ;	/* Alpha 3's shout for it */
+		pl_se_req( pl_w, SE_SWING_H ) ;
+		pl_char_set( pl_w, 20, DHAL_CH_SHOCK ) ;
+	}
+}
+
+/*==============================================================*/
 static void nml_move( PLAYER_WORK *pl_w )
 {
+	if( pl_w->atck_lever & KEY_SFA ){	/* mediums mod */
+		shock_move( pl_w ) ;
+		return ;
+	}
 	pl_w->pos.x += pl_w->spd.x ;
 	pl_w->spd.x += pl_w->acc.x ;
 	pl_w->pos.y += pl_w->spd.y ;
@@ -1463,6 +1627,7 @@ static void sp_strike( PLAYER_WORK *pl_w );
 static void sp_chouhatsu( PLAYER_WORK *pl_w );
 static void sp_jinferno( PLAYER_WORK *pl_w );
 static void sp_snapback( PLAYER_WORK *pl_w );
+static void sp_stream( PLAYER_WORK *pl_w );
 
 /****************************************************************/
 /*			Special moves and hyper combos						*/
@@ -1471,7 +1636,7 @@ void pl25_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void ( *sp_jmp[])( PLAYER_WORK *pl_w ) = {
 		sp_fire, sp_frei, sp_brast, sp_teleport, sp_float, sp_inferno, sp_strike,
-		sp_fire, sp_fire, sp_chouhatsu, sp_fire, sp_fire, sp_jinferno, sp_snapback,
+		sp_fire, sp_fire, sp_chouhatsu, sp_fire, sp_fire, sp_jinferno, sp_snapback, sp_stream,
 	} ;
 
 	pl25_local_w = ( PL25_LOCAL_W * )pl_w->tlocal ;
@@ -1491,6 +1656,53 @@ static void sp_land( PLAYER_WORK *pl_w )
 	pl_w->pl_stance = STANCE_STAND ;
 	pl_w->pos.y = pl_w->ground_y ;
 	pl_dir_set( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			mediums mod: Yoga Stream: down low with a fire		*/
+/*			along the floor, guarded crouching					*/
+/*==============================================================*/
+static void sp_stream( PLAYER_WORK *pl_w )
+{
+	extern void mvc1_snd_req( int no ) ;	/* the port's (mvc1_snd.c) */
+	VEC3 ofs ;
+
+	if( !pl_w->routine_2 ){
+		pl_w->routine_2 = 1 ;
+		if( pl_w->team_type == 6 ){
+			pl_w->stop_move_flag = 0xff ;
+			pl_w->stop_move_timer = 16 ;
+		}
+		pl_sp_ef_set( pl_w ) ;
+		sp_land( pl_w ) ;
+		pl_w->atck_no = pl25_at_stream ;
+		pl_w->routine_3 = 0 ;
+		HIT_RESET( pl_w ) ;
+		pl_char_set( pl_w, 20, DHAL_CH_STREAM ) ;
+		return ;
+	}
+	pl_w->delay_timer = 2 ;
+	pl_w->hyper_bg_tm = 5 ;
+	if( pl_w->routine_2 == 2 ) pl_w->stop_move_timer = pl_w->team_type == 6 ? 2 : 0 ;
+	if( pl_char_move( pl_w ) < 0 ){
+		pl_stand_ret( pl_w ) ;
+		return ;
+	}
+	if( pl_w->cg_type == SFA_LEAP ){	/* the flash */
+		pl_w->cg_type = 0 ;
+		pl_w->routine_2 = 2 ;
+		pl_w->stop_move_flag = 0 ;
+		pl_w->stop_move_timer = 0 ;
+		ofs = pl_w->pos ;
+		ofs.x = DOT_X( 2.0f ) ;
+		ofs.y = 150.0f ;
+		mvc1_snd_req( 0x4f4 ) ;	/* Alpha 3's "Yoga Stream" (its sound program's number) */
+		pl_hyper_start( pl_w, &ofs, 1 ) ;
+	} else if( pl_w->cg_type == SFA_HIT ){
+		pl_w->cg_type = 0 ;
+		if( ++ pl_w->routine_3 == 23 ) pl_w->atck_no = pl25_at_stream_last ;
+		HIT_RESET( pl_w ) ;
+	}
 }
 
 static void sp_fire_init( PLAYER_WORK *pl_w );
@@ -1712,7 +1924,7 @@ static void sp_teleport( PLAYER_WORK *pl_w )
 		teleport_init, teleport_out, teleport_move, teleport_in,
 	} ;
 
-	pl_w->wall_wide_timer = 3 ;
+	if( !PL25_LW( pl_w )->warp ) pl_w->wall_wide_timer = 3 ;	/* mediums mod: as M. Bison's, it stays in the screen */
 	teleport_jmp[pl_w->routine_2]( pl_w ) ;
 }
 
@@ -1746,6 +1958,14 @@ static void teleport_out( PLAYER_WORK *pl_w )
 		pl_w->push_ng_timer = 1 ;
 		pl_w->disp_flag = 0 ;
 		pl_w->cg_shadow = 0xff ;
+		if( PL25_LW( pl_w )->warp ){	/* mediums mod */
+			pl_w->timer0 = 20 ;
+			pl_w->spd.x = pl_w->spd.y = 0.0f ;
+			pl_w->acc.x = pl_w->acc.y = 0.0f ;
+			dhal_images_set( pl_w ) ;
+			pl25_dm_color( pl_w ) ;
+			return ;
+		}
 		em = pl_w->target_w ;
 		if( !pl_w->atck_level ) x = 160.0f ;
 		if( pl_w->atck_level == 1 ) x = -160.0f ;
@@ -1774,7 +1994,21 @@ static void teleport_move( PLAYER_WORK *pl_w )
 		pl_w->spd.x = 0.0f ;
 		pl_w->disp_flag = 1 ;
 		pl_char_set( pl_w, Char_Special, 6 ) ;
-		pl_dir_set( pl_w ) ;
+		if( PL25_LW( pl_w )->warp ){	/* mediums mod */
+			int dest = PL25_LW( pl_w )->warp - 1 ;
+
+			pl_w->pos.x = scr_work.eye[0].x + dhal_warp_pos[dest][0] - 320.0f ;
+			pl_w->pos.y = pl_w->target_w->pos.y + dhal_warp_pos[dest][1] ;
+			if( pl_w->pos.y > pl_w->ground_y ){
+				pl_w->pl_stance = STANCE_AIR ;
+				pl_w->jump_com_cnt = 0 ;
+				pl_w->jump_dash_cnt = 0 ;
+				pl_w->jump_atk_cnt = JATK_ONE ;
+				pl_w->air_jump_cnt = 0 ;
+			} else pl_w->pl_stance = STANCE_STAND ;
+			if( dest >= 4 ) pl_dir_set( pl_w ) ;
+			else pl_w->pl_dir = pl_w->disp_dir = ( dest & 1 ) ? 0 : 1 ;
+		} else pl_dir_set( pl_w ) ;
 	}
 }
 

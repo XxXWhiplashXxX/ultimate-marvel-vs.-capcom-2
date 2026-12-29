@@ -60,7 +60,9 @@ typedef struct PL2F_LOCAL_W {
 	Sint32	shuriken_timer;		/* no new shuriken until it runs out (TM_SHURIKEN) */
 	Sint32	dash_timer;		/* frames the dash slash can follow the rapid slashes */
 	Sint32	elem_lv;		/* the element's level (ELEM_LV) */
-	Uint8	unk_58[0x7c - 0x58];
+	Sint16	shadow_time;	/* mediums mod: Bushin's shadows, frames left */
+	Sint16	shadow_left;	/* mediums mod: and hits left */
+	Uint8	unk_5c[0x7c - 0x5c];
 	Sint32	nml_move;		/* the normal attack's move */
 } PL2F_LOCAL_W;
 

@@ -25,18 +25,41 @@
 #define ROM_SIZE 0x50000            /* the program: 32 KB, and its banks from 0x10000 */
 #define WAVE_SIZE 0x400000          /* each of the two sample ROMs */
 #define GAIN 384                    /* of 256 */
+#define HUSH 0x130                  /* that game's request to fade out its gems' sounds */
+#define HUSH_TIME (SND_RATE / 10)
 #define REQUEST 0x4d560000u         /* apart from the game's own, for snd_heard_new */
 
 typedef struct {
     int code;
     int seconds;                    /* at most */
+    int from;                       /* the game whose sound program makes it (EXTRA_) */
+    int peak;                       /* 0, or the loudest sample it is brought up to */
     int16_t* pcm;                   /* stereo, at SND_RATE */
     int length;                     /* in samples */
     int at;                         /* where it is; length when it isn't playing */
+    int left;                       /* 0, or the samples until it has faded out */
 } SOUND;
 static SOUND sounds[] = {
-    { 0x197, 6 },                   /* the piano */
-    { 0x32d, 4 },                   /* the voice after it */
+    { 0x197, 6, EXTRA_MVC1 },       /* the piano */
+    { 0x32d, 4, EXTRA_MVC1 },       /* the voice after it */
+    { 0x16e, 3, EXTRA_MSHVSF },     /* Blackheart's Inferno, of Marvel Super Heroes vs. Street Fighter: lightning */
+    { 0x170, 3, EXTRA_MSHVSF },     /* and fire */
+    { 0x15d, 3, EXTRA_MSHVSF },     /* Yoga Inferno's, for Mephisto's fire */
+    { 0x395, 3, EXTRA_SFA3 },       /* Chun-Li's "Spinning Bird Kick", of Street Fighter Alpha 3 */
+    { 0x4f4, 3, EXTRA_SFA3, 12000 }, /* Dhalsim's "Yoga Stream", as loud as his voice in this game */
+    { 0x4ef, 3, EXTRA_SFA3, 11000 }, /* and his shout for Yoga Shock */
+    { 0x183, 3, EXTRA_MSH, 8000 },  /* Thanos's, of Marvel Super Heroes: the rock pillar, the wave of rock, a flame */
+    { 0x181, 3, EXTRA_MSH, 8000 },
+    { 0x184, 3, EXTRA_MSH, 8000 },
+    { 0x18b, 4, EXTRA_MSH, 5000 },  /* the Time Gem's ring and the Mind Gem, which HUSH stops */
+    { 0x18d, 4, EXTRA_MSH, 5000 },
+    { 0x073, 4, EXTRA_MSH, 11000 }, /* and his calls as the two start */
+    { 0x075, 4, EXTRA_MSH, 11000 },
+    { 0x16d, 3, EXTRA_COTA, 4500 }, /* Iceman's Ice Beam, of X-Men: Children of the Atom */
+    { 0x1ca, 3, EXTRA_COTA, 11000 }, /* and Spiral's "Switch!" */
+    { 0x171, 3, EXTRA_COTA, 7000 },  /* and the warp of it */
+    { 0x291, 3, EXTRA_VSAV, 11000 }, /* Felicia's, of Vampire Savior: the hiss of Hissing Charge */
+    { 0x112, 3, EXTRA_VSAV, 9000 },  /* and Toy Touch's */
 };
 #define SOUNDS ((int)(sizeof sounds / sizeof sounds[0]))
 static int loaded;
@@ -165,6 +188,15 @@ static void make(SOUND* s, const uint8_t* rom, const uint8_t* wave) {
                 int part = (int)(p % SND_RATE);
                 s->pcm[i] = (int16_t)(((int64_t)r[0] * (SND_RATE - part) + (int64_t)r[2] * part) / SND_RATE);
             }
+            if (s->peak) {
+                int most = 1;
+                for (i = 0; i < n * 2; i++) {
+                    most = abs(s->pcm[i]) > most ? abs(s->pcm[i]) : most;
+                }
+                for (i = 0; i < n * 2; i++) {
+                    s->pcm[i] = (int16_t)((int64_t)s->pcm[i] * s->peak / most);
+                }
+            }
             s->length = s->at = n;
         }
     }
@@ -175,32 +207,36 @@ static void make(SOUND* s, const uint8_t* rom, const uint8_t* wave) {
     }
 }
 
-static void load(void) {
-    NAOMI_ZIP* z = extra_rom_open(EXTRA_MVC1);
+/* the sounds of one game's: its program's two ROMs, and its samples' two, each of the size */
+static void load_from(int from, const char* game, const char* const* name, uint32_t size) {
+    NAOMI_ZIP* z = extra_rom_open(from);
     uint8_t *rom, *wave, *part;
     clock_t t = clock();
-    int i, made = 0;
+    int i, made = 0, want = 0;
     if (z == NULL) {
         return;
     }
     rom = malloc(ROM_SIZE);
     wave = malloc(WAVE_SIZE * 2);
     part = malloc(0x20000);
-    if (rom != NULL && wave != NULL && part != NULL && naomi_zip_read(z, "mvc.01", part, 0x20000, NULL)) {
+    if (rom != NULL && wave != NULL && part != NULL && naomi_zip_read(z, name[0], part, 0x20000, NULL)) {
         memset(rom, 0xff, ROM_SIZE);
         memcpy(rom, part, 0x8000);
         memcpy(rom + 0x10000, part + 0x8000, 0x18000);
-        if (naomi_zip_read(z, "mvc.02", rom + 0x28000, 0x20000, NULL) &&
-            naomi_zip_read(z, "mvc.11m", wave, WAVE_SIZE, NULL) &&
-            naomi_zip_read(z, "mvc.12m", wave + WAVE_SIZE, WAVE_SIZE, NULL)) {
+        memset(wave, 0, WAVE_SIZE * 2);
+        if (naomi_zip_read(z, name[1], rom + 0x28000, 0x20000, NULL) &&
+            naomi_zip_read(z, name[2], wave, size, NULL) &&
+            naomi_zip_read(z, name[3], wave + size, size, NULL)) {
             for (i = 0; i < WAVE_SIZE * 2; i += 2) {    /* 16-bit ROMs, high byte first */
                 uint8_t v = wave[i];
                 wave[i] = wave[i + 1];
                 wave[i + 1] = v;
             }
             for (i = 0; i < SOUNDS; i++) {
-                make(&sounds[i], rom, wave);
-                made += sounds[i].length > 0;
+                if (sounds[i].from == from) {
+                    make(&sounds[i], rom, wave);
+                    made += sounds[i].length > 0;
+                }
             }
         }
     }
@@ -208,7 +244,25 @@ static void load(void) {
     free(wave);
     free(rom);
     naomi_zip_close(z);
-    host_log("mvsc.zip: %d of %d sounds, in %.2f s", made, SOUNDS, (double)(clock() - t) / CLOCKS_PER_SEC);
+    for (i = 0; i < SOUNDS; i++) {
+        want += sounds[i].from == from;
+    }
+    host_log("%s: %d of %d sounds, in %.2f s", game, made, want, (double)(clock() - t) / CLOCKS_PER_SEC);
+}
+
+static void load(void) {
+    static const char* const mvc[4] = { "mvc.01", "mvc.02", "mvc.11m", "mvc.12m" };
+    static const char* const sfa3[4] = { "sz3.01", "sz3.02", "sz3.11m", "sz3.12m" };
+    static const char* const mshvsf[4] = { "mvs.01", "mvs.02", "mvs.11m", "mvs.12m" };
+    static const char* const msh[4] = { "msh.01", "msh.02", "msh.11m", "msh.12m" };
+    static const char* const cota[4] = { "xmn.01a", "xmn.02a", "xmn.11m", "xmn.12m" };
+    static const char* const vsav[4] = { "vm3.01", "vm3.02", "vm3.11m", "vm3.12m" };
+    load_from(EXTRA_MVC1, "mvsc.zip", mvc, WAVE_SIZE);
+    load_from(EXTRA_SFA3, "sfa3.zip", sfa3, WAVE_SIZE);
+    load_from(EXTRA_MSHVSF, "mshvsf.zip", mshvsf, WAVE_SIZE);
+    load_from(EXTRA_MSH, "msh.zip", msh, 0x200000);
+    load_from(EXTRA_COTA, "xmcota.zip", cota, 0x200000);
+    load_from(EXTRA_VSAV, "vsav.zip", vsav, WAVE_SIZE);
 }
 
 /* from the game */
@@ -219,7 +273,9 @@ void mvc1_snd_req(int no) {
     }
     for (i = 0; i < SOUNDS; i++) {
         if (sounds[i].code == no) {
-            sounds[i].at = 0;
+            sounds[i].at = sounds[i].left = 0;
+        } else if (no == HUSH && (sounds[i].code == 0x18b || sounds[i].code == 0x18d) && sounds[i].left == 0) {
+            sounds[i].left = HUSH_TIME;
         }
     }
 }
@@ -234,9 +290,16 @@ void mvc1_snd_mix(int16_t* buf, int n) {
     for (i = 0; i < SOUNDS; i++) {
         SOUND* s = &sounds[i];
         for (k = 0; k < n && s->at < s->length; k++, s->at++) {
-            int c;
+            int c, gain = GAIN;
+            if (s->left > 0) {
+                if (--s->left == 0) {
+                    s->at = s->length;
+                    break;
+                }
+                gain = GAIN * s->left / HUSH_TIME;
+            }
             for (c = 0; c < 2; c++) {
-                int32_t v = buf[k * 2 + c] + s->pcm[s->at * 2 + c] * GAIN / 256;
+                int32_t v = buf[k * 2 + c] + s->pcm[s->at * 2 + c] * gain / 256;
                 buf[k * 2 + c] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
             }
         }

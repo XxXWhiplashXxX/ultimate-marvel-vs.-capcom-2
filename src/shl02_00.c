@@ -68,6 +68,7 @@ static void shl02_00_init( PLAYER_WORK *ew )
 	else ew->pos.x -= DOT_X( 64.0f ) ;
 	if( !ew->atck_level ) ew->spd.x = -5.0f ;
 	else ew->spd.x = -DOT_X( 5.0f ) ;
+	if( lw->med_flag && ew->atck_level ) ew->spd.x = -( 5.0f + DOT_X( 5.0f ) ) / 2 ;	/* mediums mod: the medium one's */
 	if( ew->disp_dir ) ew->spd.x = -ew->spd.x ;
 	ew->prio = 0 ;
 	ew->atck_no = ew->atck_level + 48 ;

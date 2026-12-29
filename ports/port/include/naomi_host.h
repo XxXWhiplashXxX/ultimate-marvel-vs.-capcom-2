@@ -120,7 +120,7 @@ int naomi_zip_read(NAOMI_ZIP* zip, const char* name, uint8_t* dst, uint32_t size
 void naomi_zip_close(NAOMI_ZIP* zip);
 
 /* mediums mod: the other games' sets the mod takes things from, both optional (start.c) */
-enum { EXTRA_MVC1, EXTRA_SFA3, EXTRA_ROMS };
+enum { EXTRA_MVC1, EXTRA_SFA3, EXTRA_MSHVSF, EXTRA_XMVSF, EXTRA_MSH, EXTRA_COTA, EXTRA_VSAV, EXTRA_ROMS };
 NAOMI_ZIP* extra_rom_open(int which);       /* the first zip found with the files the mod reads; NULL if none */
 void naomi_m1_read(uint32_t src, uint8_t* dst, uint32_t size);     /* a packed file (naomi_m1.c) */
 
@@ -155,10 +155,11 @@ extern long long host_shared_clock;
 extern int host_saves_off;     /* netplay: no save read or written; both sides start from the game's defaults */
 extern int host_unlock;             /* unlock = all */
 extern uint64_t host_ultimate;      /* mediums mod: the characters that play their ultimate version, a bit each */
+extern uint64_t host_ultimate_more; /* mediums mod: the switches numbered 64 and up (64 is bit 0) */
 /* each one's switch on F1's ULTIMATE, and its key in mvc2.cfg (start.c). What each changes is in mod/CHANGES.txt */
-enum { ULT_CHARS = 34 };  /* the first ULT_RULES are rules (TEAM SIZE, RECOVERY, EASY CROSSOVER, UNFLY FIX, AIR CANCEL, HALF-STEP
-                              CHAINS, COMMAND CANCEL), the rest characters */
-enum { ULT_RULES = 7 };
+enum { ULT_CHARS = 65 };  /* the first ULT_RULES are rules (TEAM SIZE, RECOVERY, EASY CROSSOVER, UNFLY FIX, AIR CANCEL, HALF-STEP
+                              CHAINS, COMMAND CANCEL, THROW REVERSE, PRE-ROUND MOVES), the rest characters */
+enum { ULT_RULES = 11 };
 enum { ULT_RECOVERY = 1 };  /* RECOVERY's row: OFF, EASY or FIGHTERZ, not on and off */
 extern const struct ULT_CHAR {
     int type;                       /* the game's number for the character (include/fighter.h) */
@@ -170,6 +171,7 @@ const char* ultimate_word(int which);           /* F1's word for it: ON or OFF, 
 const char* ultimate_playing_word(int which);   /* the same, as the game plays it */
 void ultimate_turn(int which, int step);
 uint64_t config_ultimate(void);     /* host_ultimate as mvc2.cfg has it */
+uint64_t config_ultimate_more(void);    /* host_ultimate_more as mvc2.cfg has it */
 extern int host_freeplay;           /* freeplay = on */
 extern int host_country;            /* region: the arcade board's NLA_COUNTRY */
 void* host_user_eeprom(void);       /* the game's settings, as the EEPROM keeps them (nl_am.c), or NULL */

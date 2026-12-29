@@ -14,6 +14,8 @@
 #include "o_sub1_old.h"
 #include "pl35_def.h"
 
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c), F1's ULTIMATE */
+
 #define SD	static
 
 /* the effect's own work, from obj_flag */
@@ -26,10 +28,23 @@ typedef struct SHL35_04_LOCAL_W {
 	Uint8	em_norm_flag;
 	Uint8	hold_flag;
 	Uint8	escape_cnt;
+	Uint8	assist;		/* mediums mod: the frames left of the assist's hold. His own hold_timer stops when he leaves */
 } SHL35_04_LOCAL_W;
 #define SHL35_04_LW( w )	( ( SHL35_04_LOCAL_W * )EF_WK( w )->work )
 
 SD void shl35_04_main( PLAYER_WORK *ew );
+
+/****************************************************************/
+/*			Does it still hold the opponent? Once a frame.		*/
+/****************************************************************/
+SD int shl35_04_hold_ck( PLAYER_WORK *ew )
+{
+	SHL35_04_LOCAL_W *lw = SHL35_04_LW( ew ) ;
+	PLAYER_WORK *pl_w = ew->master_w ;
+
+	if( lw->assist ) return -- lw->assist ;	/* mediums mod: also after he has left */
+	return ( ( PL35_LOCAL_W * )pl_w->tlocal )->hold_timer && !pl_w->team_no ;
+}
 
 /****************************************************************/
 /*			A new one beside his master; `type` is the kind		*/
@@ -304,7 +319,7 @@ SD void shl35_04_hp_hold( PLAYER_WORK *ew )
 		shl35_04_follow( ew ) ;
 		pl_char_set( ew, 25, 1 ) ;
 	}
-	else if( !pl_lw->hold_timer || pl_w->team_no ) shl35_04_to_end0( ew ) ;
+	else if( !shl35_04_hold_ck( ew ) ) shl35_04_to_end0( ew ) ;
 	else if( shl35_04_em_ck( ew ) || shl35_04_pl_ck( ew ) ) shl35_04_to_end1( ew ) ;
 	else{
 		shl35_04_follow( ew ) ;
@@ -733,7 +748,7 @@ SD void shl35_04_hk_hold( PLAYER_WORK *ew )
 	}
 	else{
 		shl35_04_place( ew ) ;
-		if( !pl_lw->hold_timer || pl_w->team_no ){
+		if( !shl35_04_hold_ck( ew ) ){
 			shl35_04_hk_to_end0( ew ) ;
 			return ;
 		}
@@ -768,6 +783,7 @@ SD void shl35_04_hk_hit_ok( PLAYER_WORK *ew )
 	pl_lw = ( PL35_LOCAL_W * )pl_w->tlocal ;
 	if( !pl_lw->hold_cnt ) pl_lw->hold_timer = 120 ;
 	lw->hold_no = pl_lw->hold_cnt ;
+	lw->assist = ( pl_w->team_no && mod_ultimate( PL_BLACKHEART ) ) ? pl_lw->hold_timer : 0 ;	/* mediums mod */
 	lw->escape_cnt = 0 ;
 	pl_lw->hold_cnt ++ ;
 }
@@ -918,7 +934,7 @@ SD void shl35_04_chk_hold( PLAYER_WORK *ew )
 		ew->routine_2 ++ ;
 		shl35_04_chk_piece_set( ew ) ;
 	}
-	if( !pl_lw->hold_timer || pl_w->team_no ){
+	if( !shl35_04_hold_ck( ew ) ){
 		shl35_04_hk_to_end0( ew ) ;
 		return ;
 	}
@@ -954,6 +970,7 @@ SD void shl35_04_chk_hit_ok( PLAYER_WORK *ew )
 	ew->disp_flag = 0 ;
 	if( !pl_lw->hold_cnt ) pl_lw->hold_timer = 120 ;
 	lw->hold_no = pl_lw->hold_cnt ;
+	lw->assist = ( pl_w->team_no && mod_ultimate( PL_BLACKHEART ) ) ? pl_lw->hold_timer : 0 ;	/* mediums mod */
 	pl_lw->hold_cnt ++ ;
 	lw->escape_cnt = 0 ;
 }
@@ -1858,6 +1875,7 @@ SD void shl35_04_hit_ok( PLAYER_WORK *ew )
 	ew->dir = lw->em_w->disp_dir ;
 	if( !pl_lw->hold_cnt ) pl_lw->hold_timer = 120 ;
 	lw->hold_no = pl_lw->hold_cnt ;
+	lw->assist = ( pl_w->team_no && mod_ultimate( PL_BLACKHEART ) ) ? pl_lw->hold_timer : 0 ;	/* mediums mod */
 	pl_lw->hold_cnt ++ ;
 	lw->escape_cnt = 0 ;
 }
@@ -1890,6 +1908,7 @@ SD int shl35_04_end_ck( PLAYER_WORK *ew )
 
 	if( !pl_w->routine_1 && pl_w->act_st == N_SPECIAL ){
 		if( pl_w->pl_sp_type < 2 ) return -1 ;
+		if( pl_w->pl_sp_type == pl35_sp_gamma ) return 0 ;	/* mediums mod: the assist's standing HK */
 	} else {
 		if( pl_lw->shot_no != lw->shot_no ) return -1 ;
 		if( lw->char_grp && lw->char_no != 0 ){

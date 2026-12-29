@@ -19,6 +19,9 @@
 #include "pl_char.h"
 #include "pl_color.h"
 #include "pl17_def.h"
+extern Uint16 mod_mash_sw( PLAYER_WORK *pl_w ) ;	/* mediums mod: pl_com.c, EASY INPUTS */
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod: the ultimate version is on for this player (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;		/* and the special just asked for is the medium one */
 
 void pl17_main( PLAYER_WORK *pl_w );
 void pl17_com_ck( PLAYER_WORK *pl_w );
@@ -182,6 +185,7 @@ static Uint8 psimitar_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_psimitar, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	PL17_LW( pl_w )->med[0] = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl17_sp_psimitar ;
@@ -195,6 +199,7 @@ static Uint8 viper_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_viper, &pl_w->com_w2 ) ) return 0 ;
 	if( !jump_com_ck( pl_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	PL17_LW( pl_w )->med[0] = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl17_sp_viper ;
@@ -209,6 +214,7 @@ static Uint8 crackdown_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_crackdown, &pl_w->com_w3 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w3 ) ;
+	PL17_LW( pl_w )->med[0] = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl17_sp_crackdown ;
@@ -223,6 +229,7 @@ static Uint8 electrap_ck( PLAYER_WORK *pl_w )
 	if( !jump_com_ck( pl_w ) ) return 0 ;
 	if( PL17_LW( pl_w )->grenade_flag[0] ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w4 ) ;
+	PL17_LW( pl_w )->med[0] = mod_med( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl17_sp_electrap ;
@@ -1618,7 +1625,9 @@ static void psimitar_init( PLAYER_WORK *pl_w )
 /*--------------------------------------------------------------*/
 static void psimitar_move( PLAYER_WORK *pl_w )
 {
-	const Float *spd = psimitar_spd ;
+	/* mediums mod: halfway between the two leaps, in the light's place */
+	static const Float spd_m[2] = { ( DOT_X( 8.0f ) + 20.0f ) * 0.5f, DOT_Y( 13.0f ) } ;
+	const Float *spd = !pl_w->atck_level && PL17_LW( pl_w )->med[0] ? spd_m : psimitar_spd ;
 	const Float *acc = psimitar_acc ;
 
 	if( pl_char_move( pl_w ) < 0 ){
@@ -1775,7 +1784,8 @@ static void viper_move( PLAYER_WORK *pl_w )
 			pls17_00_set( pl_w, 0 ) ;
 		}
 		shl17_00_set( pl_w ) ;
-		pl_w->timer1 = pl_w->atck_level ? 40 : 14 ;
+		if( !pl_w->atck_level ) PL17_LW( pl_w )->beam_hit_cnt[0] = 0 ;	/* mediums mod: the beam's hits, counted */
+		pl_w->timer1 = pl_w->atck_level ? 40 : PL17_LW( pl_w )->med[0] ? 27 : 14 ;	/* mediums mod: 27 */	/* mediums mod: 27 */
 		pl_w->cancel_timer = 16 ;
 		pl_w->unk_27b = 0 ;
 	}
@@ -1851,7 +1861,7 @@ static void beam_lv_ck( PLAYER_WORK *pl_w )
 			PL17_LW( pl_w )->beam_time[0] = beam_lv_time[PL17_LW( pl_w )->beam_lv[0]] ;
 		}
 		PL17_LW( pl_w )->beam_time[0] -- ;
-		if( pl_w->pl_now_lvbt & KEY_PUNCH ){
+		if( mod_mash_sw( pl_w ) & KEY_PUNCH ){	/* mediums mod */
 			if( PL17_LW( pl_w )->beam_lv[0] < 3 ) PL17_LW( pl_w )->beam_lv[0] ++ ;
 			PL17_LW( pl_w )->beam_time[0] = beam_lv_time[PL17_LW( pl_w )->beam_lv[0]] ;
 		}
@@ -1862,6 +1872,13 @@ static void crackdown_init( PLAYER_WORK *pl_w );
 static void crackdown_move( PLAYER_WORK *pl_w );
 static void crackdown_dash( PLAYER_WORK *pl_w );
 static void crackdown_end( PLAYER_WORK *pl_w );
+
+/* mediums mod: the medium's damage goes in the light's row, byte 0. Written every frame it can hit,
+   from the player's own state, so a rollback leaves it right */
+static void crackdown_dmg( PLAYER_WORK *pl_w )
+{
+	if( mod_med_on( pl_w ) && !pl_w->atck_level ) *( Uint8 * )&pl_w->hit_data_tbl[pl17_at_crackdown_l] = PL17_LW( pl_w )->med[0] ? 19 : 17 ;
+}
 
 /*==============================================================*/
 /*			A rush at the opponent								*/
@@ -1878,6 +1895,7 @@ static void sp_crackdown( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void crackdown_init( PLAYER_WORK *pl_w )
 {
+	crackdown_dmg( pl_w ) ;	/* mediums mod */
 	pl_w->routine_2 ++ ;
 	if( pl_w->team_type != 3 ) pl_gauge_add( pl_w, 5 ) ;
 	pl_char_set( pl_w, Char_Special, 18 ) ;
@@ -1907,7 +1925,7 @@ static void crackdown_move( PLAYER_WORK *pl_w )
 	if( pl_w->cg_type == 4 ){
 		pl_w->routine_2 ++ ;
 		pl_w->cg_type = 0 ;
-		pl_w->timer0 = pl_w->atck_level ? 12 : 8 ;
+		pl_w->timer0 = pl_w->atck_level ? 12 : PL17_LW( pl_w )->med[0] ? 10 : 8 ;
 		if( pl_w->atck_level ){
 			pl_w->spd.x = pl_w->disp_dir ? 30.0f : -30.0f ;
 #if BUILD_DATE < 20000303	/* later, in crackdown_init */
@@ -1916,6 +1934,7 @@ static void crackdown_move( PLAYER_WORK *pl_w )
 #endif
 		} else {
 			pl_w->spd.x = pl_w->disp_dir ? DOT_X( 16.0f ) : -DOT_X( 16.0f ) ;
+			if( PL17_LW( pl_w )->med[0] ) pl_w->spd.x = pl_w->disp_dir ? ( DOT_X( 16.0f ) + 30.0f ) * 0.5f : -( DOT_X( 16.0f ) + 30.0f ) * 0.5f ;
 #if BUILD_DATE < 20000303
 			pl_w->atck_no = pl17_at_crackdown_l ;
 			HIT_RESET( pl_w ) ;
@@ -1932,6 +1951,7 @@ static void crackdown_move( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static void crackdown_dash( PLAYER_WORK *pl_w )
 {
+	crackdown_dmg( pl_w ) ;	/* mediums mod */
 	pl_char_move( pl_w ) ;
 	pl_w->pos.x += pl_w->spd.x ;
 	pl_w->spd.x += pl_w->acc.x ;
@@ -2431,6 +2451,8 @@ void pl17_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 0 ;
 		break ;
 	}
+	PL17_LW( pl_w )->med[0] = mod_med_on( pl_w ) ;	/* mediums mod: the medium one */
+	if( PL17_LW( pl_w )->med[0] ) pl_w->atck_level = 0 ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -2452,6 +2474,8 @@ void pl17_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	PL17_LW( pl_w )->med[0] = mod_med_on( pl_w ) ;	/* mediums mod: the medium one */
+	if( PL17_LW( pl_w )->med[0] ) pl_w->atck_level = 0 ;
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

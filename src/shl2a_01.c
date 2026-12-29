@@ -17,6 +17,9 @@ typedef struct SHL2A_01_LOCAL_W {
 } SHL2A_01_LOCAL_W;
 #define SHL2A_01_LW( w )	( ( SHL2A_01_LOCAL_W * )&( w )->obj_flag )
 
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c) */
+extern int pl2a_strength( PLAYER_WORK *pl_w ) ;
+
 static void shl2a_01_main( PLAYER_WORK *ew );
 
 /****************************************************************/
@@ -104,6 +107,14 @@ static void shl2a_01_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		em_w = pl_w->target_w ;
 		ew->pos.x = em_w->pos.x ;
 		ew->pos.y = em_w->ground_y ;
+		if( mod_ultimate( PL_STORM ) ){	/* mediums mod: not after them: set distances ahead, by the button */
+			static const Float dist[3] = { 160.0f, 320.0f, 480.0f } ;	/* 96, 192 and 288 of the board's pixels */
+			Float x = dist[pl2a_strength( pl_w )] ;
+
+			if( !ew->disp_dir ) x = -x ;
+			ew->pos.x = pl_w->pos.x + x ;
+			ew->pos.y = pl_w->ground_y ;
+		}
 		ofs = 88 ;
 		if( ew->disp_dir ) ofs = -88 ;
 		ew->pos.x += DOT_X( ofs ) ;

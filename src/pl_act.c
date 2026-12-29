@@ -123,6 +123,12 @@ void pl_jump_ret2( PLAYER_WORK *pl_w )
 /****************************************************************/
 void pl_sjump_ret( PLAYER_WORK *pl_w )
 {
+	if( pl_w->sjump_flag & SJ_NORMAL ){	/* mediums mod: SUPER JUMP OPTIONS, a normal jump's fall */
+		act_st_set( pl_w, N_JUMP_AIR ) ;
+		pl_w->routine_2 = 1 ;
+		jump_ret_set( pl_w ) ;
+		return ;
+	}
 	act_st_set( pl_w, N_SJUMP_AIR ) ;
 	pl_w->routine_2 = 1 ;
 	pl_w->sjump_flag = pl_w->spd.y > 0.0f ? 1 : 2 ;
@@ -223,6 +229,7 @@ static int rapid_ok( PLAYER_WORK *pl_w )
 /*			above the normal of its strength: that normal goes	*/
 /*			on to it, and it goes on to what that normal would	*/
 /*==============================================================*/
+#define AKU_NML_DIVE	0x60	/* pl1e_def.h's */
 #define MOD_HALF_STEP	0x19
 #define MOD_CMD_CANCEL	0x1a
 
@@ -232,6 +239,7 @@ static int rapid_ok( PLAYER_WORK *pl_w )
 #define CN_OWN		3	/* in the ultimate version */
 #define CN_MED		4	/* with the medium buttons on: the command of the older game (cmd_nml_move), ultimate version or not */
 #define CN_NO_MED	5	/* MvC2's command for the same move */
+#define CN_OWN_NO_BTN	6	/* in the ultimate version with mediums off */
 #define CN_ANY		0xff	/* atck: the plain normal's row */
 
 typedef struct {
@@ -252,16 +260,22 @@ typedef struct {
 #define AI	STANCE_AIR
 static const CMD_NML cmd_nml_tbl[] = {
 	{ PL_RYU, 0, 1, ST, F, 0, 0x12, 1, CN_BTN }, { PL_RYU, 0, 2, ST, F, 0, 0x12, 1, CN_NO_BTN },
+	{ PL_RYU, 0, 2, ST, F, 0, 0x40, 2, CN_BTN },	/* Alpha 3's elbow */
 	{ PL_RYU, 1, 1, ST, F, 0, 0x14, 1, CN_BTN }, { PL_RYU, 1, 2, ST, F, 0, 0x14, 1, CN_NO_BTN },
 	{ PL_ZANGIEF, 0, 1, ST, F, 0, 0x17, 1, CN_OWN }, { PL_ZANGIEF, 0, 0, ST, B, 0, 0x17, 1, CN_NO_BTN },
 	{ PL_ZANGIEF, 0, 1, AI, D, 0, 0x15, 1, CN_OWN }, { PL_ZANGIEF, 0, 0, AI, D, 0, 0x15, 1, CN_NO_BTN },
 	{ PL_ZANGIEF, 0, 1, AI, U, 0, 0x13, 1, CN_ALWAYS }, { PL_ZANGIEF, 0, 2, AI, F, 0, 0x12, 2, CN_ALWAYS },
+	/* mediums mod: Alpha 3's headbutts, low kicks and MK knee drop; with that knee drop on MK, this game's stays on LK */
+	{ PL_ZANGIEF, 0, 2, ST, F, 0, 0x2c, 2, CN_OWN }, { PL_ZANGIEF, 0, 2, AI, U, 0, 0x2d, 2, CN_OWN },
+	{ PL_ZANGIEF, 1, 1, AI, D, 0, 0x2f, 1, CN_OWN },
 	{ PL_ZANGIEF, 0, 2, AI, D, 0, 0x14, 2, CN_ALWAYS }, { PL_ZANGIEF, 1, 1, AI, D, 0, 0x16, 1, CN_MED },
 	{ PL_ZANGIEF, 1, 0, AI, D, 0, 0x16, 1, CN_NO_MED },
+	{ PL_DHALSIM, 0, 1, ST, B, 0, 0x2c, 1, CN_BTN },	/* mediums mod: Alpha 3's Yoga Shock, MP held; */
+	{ PL_DHALSIM, 0, 0, ST, B, 0, 0x2c, 0, CN_OWN_NO_BTN },	/* with mediums off, LP held */
 	{ PL_GUILE, 0, 2, ST, F, 0, 0x12, 2, CN_ALWAYS }, { PL_GUILE, 0, 2, ST, B, 0, 0x44, 2, CN_ALWAYS },
 	{ PL_GUILE, 1, 0, ST, F | B, 0, 0x14, 0, CN_MED }, { PL_GUILE, 1, 0, ST, B, 0, 0x14, 0, CN_NO_MED },
 	{ PL_GUILE, 1, 1, ST, F | B, 0, 0x13, 1, CN_MED }, { PL_GUILE, 1, 2, ST, B, 0, 0x13, 1, CN_NO_MED },
-	{ PL_GUILE, 1, 2, ST, F, 0, 0x15, 2, CN_ALWAYS },
+	{ PL_GUILE, 1, 2, ST, F | B, 0, 0x15, 2, CN_MED }, { PL_GUILE, 1, 2, ST, F, 0, 0x15, 2, CN_NO_MED },
 	{ PL_MORRIGAN, 0, 2, CR, B, 0, 0x1c, 2, CN_ALWAYS }, { PL_MORRIGAN, 1, 2, ST, F, 0, 0x13, 2, CN_ALWAYS },
 	{ PL_MORRIGAN, 1, 2, AI, D, 0, 0x12, 2, CN_ALWAYS }, { PL_MORRIGAN, 1, 1, AI, D, 0, 0x17, 1, CN_BTN },
 	{ PL_ANAKARIS, 1, 0, ST, B, 0, 0x12, 0, CN_ALWAYS },
@@ -286,24 +300,30 @@ static const CMD_NML cmd_nml_tbl[] = {
 	{ PL_HAYATO, 0, 2, ST, F, 0, 0x13, 2, CN_ALWAYS }, { PL_HAYATO, 1, 2, AI, D, 0, 0x14, 2, CN_ALWAYS },
 	{ PL_RUBY_HEART, 1, 2, CR, F, 0, CN_ANY, 2, CN_ALWAYS },	/* her launcher, which is none of her normals (pl_nml_atck_ck) */
 	{ PL_SONSON, 0, 2, ST, F, 0, 0x12, 2, CN_ALWAYS }, { PL_CABLE, 1, 2, ST, F, 0, 0x12, 2, CN_ALWAYS },
+	{ PL_CHUN_LI, 1, 1, CR, F, 0, 0x24, 1, CN_BTN },	/* Alpha 3's flip kick */
 	{ PL_CHUN_LI, 0, 2, ST, F, 0, 0x57, 2, CN_ALWAYS }, { PL_CHUN_LI, 1, 2, CR, B, 0, 0x12, 2, CN_ALWAYS },
 	{ PL_CHUN_LI, 1, 1, AI, D, 0, 0x13, 1, CN_BTN }, { PL_CHUN_LI, 1, 2, AI, D, 0, 0x13, 1, CN_NO_BTN },
 	{ PL_CHUN_LI, 1, 2, AI, F, 0, 0x14, 2, CN_ALWAYS },
 	{ PL_ROLL, 1, 2, AI, U, 0, 0x12, 2, CN_ALWAYS },
 	{ PL_AKUMA, 0, 1, ST, F, 0, 0x12, 1, CN_MED }, { PL_AKUMA, 0, 2, ST, F, 0, 0x12, 1, CN_NO_MED },
 	{ PL_AKUMA, 1, 1, ST, F, 0, 0x14, 1, CN_MED }, { PL_AKUMA, 1, 2, ST, F, 0, 0x14, 1, CN_NO_MED },
-	{ PL_BB_HOOD, 0, 2, ST, F | B, 0, 0x12, 2, CN_ALWAYS }, { PL_BB_HOOD, 1, 2, ST, F, 0, 0x13, 2, CN_ALWAYS },
+	{ PL_AKUMA, 1, 1, AI, D, 48, 0x66, 1, CN_BTN },	/* his dive, pl1e_at_dive */
+	/* mediums mod: B.B. Hood's Tricky Basket and Surprise & Hop on MP and MK, as in Vampire Savior */
+	{ PL_BB_HOOD, 0, 1, ST, F | B, 0, 0x12, 1, CN_BTN }, { PL_BB_HOOD, 0, 2, ST, F | B, 0, 0x12, 2, CN_NO_BTN },
+	{ PL_BB_HOOD, 1, 1, ST, F | B, 0, 0x13, 1, CN_BTN }, { PL_BB_HOOD, 1, 2, ST, F, 0, 0x13, 2, CN_NO_BTN },
 	{ PL_BB_HOOD, 1, 2, CR, B, 0, 0x14, 2, CN_ALWAYS },
 	{ PL_FELICIA, 1, 2, ST, B, 0, 0x17, 2, CN_ALWAYS },
 	{ PL_CHARLIE, 0, 2, ST, F, 0, 0x12, 2, CN_ALWAYS }, { PL_CHARLIE, 1, 2, ST, F | B, 0, 0x14, 2, CN_MED },
 	{ PL_CHARLIE, 1, 2, ST, F, 0, 0x14, 2, CN_NO_MED },
 	{ PL_CHARLIE, 1, 1, ST, F | B, 0, 0x13, 1, CN_MED }, { PL_CHARLIE, 1, 2, ST, B, 0, 0x13, 1, CN_NO_MED },
 	{ PL_CHARLIE, 1, 0, AI, D, 0, 0x15, 0, CN_ALWAYS },
+	{ PL_CHARLIE, 1, 0, ST, F | B, 0, 0x16, 0, CN_OWN },	/* Knee Bazooka */
 	{ PL_SAKURA, 1, 1, ST, F, 0, 0x12, 1, CN_MED }, { PL_SAKURA, 1, 2, ST, F, 0, 0x12, 1, CN_NO_MED },
 	{ PL_CAMMY, 1, 2, ST, B, 0, 0x17, 2, CN_ALWAYS },
 	{ PL_DHALSIM, 0, 2, AI, D, 0, 0x12, 2, CN_ALWAYS }, { PL_DHALSIM, 1, 0, AI, D, 0, 0x13, 0, CN_ALWAYS },
 	{ PL_DHALSIM, 1, 1, AI, D, 0, 0x14, 1, CN_ALWAYS }, { PL_DHALSIM, 1, 2, AI, D, 0, 0x15, 2, CN_ALWAYS },
 	{ PL_KEN, 1, 1, ST, F, 0, 0x12, 1, CN_MED }, { PL_KEN, 1, 2, ST, F, 0, 0x12, 1, CN_NO_MED },
+	{ PL_KEN, 1, 2, ST, F, 0, 0x53, 2, CN_BTN },	/* Alpha 3's step kick */
 	{ PL_JUGGERNAUT, 0, 2, ST, F, 0, 0x12, 2, CN_ALWAYS },
 	{ PL_STORM, 0, 1, AI, U | D, 0, CN_ANY, 1, CN_ALWAYS }, { PL_MAGNETO, 1, 0, AI, D, 0, 0x12, 0, CN_ALWAYS },
 	{ PL_SHUMA_GORATH, 0, 2, AI, U, 0, 0x13, 2, CN_ALWAYS }, { PL_SHUMA_GORATH, 1, 1, AI, D, 88, 0x12, 1, CN_MED },
@@ -316,6 +336,7 @@ static const CMD_NML cmd_nml_tbl[] = {
 	{ PL_IRON_MAN, 1, 2, AI, D, 64, 0x15, 1, CN_NO_MED },
 	{ PL_SPIRAL, 0, 1, AI, D, 0, 0x12, 1, CN_ALWAYS }, { PL_SPIRAL, 0, 2, AI, D, 0, 0x13, 2, CN_ALWAYS },
 	{ PL_SPIRAL, 1, 1, AI, U, 0, 0x14, 1, CN_ALWAYS }, { PL_COLOSSUS, 0, 2, AI, F, 0, 0x12, 2, CN_ALWAYS },
+	{ PL_COLOSSUS, 0, 2, ST, F, 0, 0x13, 2, CN_OWN },
 	{ PL_THANOS, 1, 2, ST, B, 0, 0x13, 2, CN_ALWAYS }, { PL_THANOS, 1, 2, AI, D, 80, 0x12, 2, CN_ALWAYS },
 	{ PL_JIN, 1, 2, AI, D, 64, 0x12, 2, CN_ALWAYS },
 } ;
@@ -385,6 +406,7 @@ static const CMD_NML *cmd_nml_row( PLAYER_WORK *pl_w, int pk, int no, int stance
 		if( !( lever & c->lever ) ) continue ;
 		if( c->type == PL_ANAKARIS && c->lever == KEY_FORWARD && ( lever & KEY_UP ) ) continue ;	/* his is on forward alone */
 		if( c->when == CN_BTN && !btn || c->when == CN_NO_BTN && btn || c->when == CN_OWN && !own ) continue ;
+		if( c->when == CN_OWN_NO_BTN && ( !own || btn ) ) continue ;
 		if( c->when == CN_MED && !med || c->when == CN_NO_MED && med ) continue ;
 		if( c->min_y && !( pl_w->pos.y > pl_w->ground_y + DOT_Y( ( Float )c->min_y ) ) ) continue ;
 		return c ;
@@ -404,6 +426,10 @@ static void cmd_nml_move( PLAYER_WORK *pl_w, const CMD_NML *c )
 	const CMD_NML *o = cmd_nml_tbl ;
 
 	if( c ){
+		if( c->atck == 0x40 && c->type == PL_RYU || c->atck == 0x53 && c->type == PL_KEN || c->atck == 0x24 && c->type == PL_CHUN_LI
+		 || c->type == PL_DHALSIM && c->atck == 0x2c
+		 || c->type == PL_ZANGIEF && ( c->atck == 0x2c || c->atck == 0x2d || c->atck == 0x2f ) )
+			pl_w->atck_lever |= KEY_SFA ;	/* mediums mod: the character's routines tell it by this */
 		if( c->when != CN_MED ) return ;
 		while( o->type != c->type || o->when != CN_NO_MED || o->atck != c->atck ) o ++ ;
 		pl_w->nml_no = o->no ;
@@ -519,6 +545,8 @@ static int half_step_in( PLAYER_WORK *pl_w, int pk, int no )
 	}
 }
 
+extern int hay_mk_ck( PLAYER_WORK *pl_w, const Sint8 *tbl ) ;	/* mediums mod: s_pl12.c */
+
 /****************************************************************/
 /*			A normal attack, if a button was pressed			*/
 /****************************************************************/
@@ -538,6 +566,12 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	if( pl_w->auto_guard_timer || pl_w->atck_ng_timer ) return 0 ;
 	combo_reset( pl_w ) ;
 	if( pl_w->pl_stance == STANCE_AIR && pl_w->pos.y < pl_w->ground_y ) return 0 ;
+	/* mediums mod: two dives that go on to no other normal unless HALF-STEP CHAINS takes them as command normals, into
+	   stronger ones: Dhalsim's light one out of a plain jump, and Akuma's */
+	if( pl_w->act_st == N_NML_ATCK && !pl_w->cpu_flag && !( mod_ultimate( MOD_HALF_STEP ) && cmd_nml_ck( pl_w ) ) ){
+		if( pl_w->pl_type == PL_DHALSIM && pl_w->nml_no == 0x61 && !pl_w->sjump_flag && !pl_w->fly_flag && mod_ultimate( PL_DHALSIM ) ) return 0 ;
+		if( pl_w->pl_type == PL_AKUMA && pl_w->nml_no == AKU_NML_DIVE ) return 0 ;
+	}
 	sw = pl_w->pl_now_lvbt ;
 	if( pl_w->act_st == N_NML_ATCK ) sw |= pl_w->pl_stop_now ;
 	if( !( sw &= KEY_NML ) ) return 0 ;	/* mediums mod: was KEY_ATCK */
@@ -582,6 +616,8 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 		if( sw & KEY_MK ){ no = tbl[2] ; bit = KEY_MK ; if( no == 0 ) no = 1 ; }
 		if( sw & KEY_HP ){ no = tbl[1] ; bit = KEY_HP ; }
 		if( sw & KEY_HK ){ no = tbl[3] ; bit = KEY_HK ; }
+		/* mediums mod: in Hayato's LP, LP, LP string MK branches as HK does */
+		if( ( sw & KEY_MK ) && !( sw & KEY_HK ) && !half && hay_mk_ck( pl_w, tbl ) ){ no = 3 ; bit = KEY_MK ; }
 		/* mediums mod: a normal's own button and the stick go on to its command normal, unless a stronger button goes on too */
 		if( !half && !pl_w->cpu_flag && mod_ultimate( MOD_HALF_STEP ) ){
 			static const Uint16 half_bit[6] = { KEY_LP, KEY_LK, KEY_MP, KEY_MK, KEY_HP, KEY_HK } ;
@@ -655,7 +691,7 @@ Uint8 pl_nml_atck_ck( PLAYER_WORK *pl_w )
 	}
 	if( hop ) pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;	/* mediums mod: out of a hop */
 	atck_type_set( pl_w ) ;
-	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && pl_w->sjump_flag ) pl_dir_set( pl_w ) ;
+	if( pl_w->pl_stance != STANCE_AIR || pl_w->pl_stance == STANCE_AIR && SJ_PHYS( pl_w ) ) pl_dir_set( pl_w ) ;
 	/* mediums mod: found before it starts, as the start changes what it goes by */
 	cmd = cmd_nml_find( pl_w, pl_w->atck_pk, no, pl_w->pl_stance, pl_w->atck_lever ) ;
 	cmd_nml_now[pl_w->work_no] = 0 ;
@@ -735,6 +771,7 @@ int pl_air_jump_ck( PLAYER_WORK *pl_w )
 {
 	Uint8 max, i ;
 
+	if( vs_sys_work.ctrl_flag & CTRL_WALK ) return 0 ;	/* mediums mod: none before the round (PRE-ROUND MOVES) */
 	if( AIR_JUMP2_CK( pl_w ) ) max = 2 ;
 	else max = 1 ;
 	if( ( pl_w->air_jump_cnt & 0x7f ) >= max ) return 0 ;
@@ -764,7 +801,7 @@ int pl_air_jump_ck( PLAYER_WORK *pl_w )
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	if( pl_w->sjump_flag ){
+	if( SJ_PHYS( pl_w ) ){
 		pl_w->sjump_flag = 0 ;
 		pl_jump_spd_set( pl_w ) ;
 		pl_w->sjump_flag = 1 ;
@@ -778,7 +815,7 @@ int pl_air_jump_ck( PLAYER_WORK *pl_w )
 /****************************************************************/
 Uint8 pl_wall_jump_ck( PLAYER_WORK *pl_w )
 {
-	if( !pl_w->wall_flag ) return 0 ;
+	if( !pl_w->wall_flag || vs_sys_work.ctrl_flag & CTRL_WALK ) return 0 ;	/* mediums mod: none before the round */
 	if( pl_w->pl_type == PL_FELICIA ){
 		if( pl_w->wall_flag ^ ( pl_w->pl_now_lvbt & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) return 0 ;
 	} else {
@@ -1481,7 +1518,7 @@ void pl_land_set( PLAYER_WORK *pl_w )
 	act_st_set( pl_w, N_LAND ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = 2 ;
-	land_ef_set( &pl_w->pos, pl_w->sjump_flag ? 1 : 0 ) ;
+	land_ef_set( &pl_w->pos, SJ_PHYS( pl_w ) ? 1 : 0 ) ;
 	fall_se_req( pl_w ) ;
 	if( pl_w->armor_flag & ARMOR_HEAVY || pl_w->weight > 5 ){
 		scr_work.quake_level = 1 ;
@@ -1565,7 +1602,18 @@ void pl_assist_in_set( PLAYER_WORK *pl_w )
 
 	if( !( pl_w->wall_flag & 1 << pl_w->disp_dir ) ){
 		ofs = DOT_X( change_in_ofs_tbl[pl_w->pl_type][pl_w->pl_personal] ) ;
-		if( mori_grab_ck( pl_w ) ) ofs = -DOT_X( 48.0f ) ;	/* mediums mod */
+		if( mori_grab_ck( pl_w ) || ( pl_w->pl_type == PL_COLOSSUS && mod_ultimate( PL_COLOSSUS ) )
+		 || ( pl_w->pl_type == PL_PSYLOCKE && pl_w->pl_personal == 2 && mod_ultimate( PL_PSYLOCKE ) ) ) ofs = -DOT_X( 48.0f ) ;	/* mediums mod */
+		if( pl_w->pl_type == PL_ICEMAN && pl_w->pl_personal == 2 && mod_ultimate( PL_ICEMAN ) ) ofs = -DOT_X( 48.0f ) ;	/* his kick assist lands in front too */
+		if( pl_w->pl_type == PL_GUILE && pl_w->pl_personal == 2 && mod_ultimate( PL_GUILE ) ) ofs = -DOT_X( 48.0f ) ;	/* and Guile's sweep */
+		/* mediums mod: the other assists that are command grabs land in front too: Zangief's Flying
+		   Powerbomb, Anakaris's Mummy Drop and Rogue's Power Drain (the last two have no switch) */
+		if( ( pl_w->pl_type == PL_ZANGIEF && pl_w->pl_personal == 1 && mod_ultimate( PL_ZANGIEF ) )
+		 || ( pl_w->pl_type == PL_ANAKARIS && pl_w->pl_personal == 1 )
+		 || ( pl_w->pl_type == PL_ROGUE && pl_w->pl_personal == 2 ) ) ofs = -DOT_X( 48.0f ) ;
+		if( pl_w->pl_type == PL_SPIRAL && pl_w->pl_personal == 2 && mod_ultimate( PL_SPIRAL ) ) ofs = -DOT_X( 48.0f ) ;	/* and Spiral's grab */
+		if( pl_w->pl_type == PL_HAYATO && pl_w->pl_personal == 2 && mod_ultimate( PL_HAYATO )
+		 && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED ) ) ofs = -DOT_X( 48.0f ) ;	/* and Hayato's Byakkou Hou */
 		if( pl_w->disp_dir ) ofs = -ofs ;
 		pl_w->pos.x += ofs ;
 	}
@@ -2250,6 +2298,7 @@ static void solo_hyper_ck( PLAYER_WORK *pl_w )
 void pl_delay_hyper_ck( PLAYER_WORK *pl_w )
 {
 	PLAYER_WORK *ew ;
+	int duo ;
 
 	if( pl_w->act_st != N_SUPER ) return ;
 	if( pl_w->change_req ) return ;
@@ -2263,8 +2312,12 @@ void pl_delay_hyper_ck( PLAYER_WORK *pl_w )
 		return ;
 	}
 	ew = vs_sys_work.team_w[pl_w->pl_no][1] ;
-	if( !( vs_sys_w->hyper_bit[ew->pl_no] & 1 << ew->work_no / 2 ) && !ew->be_flag && ew->vital_new > 0
-	 && !ew->vital_red_wait ){
+	/* mediums mod: a team of two has no third player, so the first comes back for the third hyper combo,
+	   even while still on the way out */
+	duo = mod_team_size[pl_w->pl_no] == 2 ;
+	if( ( duo ? vs_sys_work.hyper_cnt[pl_w->pl_no] < 3 : !( vs_sys_w->hyper_bit[ew->pl_no] & 1 << ew->work_no / 2 ) )
+	 && ( !ew->be_flag || ( duo && ew->act_st == N_CHANGE && ew->change_type == 2 ) )
+	 && ew->vital_new > 0 && !ew->vital_red_wait ){
 		ew->pl_new_lvbt = pl_w->pl_new_lvbt ;
 		ew->pl_now_lvbt = pl_w->pl_now_lvbt ;
 		ew->pl_last_lvbt = pl_w->pl_last_lvbt ;
@@ -2273,9 +2326,33 @@ void pl_delay_hyper_ck( PLAYER_WORK *pl_w )
 		ew->pl_sw_new = pl_w->pl_sw_new ;
 		ew->pl_sw_now = pl_w->pl_sw_now ;
 		ew->pl_sw_old = pl_w->pl_sw_old ;
-		if( ( ( int (*)( PLAYER_WORK * ) )ew->pl_tbl[TBL_DELAY_CK] )( ew ) ){
-			pl_w->change_req = 6 ;
-			pl_w->partner_no = 1 ;
+		{	/* mediums mod: a duo's partner may still be jumping out, so ask it as one waiting on the ground */
+			Uint8 act = ew->act_st, r1 = ew->routine_1, stance = ew->pl_stance ;
+			Uint8 sp = ew->sp_ng_timer, ng = ew->atck_ng_timer ;
+			Uint32 cg = ew->cg_atck_flag ;
+			Float y = ew->pos.y ;
+			int ok ;
+
+			if( duo ){
+				ew->act_st = N_STAND ;
+				ew->routine_1 = PL_NORM ;
+				ew->pl_stance = STANCE_STAND ;
+				ew->sp_ng_timer = ew->atck_ng_timer = 0 ;
+				ew->cg_atck_flag = 0 ;
+				ew->pos.y = ew->ground_y ;
+			}
+			ok = ( ( int (*)( PLAYER_WORK * ) )ew->pl_tbl[TBL_DELAY_CK] )( ew ) ;
+			ew->act_st = act ;
+			ew->routine_1 = r1 ;
+			ew->pl_stance = stance ;
+			ew->sp_ng_timer = sp ;
+			ew->atck_ng_timer = ng ;
+			ew->cg_atck_flag = cg ;
+			ew->pos.y = y ;
+			if( ok ){
+				pl_w->change_req = 6 ;
+				pl_w->partner_no = 1 ;
+			}
 		}
 	}
 }

@@ -263,9 +263,15 @@ static void shl20_00_sand_init( PLAYER_WORK *ew )
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
 	ew->atck_no = ew->atck_level + 66 ;
+	if( shl20_00_pl_lw->med ) ew->atck_no = pl20_at_med_sand ;
 	HIT_RESET( ew ) ;
 	shl20_00_lw->char_no = ew->master_w->char_no.w ;
-	ew->pos.x = ew->master_w->pos.x + ( ew->disp_dir ? DOT_X( 64.0f ) : -DOT_X( 64.0f ) ) ;
+	{	/* mediums mod: the sand comes up near, middle and far (joseph's choice); MvC2's two both come up near */
+		extern int mod_ultimate( int type ) ;
+		Float reach = !mod_ultimate( PL_FELICIA ) ? 64.0f : shl20_00_pl_lw->med ? 96.0f : ew->atck_level ? 128.0f : 64.0f ;
+
+		ew->pos.x = ew->master_w->pos.x + ( ew->disp_dir ? DOT_X( reach ) : -DOT_X( reach ) ) ;
+	}
 	ew->pos.y = ew->master_w->ground_y ;
 	pl_char_set( ew, Char_Effect, 3 ) ;
 }

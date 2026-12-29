@@ -201,11 +201,22 @@ void pl12_com_ck( PLAYER_WORK *pl_w )
 	pl_sjump_ck( pl_w ) ;
 }
 
+extern int mod_med_on( PLAYER_WORK *pl_w ) ;	/* mediums mod (mod_moves.c) */
+extern int mod_med( PLAYER_WORK *pl_w ) ;
+
+/* mediums mod: whether MK branches here as HK does: the step whose table is LP 5, HK 3 */
+int hay_mk_ck( PLAYER_WORK *pl_w, const Sint8 *tbl )
+{
+	return pl_w->pl_type == PL_HAYATO && tbl[0] == 5 && tbl[3] == 3 && mod_med_on( pl_w ) ;
+}
+
 /*==============================================================*/
 static Uint8 shiden_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_nml_ck( pl_w, com_shiden, &pl_w->com_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w ) ;
+	/* mediums mod: the medium is MvC2's light one, and the light button gets a new, shorter one */
+	( ( PL12_LOCAL_W * )pl_w->tlocal )->var_shiden = mod_med_on( pl_w ) && !pl_w->atck_level && !mod_med( pl_w ) ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl12_sp_shiden ;
@@ -219,6 +230,8 @@ static Uint8 guren_ck( PLAYER_WORK *pl_w )
 	if( !com_nml_ck( pl_w, com_guren, &pl_w->com_w0 ) ) return 0 ;
 	if( !jump_com_ck( pl_w ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
+	( ( PL12_LOCAL_W * )pl_w->tlocal )->var_guren = mod_med( pl_w ) ;	/* mediums mod */
+	if( mod_med( pl_w ) ) pl_w->atck_level = 1 ;
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl12_sp_guren ;
@@ -786,10 +799,15 @@ static void stand_punch( PLAYER_WORK *pl_w )
 		pl_w->nml_level = 0 ;
 		break ;
 	case 1:
+		pl_w->chain_tbl = mp_tbl ;
+		/* mediums mod: back and MP opens the back and LP string from his standing MP */
+		if( !lw->weak_flag && ( pl_w->atck_lever & KEY_BACK ) && mod_med_on( pl_w ) ){
+			pl_w->chain_tbl = ex_tbl_02 ;
+			lw->flash_flag = 1 ;
+		}
 		lw->weak_flag = 1 ;
 		pl_w->char_no.b.no = 1 ;
 		pl_w->atck_no = ATCK_STAND_MP ;
-		pl_w->chain_tbl = mp_tbl ;
 		pl_w->nml_level = 1 ;
 		break ;
 	case 2:
@@ -2570,6 +2588,18 @@ static void sp_shiden( PLAYER_WORK *pl_w )
 }
 
 /*==============================================================*/
+static int new_shiden( PLAYER_WORK *pl_w )	/* mediums mod; not as a counter */
+{
+	return pl_w->team_type != 3 && mod_med_on( pl_w ) && ( ( PL12_LOCAL_W * )pl_w->tlocal )->var_shiden ;
+}
+
+/* mediums mod: the medium Guren: light and heavy's average, on the heavy one's animation */
+static int med_guren( PLAYER_WORK *pl_w )
+{
+	return mod_med_on( pl_w ) && ( ( PL12_LOCAL_W * )pl_w->tlocal )->var_guren ;
+}
+
+/*==============================================================*/
 static void shiden_init( PLAYER_WORK *pl_w )
 {
 	pl_w->routine_2 ++ ;
@@ -2578,6 +2608,7 @@ static void shiden_init( PLAYER_WORK *pl_w )
 		HIT_RESET( pl_w ) ;
 	}else{
 		pl_w->atck_no = pl_w->atck_level + 48 ;
+		if( new_shiden( pl_w ) ) pl_w->atck_no = 0x60 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 	pl_gauge_add( pl_w, 5 ) ;
@@ -2600,6 +2631,7 @@ static void shiden_move( PLAYER_WORK *pl_w )
 	spd += pl_w->atck_level * 2 ;
 	pl_w->spd.x = pl_w->pl_dir ? -spd[0] : spd[0] ;
 	pl_w->acc.x = pl_w->pl_dir ? -spd[1] : spd[1] ;
+	if( new_shiden( pl_w ) ) pl_w->acc.x *= 2.0f ;	/* mediums mod: half as far */
 	pl_w->timer0 = 0 ;
 	shiden_dash( pl_w ) ;
 }
@@ -2637,12 +2669,14 @@ static void shiden_next( PLAYER_WORK *pl_w )
 		HIT_RESET( pl_w ) ;
 	}else{
 		pl_w->atck_no = pl_w->atck_level + 50 ;
+		if( new_shiden( pl_w ) ) pl_w->atck_no = 0x61 ;	/* mediums mod */
 		HIT_RESET( pl_w ) ;
 	}
 	spd = shiden_next_spd ;
 	spd += pl_w->atck_level * 2 ;
 	pl_w->spd.x = pl_w->pl_dir ? -spd[0] : spd[0] ;
 	pl_w->acc.x = pl_w->pl_dir ? -spd[1] : spd[1] ;
+	if( new_shiden( pl_w ) ) pl_w->acc.x *= 2.0f ;	/* mediums mod */
 	pl_sp_ef_set( pl_w ) ;
 }
 
@@ -2701,6 +2735,14 @@ static void guren_init( PLAYER_WORK *pl_w )
 	pl_w->acc.x = pl_w->pl_dir ? -spd[1] : spd[1] ;
 	pl_w->spd.y = spd[2] ;
 	pl_w->acc.y = spd[3] ;
+	if( med_guren( pl_w ) ){	/* mediums mod */
+		pl_w->atck_no = 0x64 ;
+		pl_w->spd.x = ( guren_spd[0] + guren_spd[4] ) / 2.0f ;
+		pl_w->acc.x = ( guren_spd[1] + guren_spd[5] ) / 2.0f ;
+		if( pl_w->pl_dir ){ pl_w->spd.x = -pl_w->spd.x ; pl_w->acc.x = -pl_w->acc.x ; }
+		pl_w->spd.y = ( guren_spd[2] + guren_spd[6] ) / 2.0f ;
+		pl_w->acc.y = ( guren_spd[3] + guren_spd[7] ) / 2.0f ;
+	}
 	if( pl_w->pl_stance != STANCE_AIR ){
 		pl_w->pl_stance = STANCE_STAND ;
 		pl_sp_ef_set( pl_w ) ;
@@ -2735,9 +2777,11 @@ static void guren_up( PLAYER_WORK *pl_w )
 			if( pl_w->id < 3 ){
 				if( pl_w->id == 2 ){
 					pl_w->atck_no = pl_w->atck_level + 82 ;
+					if( med_guren( pl_w ) ) pl_w->atck_no = 0x65 ;	/* mediums mod */
 					HIT_RESET( pl_w ) ;
 				}else{
 					pl_w->atck_no = pl_w->atck_level + 52 ;
+					if( med_guren( pl_w ) ) pl_w->atck_no = 0x64 ;	/* mediums mod */
 					HIT_RESET( pl_w ) ;
 				}
 			}
@@ -4049,6 +4093,20 @@ void pl12_sp_gattai( PLAYER_WORK *pl_w )
 	act_st_set( pl_w, N_SUPER ) ;
 }
 
+/* mediums mod: the assists are the medium Shiden, the medium Guren, and Byakkou Hou instead of a
+   second Shiden. The counters stay: the first is the medium Shiden too, the others his counter Guren */
+static void mod_assist( PLAYER_WORK *pl_w, int counter )
+{
+	PL12_LOCAL_W *lw = ( PL12_LOCAL_W * )pl_w->tlocal ;
+
+	lw->var_shiden = lw->var_guren = 0 ;
+	if( !mod_med_on( pl_w ) ) return ;
+	if( pl_w->pl_sp_type == pl12_sp_shiden && pl_w->pl_personal == 0 ) pl_w->atck_level = 0 ;
+	if( counter ) return ;
+	if( pl_w->pl_personal == 1 ) lw->var_guren = 1 ;
+	if( pl_w->pl_personal == 2 ) pl_w->pl_sp_type = pl12_sp_byakko ;
+}
+
 /****************************************************************/
 void pl12_sp_assist( PLAYER_WORK *pl_w )
 {
@@ -4067,6 +4125,7 @@ void pl12_sp_assist( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	mod_assist( pl_w, 0 ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 
@@ -4089,6 +4148,7 @@ void pl12_sp_zero( PLAYER_WORK *pl_w )
 		pl_w->atck_level = 1 ;
 		break ;
 	}
+	mod_assist( pl_w, 1 ) ;	/* mediums mod */
 	act_st_set( pl_w, N_SPECIAL ) ;
 }
 

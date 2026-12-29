@@ -51,7 +51,11 @@ typedef struct PL3A_LOCAL_W {
 		Uint32	w[4];		/* lunch_init sets them a word at a time */
 		Sint8	b[16];		/* the pieces left to put out of each kind (shl3a_01) */
 	} piece_cnt;		/* 010: Lunch Rush's pieces left of each kind */
-	Uint8	unk_20[0x7c - 0x20];
+	Uint8	unk_20[0x40 - 0x20];
+	Uint8	var_fire;		/* 040: mediums mod: the Kobun Fire asked for is the medium one */
+	Uint8	var_engo;		/* 041: mediums mod: the Engo Kougeki asked for is the medium one */
+	Uint8	var_bull;		/* 042: mediums mod: Bull Mover is the new heavy one */
+	Uint8	unk_43[0x7c - 0x43];
 	Sint32	unk_7c;			/* 07c */
 } PL3A_LOCAL_W;
 

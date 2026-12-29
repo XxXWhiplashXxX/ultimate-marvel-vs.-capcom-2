@@ -86,6 +86,9 @@ static void shl1f_01_init( PLAYER_WORK *ew )
 	ew->acc.y = 0.0f ;
 	ew->spd.x = shl1f_01_spd[ew->type * 2] ;
 	ew->spd.y = shl1f_01_spd[ew->type * 2 + 1] ;
+	if( PL1F_LW( ew->master_w )->med ){	/* mediums mod: halfway between the two speeds */
+		ew->spd.x = ew->type < 4 ? -DOT_X( 4.0f ) : -10.0f ;
+	}
 	if( ew->disp_dir ){
 		ew->pos.x = -ew->pos.x ;
 		ew->spd.x = -ew->spd.x ;

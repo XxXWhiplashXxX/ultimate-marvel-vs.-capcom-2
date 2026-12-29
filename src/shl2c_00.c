@@ -78,6 +78,10 @@ static void shl2c_00_jblast( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->acc.x = ew->acc.y = 0.0f ;
 		ew->spd.x = shl2c_00_spd_tbl[ew->atck_level * 2] ;
 		ew->spd.y = shl2c_00_spd_tbl[ew->atck_level * 2 + 1] ;
+		if( PL2C_LW( pl_w )->med_flag ){	/* mediums mod: the medium's speed, X-Men vs. Street Fighter's */
+			ew->spd.x = 8.0f ;
+			ew->spd.y = -9.0f ;
+		}
 		if( ew->disp_dir ) ew->pos.x = pl_w->pos.x + DOT_X( 64.0f ) ;
 		else {
 			ew->pos.x = pl_w->pos.x + -DOT_X( 64.0f ) ;
@@ -85,6 +89,7 @@ static void shl2c_00_jblast( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		}
 		ew->pos.y = pl_w->pos.y + 180.0f ;
 		ew->atck_no = pl2c_at_jblast + ( ew->atck_level << 1 ) ;
+		if( PL2C_LW( pl_w )->med_flag ) ew->atck_no = pl2c_at_jblast + 1 ;	/* mediums mod */
 		HIT_RESET( ew ) ;
 		ew->hit_stop = 0 ;
 		pl_char_set( ew, 20, 0 ) ;
@@ -182,6 +187,14 @@ static void shl2c_00_disrupt( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		ew->atck_no = pl2c_at_disrupt + ( ew->atck_level << 1 ) ;
 		HIT_RESET( ew ) ;
 		pl_char_set( ew, 20, shl2c_00_char_tbl[ew->atck_level] ) ;
+		if( PL2C_LW( pl_w )->med_flag ){	/* mediums mod */
+			int i ;
+
+			ew->atck_no = pl2c_at_disrupt + 1 ;
+			HIT_RESET( ew ) ;
+			pl_char_set( ew, 20, shl2c_00_char_tbl[1] ) ;
+			for( i = 0 ; i < 3 ; i ++ ) pl_char_move( ew ) ;
+		}
 		ew->sub_prio = -8 ;
 		ew->obj_flag = pl_w->char_no.w ;
 	}

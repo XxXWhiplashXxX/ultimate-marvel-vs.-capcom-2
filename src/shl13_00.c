@@ -239,6 +239,10 @@ static void ef_fantome_shot_init( PLAYER_WORK *ew )
 	ew->acc.x = sp->acc_x ;
 	ew->spd.y = sp->spd_y ;
 	ew->acc.y = sp->acc_y ;
+	if( ew->master_w->atck_level && ( ( PL13_LOCAL_W * )pl_w->tlocal )->var_fan ){	/* mediums mod: straight up */
+		ew->spd.x = ew->acc.x = 0.0f ;
+		ew->spd.y = DOT_Y( 2.8f ) ;
+	}
 	ew->scale.x = 0.4f ;
 	ew->scale.y = 0.4f ;
 	if( ew->pos.x > em->pos.x ) ew->disp_dir = 0 ;
@@ -260,7 +264,13 @@ static void ef_sublimation_init( PLAYER_WORK *ew )
 	ew->pos.y = ew->master_w->pos.y ;
 	ew->pos.z = ew->master_w->pos.z ;
 	ew->disp_dir = ew->master_w->disp_dir ;
-	if( !ew->master_w->atck_level ) ew->pos.x += ew->disp_dir ? DOT_X( 112.0f ) : -DOT_X( 112.0f ) ;
+	lw = ( PL13_LOCAL_W * )pl_w->tlocal ;
+	if( lw->var_sub ){	/* mediums mod: the medium halfway, the new heavy farther */
+		Float d = lw->var_sub == 1 ? DOT_X( 168.0f ) : DOT_X( 280.0f ) ;
+
+		ew->pos.x += ew->disp_dir ? d : -d ;
+	}
+	else if( !ew->master_w->atck_level ) ew->pos.x += ew->disp_dir ? DOT_X( 112.0f ) : -DOT_X( 112.0f ) ;
 	else ew->pos.x += ew->disp_dir ? DOT_X( 224.0f ) : -DOT_X( 224.0f ) ;
 	if( ew->disp_dir ){
 		if( ew->pos.x > scr_work.scr_right ) ew->pos.x = scr_work.scr_right - 80.0f ;
@@ -327,6 +337,12 @@ static void ef_throw_init( PLAYER_WORK *ew )
 	ew->acc.y = sp->acc_y ;
 	ew->spd.x = ew->master_w->disp_dir ? ew->spd.x : -ew->spd.x ;
 	ew->acc.x = ew->master_w->disp_dir ? -ew->acc.x : ew->acc.x ;
+	if( ( ( PL13_LOCAL_W * )ew->master_w->tlocal )->var_raf ){	/* mediums mod: the new heavy, straight up */
+		ew->pos.x = ew->master_w->pos.x + ( ew->master_w->disp_dir ? 48 : -48 ) ;
+		ew->spd.x = ew->acc.x = 0.0f ;
+		ew->spd.y = DOT_Y( 5.66f ) ;
+		ew->rot[2] = ew->master_w->disp_dir ? 0xe000 : 0x2000 ;
+	}
 	pl_char_set( ew, Char_Effect, 34 ) ;
 }
 
@@ -1202,6 +1218,7 @@ static void ef_throw_fly( PLAYER_WORK *ew, PLAYER_WORK *pl_w, SHL13_00_LOCAL_W *
 			ew->acc.x = 0.0f ;
 			ew->acc.y = 0.0f ;
 			ew->acc.y = -0.4017857f ;
+			ew->rot[2] = 0 ;	/* mediums mod */
 			ew->disp_dir = pl_w->disp_dir ^ 1 ;
 			no = shl13_00_tbl[em->pl_type] ;
 			pl_char_set( ew, Char_Effect, no + 37 ) ;

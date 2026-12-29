@@ -58,6 +58,7 @@ typedef struct PL17_LOCAL_W {
 	Sint32	timeflip_shot_flag[1];	/* Time Flip's shot (shl17_05) is out */
 	Sint32	timeflip_catch_flag[1];	/* Time Flip's shot caught the opponent */
 	Sint32	beam_hit_cnt[1];	/* the Hyper Viper Beam's hits, counted to 5; the fifth is the stronger */
+	Sint32	med[1];				/* mediums mod: the special out is the medium one */
 } PL17_LOCAL_W;
 
 #define PL17_LW( pl )	( ( PL17_LOCAL_W * )( pl )->tlocal )

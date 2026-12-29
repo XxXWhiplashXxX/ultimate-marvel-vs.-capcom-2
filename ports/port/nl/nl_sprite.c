@@ -111,6 +111,9 @@ int nlSprPut(const NLsprarg* a) {
     return r;
 }
 
+/* mediums mod: nothing of a sprite is drawn below this height of the 480; for the one Juggernaut beats into the ground */
+float nl_spr_floor = 1e9f;
+
 static int spr_put(const NLsprarg* a) {
     static const float corner[4][2] = { { 1, 1 }, { 3, 1 }, { 3, 3 }, { 1, 3 } };
     NL_TEX* t;
@@ -181,6 +184,15 @@ static int spr_put(const NLsprarg* a) {
         v[i].v = i < 2 ? v0 : v1;
         v[i].base = base;
         v[i].offset = offset;
+    }
+    if (sn == 0.0f && v[2].y > nl_spr_floor * sy) {
+        float k;
+        if (v[0].y >= nl_spr_floor * sy) {
+            return 0;
+        }
+        k = (nl_spr_floor * sy - v[0].y) / (v[2].y - v[0].y);
+        v[2].y = v[3].y = nl_spr_floor * sy;
+        v[2].v = v[3].v = v0 + (v1 - v0) * k;
     }
 
     depth = a->attr >> NLSPR_DEPTH_SHIFT & 7;

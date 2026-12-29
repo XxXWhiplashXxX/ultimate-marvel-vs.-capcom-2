@@ -74,7 +74,7 @@ static void shl17_02_init( PLAYER_WORK *ew )
 	ew->spd.x = ew->disp_dir ? nlCos( nlArcTan( 3.0f ) ) * 20.0f : -( nlCos( nlArcTan( 3.0f ) ) * 20.0f ) ;
 	ew->spd.y = nlSin( nlArcTan( 3.0f ) ) * 20.0f ;
 	ew->timer0 = 100 ;
-	ew->timer1 = ew->master_w->atck_level ? 7 : 4 ;
+	ew->timer1 = ew->master_w->atck_level ? 7 : PL17_LW( ew->master_w )->med[0] ? 6 : 4 ;	/* mediums mod: 6 */
 	ew->routine_0 = 1 ;
 	pl_voice_req( ew, 33 ) ;
 	shl17_02_move( ew ) ;

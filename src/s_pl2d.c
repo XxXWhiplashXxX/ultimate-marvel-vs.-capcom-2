@@ -80,8 +80,8 @@ static Uint16 com_devital[] = { 5, COM_GROUND, pl2d_sp_devital, 0, KEY_FORWARD, 
 static Uint16 com_chaos[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl2d_sp_chaos, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Chaos Dimension */
 static Uint16 com_hsmash[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl2d_sp_hsmash, 0, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Hyper Mystic Smash */
 
-/* mediums mod: Chaos Split (hyper), asked before the one above, whose stick its own ends with */
-static Uint16 com_split[] = { 5, COM_GROUND | COM_HYPER | COM_ALL_SW, pl2d_sp_split, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;
+/* mediums mod: Chaos Split (hyper), asked before Devitalization, whose half circle back ends with its own stick */
+static Uint16 com_split[] = { 3, COM_GROUND | COM_HYPER | COM_ALL_SW, pl2d_sp_split, 0, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_KICK } ;
 
 /* the win pose for each of 16 random numbers */
 static Sint8 win_tbl[16] = { 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1 } ;

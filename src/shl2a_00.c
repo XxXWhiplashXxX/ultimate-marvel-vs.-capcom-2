@@ -6,6 +6,9 @@
 #include "hit.h"
 #include "effect.h"
 #include "pl_char.h"
+#include "pl2a_def.h"
+
+extern int pl2a_strength( PLAYER_WORK *pl_w ) ;
 
 /* the effect's own work, from obj_flag */
 typedef struct SHL2A_00_LOCAL_W {
@@ -75,7 +78,7 @@ static void shl2a_00_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->timer0 = ew->sub_type * 8 + 1 ;
 	ew->atck_flag = HIT_ON | HIT_SHOT ;
 	ew->dm_flag = HIT_ON | HIT_SHOT ;
-	ew->atck_no = ew->atck_level + 48 ;
+	ew->atck_no = pl2a_strength( pl_w ) + 48 ;	/* mediums mod: was atck_level */
 	HIT_RESET( ew ) ;
 	pl_char_set( ew, 21, 26 ) ;
 	shl2a_00_move( ew, pl_w ) ;

@@ -76,6 +76,61 @@ static JUMP_SPD smr_spd[2] = {
 	{ DOT_X( 2.5f ), 0.0f, DOT_Y( 9.0f ), -DOT_Y( 0.5f ) },
 	{ 5.0f, 0.0f, DOT_Y( 13.0f ), -DOT_Y( 0.5f ) },
 } ;
+/* mediums mod: the medium one's, between the light's and the heavy's */
+static JUMP_SPD smr_med_spd = { ( DOT_X( 2.5f ) + 5.0f ) / 2, 0.0f, DOT_Y( 11.0f ), -DOT_Y( 0.5f ) } ;
+
+extern int mod_ultimate( int type ) ;			/* mediums mod: the port's (nl_am.c) */
+extern int mod_switch( int side, int which ) ;
+
+static int gu_own( PLAYER_WORK *pl_w )
+{
+	return !pl_w->cpu_flag && mod_ultimate( PL_GUILE ) ;
+}
+
+/* was the button just pressed a medium one? */
+static int gu_med_btn( PLAYER_WORK *pl_w )
+{
+	Uint16 sw = ( pl_w->pl_sw_new ^ pl_w->pl_sw_old ) | pl_w->pl_sw_now ;
+
+	return gu_own( pl_w ) && !mod_switch( pl_w->pl_no, MOD_SW_NO_MED )
+		&& ( sw & ( KEY_MP | KEY_MK ) ) && !( sw & ( KEY_LP_REAL | KEY_LK_REAL ) ) ;
+}
+
+/* a special pressed with a medium button takes the heavy one's way, marked as the medium one: kept in his own work,
+   so a rollback takes it back too */
+static void gu_med_set( PLAYER_WORK *pl_w )
+{
+	PL02_LOCAL_W *lw = ( PL02_LOCAL_W * )pl_w->tlocal ;
+
+	lw->med_flag = !pl_w->atck_level && gu_med_btn( pl_w ) ;
+	if( lw->med_flag ) pl_w->atck_level = 1 ;
+}
+
+/* an assist's or a counter's special: the medium one, or the heavy one as it was */
+static void gu_partner_med( PLAYER_WORK *pl_w, int med )
+{
+	( ( PL02_LOCAL_W * )pl_w->tlocal )->med_flag = med && mod_ultimate( PL_GUILE ) ;
+}
+
+static int gu_med( PLAYER_WORK *pl_w )
+{
+	return ( ( PL02_LOCAL_W * )pl_w->tlocal )->med_flag && pl_w->atck_level ;
+}
+
+/* the Somersault Kick's row */
+static Uint8 smr_row( PLAYER_WORK *pl_w )
+{
+	if( gu_med( pl_w ) ) return pl02_at_smr_med ;
+	return pl_w->atck_level ? 0x32 : 0x33 ;
+}
+
+/* the medium Somersault Kick holds its kicking pictures between the light's 2 frames and the heavy's 4 or 5 */
+static void smr_med_time( PLAYER_WORK *pl_w )
+{
+	Uint16 pic = *( Uint16 * )( pl_w->cg_adrs + 4 ) ;
+
+	if( gu_med( pl_w ) && pic >= 265 && pic <= 267 && pl_w->cg_ctr == ( ( Uint8 * )pl_w->cg_adrs )[2] && pl_w->cg_ctr > 3 ) pl_w->cg_ctr = 3 ;
+}
 
 static void ( *pl02_tbl[28])( PLAYER_WORK *pl_w ) = {
 	pl02_main,
@@ -150,6 +205,7 @@ static Uint8 sonic_ck( PLAYER_WORK *pl_w )
 	if( !com_tame_ck( pl_w, com_sonic, &pl_w->com_w0 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w0 ) ;
 	if( lw->shot_flag ) return 0 ;
+	gu_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl02_sp_sonic ;
@@ -162,6 +218,7 @@ static Uint8 smr_ck( PLAYER_WORK *pl_w )
 {
 	if( !com_tame_ck( pl_w, com_smr, &pl_w->com_w1 ) ) return 0 ;
 	com_sw_set( pl_w, &pl_w->com_w1 ) ;
+	gu_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl02_sp_smr ;
@@ -179,6 +236,7 @@ static Uint8 jsmr_ck( PLAYER_WORK *pl_w )
 	if( pl_w->jump_com_cnt ) return 0 ;
 	pl_w->jump_com_cnt ++ ;
 	com_sw_set( pl_w, &pl_w->com_w2 ) ;
+	gu_med_set( pl_w ) ;	/* mediums mod */
 	pl_w->routine_1 = PL_NORM ;
 	pl_w->routine_2 = pl_w->routine_3 = 0 ;
 	pl_w->pl_sp_type = pl02_sp_jsmr ;
@@ -1158,6 +1216,8 @@ static void sp_crossfire( PLAYER_WORK *pl_w );
 /****************************************************************/
 /*			Special moves										*/
 /****************************************************************/
+static void sp_sweep( PLAYER_WORK *pl_w );	/* mediums mod */
+
 void	pl02_sp_atck( PLAYER_WORK *pl_w )
 {
 	static void (*pl_sp_tbl[])( PLAYER_WORK *pl_w ) ={
@@ -1169,9 +1229,46 @@ void	pl02_sp_atck( PLAYER_WORK *pl_w )
 		sp_snapback,					/* 05 the snapback */
 		sp_chouhatsu,					/* 06 the taunt */
 		sp_crossfire,					/* 07 Crossfire Assault (hyper, in the air) */
+		sp_sweep,						/* 08 mediums mod: the third assist's crouching heavy kick */
 	} ;
 
 	pl_sp_tbl[ pl_w->pl_sp_type ]( pl_w ) ;
+}
+
+/*==============================================================*/
+/*			mediums mod: the third assist and counter: his		*/
+/*			crouching heavy kick, both hits. As an assist he	*/
+/*			lands in front of his partner (pl_assist_in_set)	*/
+/*==============================================================*/
+static void sp_sweep( PLAYER_WORK *pl_w )
+{
+	switch( pl_w->routine_2 ){
+	case 0:
+		pl_w->routine_2 ++ ;
+		pl_w->sjump_flag = 0 ;
+		pl_w->pos.y = pl_w->ground_y ;
+		pl_w->spd.x = pl_w->spd.y = pl_w->acc.x = pl_w->acc.y = 0.0f ;
+		pl_w->pl_stance = STANCE_CROUCH ;
+		pl_dir_set( pl_w ) ;
+		pl_w->atck_no = ATCK_CROUCH_HK ;
+		HIT_RESET( pl_w ) ;
+		pl_se_req( pl_w, SE_SWING_H ) ;
+		pl_w->cg_type = 0 ;
+		pl_char_set( pl_w, Char_Crouch_K, 2 ) ;
+		break ;
+	default:
+		if( pl_char_move( pl_w ) < 0 ){
+			pl_stand_ret( pl_w ) ;
+			return ;
+		}
+		if( pl_w->cg_type ){
+			pl_w->cg_type = 0 ;
+			pl_se_req( pl_w, SE_SWING_H ) ;
+			pl_w->atck_no = pl02_at_crouch_hk_2 ;
+			HIT_RESET( pl_w ) ;
+		}
+		break ;
+	}
 }
 
 /*==============================================================*/
@@ -1261,7 +1358,7 @@ static void smr_init( PLAYER_WORK *pl_w )
 		pl_w->atck_no = pl02_at_vc_smr ;
 		HIT_RESET( pl_w ) ;
 	} else {
-		pl_w->atck_no = pl_w->atck_level ? 0x32 : 0x33 ;
+		pl_w->atck_no = smr_row( pl_w ) ;
 		HIT_RESET( pl_w ) ;
 		pl_gauge_add( pl_w, 5 ) ;
 	}
@@ -1279,6 +1376,7 @@ static void smr_start( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		spd = smr_spd ;
 		spd += pl_w->atck_level ;
+		if( gu_med( pl_w ) && ( pl_w->pl_sp_type == pl02_sp_smr || pl_w->pl_sp_type == pl02_sp_jsmr ) ) spd = &smr_med_spd ;	/* mediums mod */
 		pl_w->spd.x = spd->spd_x ;
 		pl_w->acc.x = spd->acc_x ;
 		pl_w->spd.y = spd->spd_y ;
@@ -1320,6 +1418,7 @@ static void smr_jump( PLAYER_WORK *pl_w )
 	pl_w->pos.y += pl_w->spd.y ;
 	pl_w->spd.y += pl_w->acc.y ;
 	pl_char_move( pl_w ) ;
+	smr_med_time( pl_w ) ;
 }
 
 /*--------------------------------------------------------------*/
@@ -1353,7 +1452,7 @@ static void jsmr_init( PLAYER_WORK *pl_w )
 	pl_w->spd.y = 0.0f ;
 	pl_w->acc.x = 0.0f ;
 	pl_w->acc.y = 0.0f ;
-	pl_w->atck_no = pl_w->atck_level ? 0x32 : 0x33 ;
+	pl_w->atck_no = smr_row( pl_w ) ;
 	HIT_RESET( pl_w ) ;
 	pl_gauge_add( pl_w, 5 ) ;
 	pl_dir_set( pl_w ) ;
@@ -1371,6 +1470,7 @@ static void jsmr_start( PLAYER_WORK *pl_w )
 		pl_w->routine_2 ++ ;
 		spd = smr_spd ;
 		spd += pl_w->atck_level ;
+		if( gu_med( pl_w ) && ( pl_w->pl_sp_type == pl02_sp_smr || pl_w->pl_sp_type == pl02_sp_jsmr ) ) spd = &smr_med_spd ;	/* mediums mod */
 		pl_w->spd.x = spd->spd_x ;
 		pl_w->acc.x = spd->acc_x ;
 		pl_w->spd.y = spd->spd_y ;
@@ -1412,6 +1512,7 @@ static void jsmr_jump( PLAYER_WORK *pl_w )
 		pl_w->pos.y += pl_w->spd.y ;
 		pl_w->spd.y += pl_w->acc.y ;
 		pl_char_move( pl_w ) ;
+		smr_med_time( pl_w ) ;
 	} else {
 		if( pl_char_move( pl_w ) < 0 ){
 			pl_jump_ret( pl_w ) ;
@@ -2129,14 +2230,14 @@ static PLAYER_WORK *nml_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || gu_med_btn( pl_w ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 0 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 ){
+	if( pl_w->atck_pk == 1 && ( pl_w->atck_level == 1 || gu_med_btn( pl_w ) ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 1 ;
 			return em ;
@@ -2158,14 +2259,14 @@ static PLAYER_WORK *jump_catch_ck( PLAYER_WORK *pl_w )
 	PLAYER_WORK *em ;
 
 	if( !( pl_w->dir = ( pl_w->atck_lever & ( KEY_DOWN | KEY_FORWARD | KEY_BACK ) ) >> 10 ) ) return 0 ;
-	if( pl_w->atck_pk == 0 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 0 && ( pl_w->atck_level == 1 || gu_med_btn( pl_w ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 2 ;
 			return em ;
 		}
 		return 0 ;
 	}
-	if( pl_w->atck_pk == 1 && pl_w->atck_level == 1 && pl_w->pos.y > DOT_Y( 64.0f ) ){
+	if( pl_w->atck_pk == 1 && ( pl_w->atck_level == 1 || gu_med_btn( pl_w ) ) && pl_w->pos.y > DOT_Y( 64.0f ) ){
 		if( ( em = pl_catch_ck( pl_w ) ) ){
 			pl_w->catch_no = 3 ;
 			return em ;
@@ -2516,14 +2617,17 @@ void	pl02_sp_assist( PLAYER_WORK *pl_w )
 	case 0:
 		pl_w->pl_sp_type = pl02_sp_smr ;
 		pl_w->atck_level = 1 ;
+		gu_partner_med( pl_w, 1 ) ;	/* mediums mod */
 		break ;
 	case 1:
 		pl_w->pl_sp_type = pl02_sp_sonic ;
 		pl_w->atck_level = 1 ;
+		gu_partner_med( pl_w, 1 ) ;	/* mediums mod */
 		break ;
 	case 2:
-		pl_w->pl_sp_type = pl02_sp_sonic ;
+		pl_w->pl_sp_type = mod_ultimate( PL_GUILE ) ? pl02_sp_sweep : pl02_sp_sonic ;	/* mediums mod */
 		pl_w->atck_level = 1 ;
+		gu_partner_med( pl_w, 0 ) ;	/* mediums mod */
 		break ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;
@@ -2538,14 +2642,17 @@ void	pl02_sp_zero( PLAYER_WORK *pl_w )
 	case 0:
 		pl_w->pl_sp_type = pl02_sp_smr ;
 		pl_w->atck_level = 1 ;
+		gu_partner_med( pl_w, 1 ) ;	/* mediums mod */
 		break ;
 	case 1:
 		pl_w->pl_sp_type = pl02_sp_sonic ;
 		pl_w->atck_level = 1 ;
+		gu_partner_med( pl_w, 1 ) ;	/* mediums mod */
 		break ;
 	case 2:
-		pl_w->pl_sp_type = pl02_sp_smr ;
+		pl_w->pl_sp_type = mod_ultimate( PL_GUILE ) ? pl02_sp_sweep : pl02_sp_smr ;	/* mediums mod */
 		pl_w->atck_level = 1 ;
+		gu_partner_med( pl_w, 1 ) ;	/* mediums mod */
 		break ;
 	}
 	act_st_set( pl_w, N_SPECIAL ) ;

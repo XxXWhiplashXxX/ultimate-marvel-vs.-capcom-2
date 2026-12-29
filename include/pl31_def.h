@@ -20,6 +20,10 @@
 #define	pl31_sp_hmetamor		12	/* Hyper Metamorphose: the gamma type's team hyper, the glow ending in a dash */
 #define	pl31_sp_stampede		13	/* Stampede Sword (hyper, and the alpha and beta types' team hyper) */
 
+/* mediums mod */
+#define	pl31_sp_switch		14	/* Switch: she and the opponent change places */
+#define	pl31_sp_invis		15	/* Invisibility Dance (hyper) */
+
 /* atck_no: the character's own records in the hit table, after the common ATCK_ ones */
 #define	pl31_at_jdown_mp	0x12	/* Air medium punch with down */
 #define	pl31_at_jdown_hp	0x13	/* Air heavy punch with down */
@@ -52,7 +56,14 @@ typedef struct PL31_LOCAL_W {
 	Uint8	col_timer;		/* frames to the glow's next colour */
 	Uint8	glow_col;		/* the glow's colour */
 	Sint8	maxspeed_flag;		/* set during Maximum Speed */
+	Uint8	ring;			/* mediums mod: the swords' new ways: 1 up-forward, 2 down-forward, 3 Sword Blast */
+	Uint8	invis;			/* mediums mod: set while invisible */
+	Sint16	invis_timer;		/* mediums mod: frames of it left */
+	Uint8	fell;			/* mediums mod: Fast Fall used since she left the ground */
 } PL31_LOCAL_W;
 #define PL31_LW( pl )	( ( PL31_LOCAL_W * )( pl )->tlocal )
+
+/* mediums mod: not drawn while Invisibility Dance lasts, unless hit, thrown or out of her own moves */
+#define MOD_INVIS( w )	( ( w )->load_type == 0x31 && PL31_LW( w )->invis && !( w )->routine_1 )
 
 #endif

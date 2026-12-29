@@ -59,6 +59,8 @@ typedef struct PL12_LOCAL_W {
 	Sint16	hyper_timer;	/* counts down while the hyper combos are free (shl12_00 starts it) */
 	Sint16	weak_flag;		/* a light or medium attack began the string */
 	Sint16	flash_flag;		/* the body flashes */
+	Sint16	var_shiden;		/* mediums mod: the Shiden asked for is the new light one */
+	Sint16	var_guren;		/* mediums mod: the Guren asked for is the medium one */
 } PL12_LOCAL_W;
 
 #endif
