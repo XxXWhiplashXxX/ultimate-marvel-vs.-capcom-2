@@ -58,6 +58,15 @@ static SOUND sounds[] = {
     { 0x16d, 3, EXTRA_COTA, 4500 }, /* Iceman's Ice Beam, of X-Men: Children of the Atom */
     { 0x1ca, 3, EXTRA_COTA, 11000 }, /* and Spiral's "Switch!" */
     { 0x171, 3, EXTRA_COTA, 7000 },  /* and the warp of it */
+    { 0x17d, 2, EXTRA_COTA, 8000 },  /* Sentinel's missiles: launch, */
+    { 0x17e, 2, EXTRA_COTA, 8000 },  /* blow-up, */
+    { 0x18a, 3, EXTRA_COTA, 9000 },  /* crouching HP's big missile */
+    { 0x178, 2, EXTRA_COTA, 6000 },  /* his steam, */
+    { 0x17b, 2, EXTRA_COTA, 9000 },  /* Build 16: his grab, s.MK's launch, the HP grab's aim and air down + HK (asked for since Build 14 but never made), */
+    { 0x17c, 2, EXTRA_COTA, 8000 },  /* the servo of his getting up and crouching, */
+    { 0x179, 2, EXTRA_COTA, 8000 },  /* the jets of air down + MP's dive, */
+    { 0x18e, 3, EXTRA_COTA, 8000 },  /* air down + HP's drop */
+    { 0x1e4, 4, EXTRA_COTA, 11000 }, /* and his win voice */
     { 0x291, 3, EXTRA_VSAV, 11000 }, /* Felicia's, of Vampire Savior: the hiss of Hissing Charge */
     { 0x112, 3, EXTRA_VSAV, 9000 },  /* and Toy Touch's */
 };
@@ -270,6 +279,11 @@ void mvc1_snd_req(int no) {
     int i;
     if (!snd_enabled() || !snd_heard_new(REQUEST | (uint32_t)no)) {
         return;
+    }
+    if (getenv("MVC2_SNDLOG") != NULL) {    /* the requests, in the log, as snd_nl.c's */
+        for (i = 0; i < SOUNDS && sounds[i].code != no; i++) {
+        }
+        host_log("sound: extra 0x%x%s", no, i == SOUNDS ? " (none made)" : sounds[i].length ? "" : " (empty)");
     }
     for (i = 0; i < SOUNDS; i++) {
         if (sounds[i].code == no) {

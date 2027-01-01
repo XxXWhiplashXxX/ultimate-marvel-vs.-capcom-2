@@ -593,6 +593,7 @@ const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
     { 66, "pre_round_movement", "PRE-ROUND MOVES" },     /* vs_sys.h's MOD_PRE_MOVE */
     { 65, "super_jump_options", "SUPER JUMP OPTS" },    /* pl_main.c's MOD_SUPER_JUMP */
     { 67, "power_up_fix", "POWER UP FIX" },    /* s_pl29.c's MOD_JUG_PW_FIX */
+    { 68, "no_duplicates", "NO DUPLICATES" },  /* select.c's MOD_NO_DUP: on, no character picked twice; off, as the game was */
     { 0x1b, "ultimate_chun_li", "CHUN-LI" },
     { 0x07, "ultimate_wolverine", "WOLVERINE" },
     { 0x39, "ultimate_bone_claw", "BONE CLAW" },
@@ -631,6 +632,7 @@ const struct ULT_CHAR ultimate_chars[ULT_CHARS] = {
     { 0x24, "ultimate_cammy", "CAMMY" },
     { 0x36, "ultimate_thanos", "THANOS" },
     { 0x32, "ultimate_colossus", "COLOSSUS" },
+    { 0x34, "ultimate_sentinel", "SENTINEL" },
     { 0x09, "ultimate_iceman", "ICEMAN" },
     { 0x02, "ultimate_guile", "GUILE" },
     { 0x2f, "ultimate_silver_samurai", "SILVER SAMURAI" },
@@ -726,6 +728,89 @@ static int recovery_saved(void) {
     return strcmp(v, "off") == 0 ? 0 : strcmp(v, "easy") == 0 ? 1 : 2;
 }
 
+/* mediums mod: the rebuilds that take something from another game's set (the required zips). Without all of a
+   character's, its switch is greyed out on F1's ULTIMATE (NEEDS ...) and it plays MvC2's own; in netplay a rebuild is
+   played only if both sides have its zips (net_play.c sends this side's ultimate_ok_local in the ready). ok: a check
+   more than the zip's files being there, or NULL */
+int sfa3_cota_ok(void);     /* sfa3_spr.c */
+static const struct {
+    uint8_t type, zips;
+    int (*ok)(void);
+} ultimate_needs[] = {
+    { 0x03, 1 << EXTRA_MVC1, NULL },      /* Morrigan: Eternal Slumber's piano and voice */
+    { 0x00, 1 << EXTRA_SFA3, NULL },      /* Ryu: the elbow */
+    { 0x01, 1 << EXTRA_SFA3, NULL },      /* Zangief */
+    { 0x1b, 1 << EXTRA_SFA3, NULL },      /* Chun-Li: the flip kick, Spinning Bird Kick and its shout */
+    { 0x21, 1 << EXTRA_SFA3, NULL },      /* Charlie: the knee */
+    { 0x22, 1 << EXTRA_SFA3, NULL },      /* Sakura: Sakura Otoshi */
+    { 0x25, 1 << EXTRA_SFA3, NULL },      /* Dhalsim: Yoga Stream's fire and shouts */
+    { 0x26, 1 << EXTRA_SFA3, NULL },      /* M. Bison: the psycho waves and auras */
+    { 0x27, 1 << EXTRA_SFA3, NULL },      /* Ken: the step kick */
+    { 0x1e, 1 << EXTRA_MSHVSF, NULL },    /* Akuma: the older dive kick */
+    { 0x35, 1 << EXTRA_MSHVSF, NULL },    /* Blackheart: Mephisto's grab, Inferno's fire and lightning */
+    { 0x29, 1 << EXTRA_XMVSF, NULL },     /* Juggernaut: the grab's hand and cracks */
+    { 0x36, 1 << EXTRA_MSH, NULL },       /* Thanos: the rocks, fire and Time Gem */
+    { 0x09, 1 << EXTRA_COTA, NULL },      /* Iceman: the Ice Beam's sound */
+    { 0x31, 1 << EXTRA_COTA, NULL },      /* Spiral: Switch's sounds */
+    { 0x34, 1 << EXTRA_COTA, sfa3_cota_ok },  /* Sentinel: his drawings */
+    { 0x20, 1 << EXTRA_VSAV, NULL },      /* Felicia: Toy Touch, the head ride, Hissing Charge */
+};
+static const char* const extra_zip_name[EXTRA_ROMS] = {
+    "MVSC.ZIP", "SFA3.ZIP", "MSHVSF.ZIP", "XMVSF.ZIP", "MSH.ZIP", "XMCOTA.ZIP", "VSAV.ZIP",
+};
+static int zips_known;
+static unsigned zips_have;      /* a bit each EXTRA_ set found */
+static uint64_t ok_local;       /* the rebuilds this side can play: every bit but those whose zips are missing */
+
+/* looked again at each game's start, so a zip added since counts */
+static void ultimate_needs_look(void) {
+    unsigned i;
+    zips_have = 0;
+    for (i = 0; i < EXTRA_ROMS; i++) {
+        NAOMI_ZIP* z = extra_rom_open((int)i);
+        if (z != NULL) {
+            naomi_zip_close(z);
+            zips_have |= 1u << i;
+        }
+    }
+    ok_local = ~(uint64_t)0;
+    for (i = 0; i < sizeof ultimate_needs / sizeof ultimate_needs[0]; i++) {
+        if ((zips_have & ultimate_needs[i].zips) != ultimate_needs[i].zips ||
+            (ultimate_needs[i].ok != NULL && !ultimate_needs[i].ok())) {
+            ok_local &= ~((uint64_t)1 << ultimate_needs[i].type);
+        }
+    }
+    zips_known = 1;
+}
+
+uint64_t ultimate_ok_local(void) {
+    if (!zips_known) {
+        ultimate_needs_look();
+    }
+    return ok_local;
+}
+
+/* "NEEDS XMCOTA.ZIP" for a row this side can't play, else NULL */
+const char* ultimate_needs_word(int which) {
+    static char buf[40];
+    int type = ultimate_chars[which].type;
+    unsigned i, k;
+    if (type >= 64 || ultimate_ok_local() >> type & 1) {
+        return NULL;
+    }
+    for (i = 0; i < sizeof ultimate_needs / sizeof ultimate_needs[0]; i++) {
+        if (ultimate_needs[i].type == type) {
+            for (k = 0; k < EXTRA_ROMS; k++) {
+                if (ultimate_needs[i].zips >> k & 1) {
+                    snprintf(buf, sizeof buf, "NEEDS %s", extra_zip_name[k]);
+                    return buf;
+                }
+            }
+        }
+    }
+    return "NEEDS A ZIP";
+}
+
 /* a row's value as F1 shows it */
 const char* ultimate_word(int which) {
     if (which == ULT_RECOVERY) {
@@ -787,7 +872,7 @@ void ultimate_turn(int which, int step) {
     } else {
         config_set(ultimate_chars[which].key, ultimate_on(which) ? "off" : "on");
     }
-    host_ultimate = config_ultimate();
+    host_ultimate = config_ultimate() & ultimate_ok_local();
     host_ultimate_more = config_ultimate_more();
 }
 
@@ -823,10 +908,14 @@ int start_game(void) {
         host_freeplay = getenv("MVC2_FRAMES") == NULL && config_get("freeplay") != NULL &&
                         strcmp(config_get("freeplay"), "on") == 0;
     }
-    host_ultimate = config_ultimate();
+    ultimate_needs_look();      /* mediums mod: the required zips, again */
+    host_ultimate = config_ultimate() & ultimate_ok_local();
     host_ultimate_more = config_ultimate_more();
 #ifdef MVC2_NETPLAY
     net_settings(&host_unlock, &host_freeplay, &host_country, &host_ultimate, &host_ultimate_more);
+    if (net_play()) {
+        host_ultimate &= net_ultimate_ok();     /* mediums mod: only what both sides have the zips for */
+    }
 #endif
 #ifdef MVC2_ARCADE
     if (mode == ARCADE) {

@@ -118,6 +118,7 @@ static int src_of(int no) {
 static uint16_t* made[SPRITES];     /* a count of parts, then x, y, palette and cell of each */
 static uint8_t* cells;
 static int cell_count, cell_room;
+static int cell_base = CELL_TOP;    /* Build 16: the first number cell_make gives; Sentinel's drawings (cota_load) have their own */
 static int16_t aura[4][3][AURA_H / SIDE][AURA_ALL / SIDE];     /* the big aura's cells, from CELL_TOP; -1 for none */
 static int state;                   /* 0 not tried, 1 from the ROM, 2 this game's own */
 static uint32_t prg_top = PRG_TOP; /* where prg is from in its game */
@@ -204,6 +205,9 @@ static int cell_make(const uint8_t* pic, int w, int h, int left, int top, int pa
     if (!some) {
         return -1;
     }
+    if (cell_count >= 0x10000 - cell_base) {
+        return -1;      /* mediums mod: no cell numbers left (a sprite's parts are 16 bits) */
+    }
     if (cell_count == cell_room) {
         uint8_t* more = realloc(cells, (size_t)(cell_room + 256) * CELL_SIZE);
         if (more == NULL) {
@@ -221,7 +225,7 @@ static int cell_make(const uint8_t* pic, int w, int h, int left, int top, int pa
         }
         *to++ = tex[i];
     }
-    return CELL_TOP + cell_count++;
+    return cell_base + cell_count++;
 }
 
 int sfa3_room(int no);
@@ -512,9 +516,13 @@ static int vsf_state;               /* as state; 2 for none */
 
 static void vsf_put(uint32_t at, uint8_t* pic, int x0, int y0, int w, int h);
 
+static int vsf_cota;                /* X-Men: Children of the Atom's records: the count first, then the kind */
+static int vsf_sen;                 /* Sentinel's (cota_load): flipped pieces take their tiles in a row, as MAME's cps2 and the data viewer */
+static int vsf_fy;                  /* Sentinel's: 0x8000 | pivot, the whole drawing upside down about it (COTA 013A64/013A70) */
+
 static void vsf_put(uint32_t at, uint8_t* pic, int x0, int y0, int w, int h) {
-    int one = be16(at) == 0;        /* the one kind has the same attribute for all its pieces */
-    int n = one ? be16(at + 2) : be16(at + 4) + 1, x = 0, y = 0, i, tx, ty, bytes;
+    int one = be16(vsf_cota ? at + 2 : at) == 0;    /* the one kind has the same attribute for all its pieces */
+    int n = one ? be16(vsf_cota ? at : at + 2) : be16(at + 4) + 1, x = 0, y = 0, i, tx, ty, bytes;
     uint32_t pos = be32(at + 6);
     int left[200], top[200];
     if (n < 1 || n > 200) {
@@ -536,20 +544,27 @@ static void vsf_put(uint32_t at, uint8_t* pic, int x0, int y0, int w, int h) {
         left[i] = x;
         top[i] = y;
     }
-    for (i = n - 1; i >= 0; i--) {
+    /* the last piece is drawn first (on the bottom); Sentinel's (vsf_sen): the other way, the last on top, as the COTA
+       recomp's screen shows (Build 12: idle frames 24EC8A / 24EF28 / 24F0FC, 3475 / 2890 / 3712 overlapping pixels agree) */
+    for (int k = 0; k < n; k++) {
+        i = vsf_sen ? k : n - 1 - k;
         int code = be16(at + 10 + (one ? 2 : 4) * (uint32_t)i) & 0xffff;
         int attr = be16(one ? at + 4 : at + 12 + 4 * (uint32_t)i) & 0xffff;
         int nx = (attr >> 8 & 15) + 1, ny = (attr >> 12) + 1, line = (attr & 0x1f) - 12;
         for (ty = 0; ty < ny * 16; ty++) {
             for (tx = 0; tx < nx * 16; tx++) {
-                int tile = (code & ~15) + ((code + (tx >> 4)) & 15) + 16 * (ty >> 4), bit = 7 - (tx & 7), v;
+                int tile = (vsf_sen && (attr & 0x60)) ? code + (tx >> 4) + 16 * (ty >> 4) : (code & ~15) + ((code + (tx >> 4)) & 15) + 16 * (ty >> 4), bit = 7 - (tx & 7), v;
                 const uint8_t* t = gfx_now + (uint32_t)(tile & 0xffff) * 128 + (ty & 15) * 8 + ((tx & 8) ? 4 : 0);
                 v = (t[0] >> bit & 1) | (t[1] >> bit & 1) << 1 | (t[2] >> bit & 1) << 2 | (t[3] >> bit & 1) << 3;
                 if (v == CLEAR) {
                     continue;
                 }
                 x = left[i] + (attr & 0x20 ? nx * 16 - 1 - tx : tx) - x0;
-                y = top[i] + (attr & 0x40 ? ny * 16 - 1 - ty : ty) - y0;
+                y = top[i] + (attr & 0x40 ? ny * 16 - 1 - ty : ty);
+                if (vsf_fy) {
+                    y = -(vsf_fy & 0xfff) - 1 - y;
+                }
+                y -= y0;
                 if (x >= 0 && x < w && y >= 0 && y < h) {
                     pic[y * w + x] = (uint8_t)((line & 15) << 4 | v);
                 }
@@ -990,9 +1005,132 @@ void* art_sprite(int no, const uint8_t* spr_adrs, const uint8_t* cell_adrs) {
     return art_made[i] != NULL ? art_made[i] : none;
 }
 
+/* Sentinel's drawings of X-Men: Children of the Atom that this game left out (mod_moves.c's sen_set), from xmcota.zip:
+   its program (eight parts, all of it) for the records, and the first half of its first four graphics ROMs. Its palette
+   lines 12 to 15 are this game's 0 to 3 of his. Without the zip, this game's nearest drawing; the tiles kept are the same
+   either way, so netplay's two sides draw alike */
+#define COTA_TOP 0x7600
+#include "cota_sen.h"
+static uint16_t* cota_made[COTA_SEN_SPRITES];
+static int cota_state;
+/* Build 16: Sentinel's cells, numbered from 0 in a list of their own (sfa3_cota_cell): his 593 drawings make some 16,600
+   cells, more than the 16,384 numbers from CELL_TOP that every other game's drawings and the custom art share, which
+   they had used up at start-up (sfa3_cota_ok), so the others' drawings came out empty */
+static uint8_t* cota_cells;
+static int cota_cell_count, cota_cell_room;
+
+static int cota_load(void) {
+    static const char* const parts[4] = { "xmn.13m", "xmn.15m", "xmn.17m", "xmn.19m" };
+    static const char* const code_parts[8] = { "xmne.03f", "xmne.04f", "xmne.05b", "xmn.06a", "xmn.07a", "xmn.08a", "xmn.09a", "xmne.10b" };
+    NAOMI_ZIP* z = extra_rom_open(EXTRA_COTA);
+    uint8_t *code, *rom, *all, *pic = NULL;
+    int i, ok = 0, most = 0;
+    if (z == NULL) {
+        return 0;
+    }
+    for (i = 0; i < COTA_SEN_SPRITES; i++) {
+        most = cota_sen_src[i].w * cota_sen_src[i].h > most ? cota_sen_src[i].w * cota_sen_src[i].h : most;
+    }
+    code = malloc(PRG_PART * 8);
+    rom = malloc(GFX_SIZE);
+    all = malloc(GFX_BANK * 4);
+    pic = malloc((size_t)most);
+    if (code != NULL && rom != NULL && all != NULL && pic != NULL) {
+        ok = 1;
+        for (i = 0; i < 8 && ok; i++) {
+            ok = naomi_zip_read(z, code_parts[i], code + PRG_PART * i, PRG_PART, NULL);
+        }
+    }
+    {   /* his own cells (a new try starts them again) */
+        free(cota_cells);
+        cota_cells = NULL;
+        cota_cell_count = cota_cell_room = 0;
+    }
+    uint8_t* keep_cells = cells;
+    int keep_count = cell_count, keep_room = cell_room;
+    cells = NULL;
+    cell_count = cell_room = 0;
+    cell_base = 0;
+    if (ok) {
+        swap_bytes(code, PRG_PART * 8);
+        prg = code;
+        prg_top = 0;
+        prg_size = PRG_PART * 8;
+        ok = gfx_read(z, parts, 0, rom, all);
+        gfx_now = all;
+        vsf_cota = 1;
+        if (ok) {   /* the program the records were taken from (a record's type 4 is drawn as the others, so isn't a test) */
+            uint32_t sum = 0;
+            for (i = 0; i < COTA_SEN_SPRITES; i++) {
+                int k;
+                for (k = 0; k < 10; k += 2) {
+                    sum += (uint32_t)(be16(cota_sen_src[i].at + (uint32_t)k) & 0xffff);
+                }
+            }
+            ok = sum == COTA_SEN_SUM;
+            if (!ok) {
+                host_log("xmcota.zip: Sentinel's records differ (%08x)", (unsigned)sum);
+            }
+        }
+        for (i = 0; i < COTA_SEN_SPRITES && ok; i++) {
+            const uint32_t at = cota_sen_src[i].at;
+            int w = cota_sen_src[i].w, h = cota_sen_src[i].h;
+            {
+                memset(pic, 0xff, (size_t)w * h);
+                vsf_sen = 1;
+                vsf_fy = cota_sen_src[i].fy;
+                vsf_put(at, pic, cota_sen_src[i].x, cota_sen_src[i].y, w, h);
+                vsf_sen = vsf_fy = 0;
+                ok = (cota_made[i] = parts_make(pic, cota_sen_src[i].x, cota_sen_src[i].y, w, h, 0, 4)) != NULL;
+                if (ok && cota_made[i][0] > cota_sen_src[i].room) {
+                    host_log("xmcota.zip: Sentinel's drawing %d has %d tiles", i, cota_made[i][0]);
+                }
+            }
+        }
+    }
+    cota_cells = cells;
+    cota_cell_count = cell_count;
+    cota_cell_room = cell_room;
+    cells = keep_cells;
+    cell_count = keep_count;
+    cell_room = keep_room;
+    cell_base = CELL_TOP;
+    if (!ok) {
+        for (i = 0; i < COTA_SEN_SPRITES; i++) {
+            free(cota_made[i]);
+            cota_made[i] = NULL;
+        }
+        free(cota_cells);
+        cota_cells = NULL;
+        cota_cell_count = cota_cell_room = 0;
+    }
+    free(code);
+    free(rom);
+    free(all);
+    free(pic);
+    prg = gfx_now = NULL;
+    prg_top = PRG_TOP;
+    prg_size = PRG_SIZE;
+    vsf_cota = 0;
+    naomi_zip_close(z);
+    host_log(ok ? "xmcota.zip: Sentinel's drawings of X-Men: Children of the Atom" : "xmcota.zip: not the set the mod knows");
+    return ok;
+}
+
 /* from sprite.c: the parts of the sprite no, of a player whose own are at spr_adrs; NULL if it isn't one of these */
 void* sfa3_sprite(int no, void* spr_adrs) {
     static uint16_t none[1];
+    if (no >= COTA_TOP && no < COTA_TOP + COTA_SEN_SPRITES) {
+        no -= COTA_TOP;
+        if (cota_state == 0) {
+            cota_state = cota_load() ? 1 : 2;
+        }
+        if (cota_state == 1) return (void*)cota_made[no];
+        if (cota_sen_src[no].own == 0x7fff || cota_sen_src[no].own & OWN_SET) {
+            return (void*)none;     /* an effect's: drawn out of its own set (sfa3_own_set) or not at all */
+        }
+        return (uint8_t*)spr_adrs + ((const int32_t*)spr_adrs)[cota_sen_src[no].own];
+    }
     if (no >= VSV_TOP && no < VSV_TOP + VSV_SPRITES) {
         if (vsv_state == 0) {
             vsv_state = vsv_load() ? 1 : 2;
@@ -1046,13 +1184,33 @@ void* sfa3_sprite(int no, void* spr_adrs) {
 }
 
 /* the game's own drawing out of its loaded set to show in place of the sprite no; 0 for none */
+/* whether Sentinel's drawings can be made: the whole of xmcota.zip's parts read (start.c's ultimate_needs) */
+int sfa3_cota_ok(void) {
+    if (cota_state != 1) {  /* tried again at each look (a game's start), so a zip put in meanwhile counts */
+        cota_state = cota_load() ? 1 : 2;
+    }
+    return cota_state == 1;
+}
+
 int sfa3_own_set(int no) {
     int own;
+    if (no >= COTA_TOP && no < COTA_TOP + COTA_SEN_SPRITES) {   /* Sentinel's effects without the zip */
+        own = cota_sen_src[no - COTA_TOP].own;
+        return cota_state == 2 && own != 0x7fff && own & OWN_SET ? own : 0;
+    }
     if (no < INF_TOP || no >= INF_TOP + INF_SPRITES || vsf_state != 2) {
         return 0;
     }
     own = inf_src[no - INF_TOP].own;
     return own & OWN_SET ? own : 0;
+}
+
+/* Build 16: a cell of the sprite spr's, when it is one of Sentinel's made drawings (their own list); NULL otherwise */
+void* sfa3_cota_cell(int spr, int no) {
+    if (spr < COTA_TOP || spr >= COTA_TOP + COTA_SEN_SPRITES || cota_state != 1) {
+        return NULL;
+    }
+    return no >= 0 && no < cota_cell_count ? cota_cells + (size_t)no * CELL_SIZE : NULL;
 }
 
 /* and one of their cells; NULL if it's the game's */
@@ -1076,6 +1234,9 @@ void* sfa3_buff(void) {
 
 /* the waves', the Psycho Crusher's and the big aura's: at least what either way of drawing them takes */
 int sfa3_room(int no) {
+    if (no >= COTA_TOP) {           /* Sentinel's */
+        return no < COTA_TOP + COTA_SEN_SPRITES ? cota_sen_src[no - COTA_TOP].room : 0;
+    }
     if (no >= 0x7500) {             /* Felicia's (VSV_TOP) */
         return 96;
     }

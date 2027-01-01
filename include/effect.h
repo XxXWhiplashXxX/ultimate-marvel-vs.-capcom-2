@@ -503,6 +503,7 @@ extern PLAYER_WORK *shl34_01_set( PLAYER_WORK *pl_w, Uint8 no );
 extern PLAYER_WORK *shl34_02_set( PLAYER_WORK *pl_w );
 extern PLAYER_WORK *shl34_03_set( PLAYER_WORK *pl_w, Uint8 no );
 extern PLAYER_WORK *shl34_04_set( PLAYER_WORK *pl_w );
+extern PLAYER_WORK *shl34_05_set( PLAYER_WORK *pl_w, Uint8 no, Uint8 sub, Float x, Float y );	/* mediums mod: Sentinel's COTA missiles, grenades, smoke and steam */
 
 extern PLAYER_WORK *pls35_00_set( PLAYER_WORK *pl_w, Uint8 no );
 extern PLAYER_WORK *pls35_01_set( PLAYER_WORK *pl_w );

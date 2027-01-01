@@ -39,6 +39,18 @@
 #define	pl34_at_hforce		0x39	/* Hyper Sentinel Force (sp_hforce): him and the drones (shl34_01 type 2) */
 #define	pl34_at_hdrive		0x3a	/* Hard Drive's rush hits (sp_hdrive) */
 #define	pl34_at_hdrive_end	0x3b	/* Hard Drive's last blow at the end of the rush */
+#define	PL34_AT_DIVE_MP		0x17	/* mediums mod: the air dive on down + MP, of X-Men: Children of the Atom (mod_moves.c's sen_set) */
+#define	PL34_AT_DIVE_HP		0x18	/* mediums mod: and the drop on down + HP */
+#define	PL34_AT_MISSILE_HP	0x19	/* mediums mod: crouching HP's missile, of X-Men: Children of the Atom (shl34_05) */
+#define	PL34_AT_GRENADE		0x1a	/* mediums mod: standing MK's grenades (shl34_05) */
+#define	PL34_AT_ROCKET_M	0x1b	/* mediums mod: the medium Rocket Punch's fist on the ground (QCF + MP, COTA's straight one) */
+#define	PL34_AT_THROW_M		0x1d	/* mediums mod: COTA's MP throw (s_pl34.c's sen_throw), this game's throw's damage */
+#define	PL34_AT_JROCKET_M	0x1c
+#define	PL34_AT_JMK_CMD		0x1e	/* mediums mod: COTA's air up, down, forward or back + MK (its rows 0x32 to 0x34): j.MK's row, 0.6 of COTA's 18 */
+#define	PL34_AT_JHK_D		0x1f	/* mediums mod: COTA's air down + HK (its row 0x0f): j.HK's row, 0.6 of COTA's 24 */
+#define	PL34_AT_SLP_2		0x24	/* mediums mod (Build 16, the user's call): standing LP's second hit, as this game's standing MP's (its row, half the damage) */
+#define	PL34_AT_CLP_2		0x25	/* mediums mod (Build 22, the user's call): crouching LP's second hit, as standing LP's (its row, half the damage) */
+#define	PL34_AT_JHK_D2		0x23	/* mediums mod: and its hits again every 4 frames (COTA's row 0x15): 0.6 of COTA's 16 */	/* mediums mod: and in the air */
 
 /* the character's own work, in tlocal */
 typedef struct PL34_LOCAL_W {
@@ -57,7 +69,7 @@ typedef struct PL34_LOCAL_W {
 	Uint8	unk_0e;
 	Uint8	unk_0f;
 	Uint8	kick_timer;		/* frames the heavy kick's effect lasts */
-	Uint8	unk_11;
+	Uint8	unk_11;		/* mediums mod: the Rocket Punch, ULTIMATE's: 1 the medium, 2 the heavy at COTA's heavy angle */
 	CHAR_NO	kick_char;		/* the animation kick_timer belongs to */
 } PL34_LOCAL_W;
 

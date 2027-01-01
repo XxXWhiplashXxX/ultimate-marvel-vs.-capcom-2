@@ -2246,6 +2246,10 @@ static void solo_hyper_ck( PLAYER_WORK *pl_w )
 {
 	if( pl_w->routine_1 != PL_NORM ) return ;
 	if( vs_sys_work.hyper_cnt[pl_w->pl_no] >= 3 ) return ;
+	/* only a button pressed after this hyper combo began: the press that started it (Sentinel's Hard Drive and Plasma
+	   Storm are both down, down-forward, forward + 2 punches) was still in the command work, so an air Hard Drive
+	   started a Plasma Storm on landing by itself */
+	if( !( pl_w->pl_sw_new & ~pl_w->pl_sw_old & KEY_NML ) ) return ;
 	{	/* asked as a waiting partner would be: standing, free to start one */
 		Uint8 act = pl_w->act_st, r1 = pl_w->routine_1, stance = pl_w->pl_stance ;
 		Uint8 sp = pl_w->sp_ng_timer, ng = pl_w->atck_ng_timer ;

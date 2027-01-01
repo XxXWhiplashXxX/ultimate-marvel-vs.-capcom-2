@@ -1692,13 +1692,13 @@ static const struct {
     const char* game;
     const char* gives;
 } extras[EXTRA_ROMS] = {
-    { "mvsc.zip", "the first Marvel vs. Capcom", "the piano and voice of Morrigan's Eternal Slumber" },
-    { "sfa3.zip", "Street Fighter Alpha 3", "M. Bison's waves, and Alpha 3 moves for Ryu, Ken, Chun-Li and Sakura" },
-    { "mshvsf.zip", "Marvel Super Heroes vs. Street Fighter", "Mephisto's head for Blackheart's grab, and Akuma's older dive kick" },
-    { "xmvsf.zip", "X-Men vs. Street Fighter", "the open hand and the cracks in the ground of Juggernaut's grab" },
-    { "msh.zip", "Marvel Super Heroes", "the rocks, fire and Time Gem of Thanos's moves that this game left out" },
-    { "xmcota.zip", "X-Men: Children of the Atom", "the sound of Iceman's Ice Beam, and Spiral's sounds for Switch" },
-    { "vsav.zip", "Vampire Savior", "Felicia's Toy Touch, head ride and Hissing Charge" },
+    { "mvsc.zip", "the first Marvel vs. Capcom", "the new Morrigan" },
+    { "sfa3.zip", "Street Fighter Alpha 3", "the new Ryu, Ken, Chun-Li, Sakura, Charlie, Zangief, Dhalsim and M. Bison" },
+    { "mshvsf.zip", "Marvel Super Heroes vs. Street Fighter", "the new Blackheart and Akuma" },
+    { "xmvsf.zip", "X-Men vs. Street Fighter", "the new Juggernaut" },
+    { "msh.zip", "Marvel Super Heroes", "the new Thanos" },
+    { "xmcota.zip", "X-Men: Children of the Atom", "the new Sentinel, Iceman and Spiral" },
+    { "vsav.zip", "Vampire Savior", "the new Felicia" },
 };
 
 static SDL_AtomicInt picked;    /* 0 the file window is open, 1 a file, 2 none, 3 no file window */
@@ -1808,7 +1808,7 @@ static int ask_extra_roms(void) {
                                        2, buttons, NULL };
             int chosen = 0, got;
             snprintf(text, sizeof text,
-                     "%sDo you have %s (%s)?\n\nIt is optional. The mod takes %s from it, which MvC2 doesn't have. "
+                     "%sDo you have %s (%s)?\n\nIt is needed for %s (F1 > ULTIMATE > CHARACTERS); without it they play as in MvC2. "
                      "The game copies it into its roms folder.\n\nThis is only asked once. You can also put the file "
                      "in the roms folder yourself at any time.",
                      wrong, extras[which].file, extras[which].game, extras[which].gives);

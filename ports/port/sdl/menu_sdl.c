@@ -98,6 +98,9 @@ static int netting(void) {
 /* rows that can't be chosen now: the region and the test menu are the arcade's, the rate netplay's, and the characters
    the host's while netplay lasts */
 static int row_off(int a) {
+    if (a >= ROW_CHARS && ultimate_needs_word(a - ROW_CHARS) != NULL) {
+        return 1;   /* mediums mod: its zip is missing */
+    }
     return a == ROW_RATE || a >= ROW_CHARS ? netting() : (a == ROW_REGION || a == ROW_TEST) && !arcade();
 }
 
@@ -410,6 +413,9 @@ static const char* rate_name(void) {
 /* mediums mod: an ULTIMATE row's value in netplay, the host's */
 static const char* host_word(int which) {
     static char buf[32];
+    if (ultimate_needs_word(which) != NULL) {
+        return ultimate_needs_word(which);  /* mediums mod: plays MvC2's own without it */
+    }
     snprintf(buf, sizeof buf, "%-4s (THE HOST'S)", ultimate_playing_word(which));
     return buf;
 }

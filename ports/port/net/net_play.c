@@ -59,17 +59,17 @@
 #include "game_id.h"
 
 #define INPUT_SIZE 4
-#define PROTO 15               /* 15: the mediums mod's second word of switches in the welcome */
+#define PROTO 16               /* 16: the mediums mod's rebuilds each side has the zips for, in the ready and the go */
 #define LATE_MOST 512
 #define HELLO_FIELDS 35       /* then a tag (the room code's key's), and the joining side's public key */
 #define HELLO_BODY 75
 #define HELLO_SIZE 111        /* as long as the welcome, the end zeros */
 #define WELCOME_SIZE 119
 #define WELCOME_MAC 103
-#define READY_SIZE 108
-#define READY_MAC 92
-#define GO_SIZE 38
-#define GO_MAC 22
+#define READY_SIZE 116
+#define READY_MAC 100
+#define GO_SIZE 46
+#define GO_MAC 30
 #define REFUSE_SIZE 14        /* the code and the hello's nonce */
 #define TOKEN_SIZE 8
 #define SEAL_SIZE 32          /* a packet after the start: the token, its number, then the bytes and their MAC */
@@ -161,6 +161,7 @@ static struct {
     uint8_t dc, unlock, freeplay, limited, country;
     uint64_t ultimate;      /* mediums mod: the characters that play their ultimate version */
     uint64_t more;          /* and the switches numbered 64 and up */
+    uint64_t ok;            /* the rebuilds both sides have the zips for (start.c's ultimate_ok_local) */
     int64_t clock;
     uint8_t window, delay;  /* the lower prediction window and the longer delay of the two sides' */
     uint8_t auto_delay;     /* either side's net_delay = auto */
@@ -817,6 +818,7 @@ static void got_ready(const char* from, const unsigned char* p, int n) {
             return;
         }
         keys = kk;
+        shared.ok = ultimate_ok_local() & get64(p + 92);     /* mediums mod */
         shared.limited = t.limited, shared.window = t.window, shared.rate = t.rate, shared.auto_delay = t.auto_delay;
         shared.delay = p[83] > t.delay ? p[83] : t.delay;   /* the joining side's, from the ping */
         if (rate_slack() && shared.delay < 10) {
@@ -836,6 +838,7 @@ static void got_ready(const char* from, const unsigned char* p, int n) {
     memcpy(g + k, token, TOKEN_SIZE), k += TOKEN_SIZE;
     k += put_image(g + k);
     g[k++] = shared.delay;
+    put64(g + k, shared.ok), k += 8;
     mac_put(g, k, keys.mac_hj);
     send_to(peer, g, GO_SIZE);
 }
@@ -913,6 +916,7 @@ static void handle(const GekkoNetResult* r) {
     } else if (p[4] == M_GO && ready && !go && n == GO_SIZE && memcmp(p + 5, token, TOKEN_SIZE) == 0 &&
                mac_ok(p, GO_MAC, keys.mac_hj) && p[21] <= 10 && p[21] >= shared.delay && got_image(p + 13)) {
         shared.delay = p[21];
+        shared.ok = get64(p + 22) & ultimate_ok_local();     /* mediums mod: a subset of this side's, as the host made it */
         go = 1;
     }
 }
@@ -1263,6 +1267,7 @@ int net_start(const NET_FRONT* f) {
         shared.country = (uint8_t)own_country();
         shared.ultimate = config_ultimate();
         shared.more = config_ultimate_more();
+        shared.ok = ultimate_ok_local();
         shared.clock = e != NULL ? (int64_t)strtoll(e, NULL, 10) : (int64_t)time(NULL);
         shared.clock = shared.clock < CLOCK_LO ? CLOCK_LO : shared.clock > CLOCK_HI ? CLOCK_HI : shared.clock;
         snprintf(title, sizeof title, "Marvel vs. Capcom 2: waiting for the other player on port %u", port);
@@ -1357,6 +1362,7 @@ int net_start(const NET_FRONT* f) {
                 memcpy(p + 75, token, TOKEN_SIZE);
                 p[83] = (unsigned char)ping_delay();
                 put_image(p + 84);
+                put64(p + 92, ultimate_ok_local());     /* mediums mod */
                 mac_put(p, READY_MAC, keys.mac_jh);
             }
             send_to(peer, p, ready ? READY_SIZE : HELLO_SIZE);
@@ -1395,6 +1401,10 @@ int net_start(const NET_FRONT* f) {
         front->title(title);
     }
     return 1;
+}
+
+uint64_t net_ultimate_ok(void) {
+    return shared.ok;
 }
 
 void net_settings(int* unlock, int* freeplay, int* country, uint64_t* ultimate, uint64_t* more) {

@@ -24,6 +24,18 @@ MOD OPTIONS: F1 > ULTIMATE
 CHANGES.txt lists everything the mod changes, version by version.
 CHARACTERS turns each changed character's new version on or off. Online, the
 host's choices are used for both players.
+
+OLDER GAMES' ZIPS (put your own in the "roms" folder)
+Some characters' new versions need a zip of an older game. Without it, the
+character's switch is greyed out with NEEDS and the zip's name, and the character
+plays as in MvC2. Online, both players need the zip for the new version.
+  mvsc.zip    Morrigan
+  sfa3.zip    Ryu, Ken, Chun-Li, Sakura, Charlie, Zangief, Dhalsim, M. Bison
+  mshvsf.zip  Blackheart, Akuma
+  xmvsf.zip   Juggernaut
+  msh.zip     Thanos
+  xmcota.zip  Sentinel, Iceman, Spiral
+  vsav.zip    Felicia
 MP AND MK, 2 KICKS JUMP and ASSIST NAMES can each be turned on or off.
 LIGHT, LIGHT picks what a second light does once the first one connects:
   RAPID FIRE - the same light once more, for the characters below (the default).

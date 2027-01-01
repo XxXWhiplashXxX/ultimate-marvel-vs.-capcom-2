@@ -7,8 +7,18 @@ JUMP off in F1 > ULTIMATE. The mod works with both the Dreamcast and arcade vers
 
 **What's new** ([full list of changes](mod/CHANGES.txt))
 
-- **54 characters rebuilt**, everyone but Sentinel and Rogue. They get medium moves, moves and damage from their older
-  games, and some moves from Street Fighter Alpha 3 and Vampire Savior.
+- **55 characters rebuilt**, everyone but Rogue. They get medium moves, moves and damage from their older games, and
+  some moves from Street Fighter Alpha 3 and Vampire Savior.
+- **Sentinel rebuilt from X-Men: Children of the Atom:** COTA's drawings, sounds and effects, with the faster startup
+  and recovery of the two games and the longer active frames. Standing MK is the launcher (with COTA's grenades),
+  standing and crouching MP hold two missiles and fire on release, crouching HP fires a big one, air down + MP and
+  down + HP are COTA's dives, and forward or back + MP is COTA's MP throw. Rocket Punch goes as far as COTA's, with QCF +
+  MP as a new straight medium fist. Standing and crouching LP hit twice like MvC2's standing MP (the fist pops out for the
+  second hit, at once if the first one whiffs), standing HK knocks down, and Sentinel Force points once and holds it. His assists
+  use the launcher kick (beta) and the medium Rocket Punch (gamma). Needs `xmcota.zip`; his switch in F1 > ULTIMATE >
+  CHARACTERS turns it all off.
+- **M. Bison:** Double Knee Press is half circle forward + kick again, as in MvC2.
+- **NO DUPLICATES** switch in F1 > ULTIMATE (on by default): turn it off to pick the same character more than once.
 - **MP and MK buttons**, usable as openers or in chains. The original light, light can be picked in F1 > ULTIMATE.
 - **Tags:** MP+MK brings in partner 1 and HP+HK partner 2, leaving LP+LK for moves.
 - **Team size:** play solo or as a duo by pressing START on character select. Solos get an alpha counter and can
@@ -32,18 +42,23 @@ No game files are included, so use your own copies.
 - Dreamcast: your USA disc image in the `disc` folder.
 - Arcade: `mvsc2.zip` in `roms/mvsc2`.
 
-**Older games (optional):** put these MAME zips in the `roms` folder. Without one, its moves may use stand-in drawings,
-play without sound or leave out part of the effect.
+**Older games (required for some characters):** put these MAME zips in the `roms` folder. A character whose new
+version takes something from one of them needs that zip: without it, its switch in F1 > ULTIMATE > CHARACTERS is greyed
+out with NEEDS and the zip's name, and the character plays as in MvC2. Online, a character's new version is played only
+if both players have its zip (and the host has it on); otherwise both get MvC2's.
 
-| File | Game | Used for |
+| File | Game | Needed by |
 |---|---|---|
-| `mvsc.zip` | Marvel vs. Capcom | the piano and voice of Morrigan's Eternal Slumber |
-| `sfa3.zip` | Street Fighter Alpha 3 | drawings, effects and shouts of the Alpha 3 moves |
-| `mshvsf.zip` | Marvel Super Heroes vs. Street Fighter | Blackheart's Mephisto grab and fire and lightning Inferno, Akuma's dive kick drawings |
-| `xmvsf.zip` | X-Men vs. Street Fighter | the drawings of Juggernaut's grab |
-| `msh.zip` | Marvel Super Heroes | Thanos's rocks, fire and Time Gem |
-| `xmcota.zip` | X-Men: Children of the Atom | Iceman's Ice Beam sound, Spiral's Switch sounds |
-| `vsav.zip` | Vampire Savior | Felicia's new moves |
+| `mvsc.zip` | Marvel vs. Capcom | Morrigan (Eternal Slumber's piano and voice) |
+| `sfa3.zip` | Street Fighter Alpha 3 | Ryu, Ken, Chun-Li, Sakura, Charlie, Zangief, Dhalsim, M. Bison (the Alpha 3 moves' drawings, effects and shouts) |
+| `mshvsf.zip` | Marvel Super Heroes vs. Street Fighter | Blackheart (Mephisto grab, fire and lightning Inferno), Akuma (dive kick drawings) |
+| `xmvsf.zip` | X-Men vs. Street Fighter | Juggernaut (the grab's hand and cracks) |
+| `msh.zip` | Marvel Super Heroes | Thanos (rocks, fire and Time Gem) |
+| `xmcota.zip` | X-Men: Children of the Atom (MAME's main set, Europe 950331) | Sentinel (his drawings and sounds), Iceman (Ice Beam sound), Spiral (Switch sounds) |
+| `vsav.zip` | Vampire Savior | Felicia (Toy Touch, head ride, Hissing Charge) |
+
+**Fixed:** characters drawn from another game's zip (the Alpha 3 moves, Blackheart's Mephisto grab, Tron's and Jill's
+drawings and so on) could show up without those drawings. Sentinel's COTA drawings now have memory of their own.
 
 **Default controller layout:** X = LP, Y = MP, RT = HP, A = LK, B = MK, LT = HK, RB = assist 1, LB = assist 2. You can
 change it in F1 > CONTROLS.

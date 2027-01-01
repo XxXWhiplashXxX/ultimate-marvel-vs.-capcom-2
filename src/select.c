@@ -18,6 +18,8 @@
 #include "light.h"
 #include "message.h"
 #include "select.h"
+extern int mod_ultimate( int type ) ;	/* the port's (nl_am.c) */
+#define MOD_NO_DUP	68	/* mod_ultimate's: F1's NO DUPLICATES (start.c) */
 
 extern void disp_all( void );
 extern void stage_decide( void );
@@ -259,7 +261,7 @@ static void sel_mask_set( Sint8 side )
 		sel_w.char_free[side][1] = sel_w.char_open[side][1] ;
 		sel_w.char_ex[side][0] |= net_w.char_ex[0] ;
 		sel_w.char_ex[side][1] |= net_w.char_ex[1] ;
-		sel_w.same_flag = 0 ;	/* mediums mod: no character twice on a team */
+		sel_w.same_flag = !mod_ultimate( MOD_NO_DUP ) ;	/* mediums mod: no character twice (F1's NO DUPLICATES, on unless switched off; off, as the game was) */
 	} else {
 		sel_w.char_open[side][0] = on[0] | 0x00ffff77 ;
 		sel_w.char_free[side][0] = sel_w.char_open[side][0] ;
@@ -274,7 +276,7 @@ static void sel_mask_set( Sint8 side )
 	if( sel_w.char_open[side][0] == full0 ){
 		if( sel_w.char_open[side][1] == full1 ){
 			if( sel_w.char_ex[side][0] == full0 ){
-				if( sel_w.char_ex[side][1] == full1 ) sel_w.same_flag = 0 ;	/* mediums mod: no character twice on a team */
+				if( sel_w.char_ex[side][1] == full1 ) sel_w.same_flag = !mod_ultimate( MOD_NO_DUP ) ;	/* mediums mod: no character twice (F1's NO DUPLICATES, on unless switched off; off, as the game was) */
 			}
 		}
 	}
@@ -283,7 +285,7 @@ static void sel_mask_set( Sint8 side )
 	sel_w.char_free[side][0] = sel_w.char_open[side][0] ;
 	sel_w.char_open[side][1] = on[1] | 0x01803300 ;
 	sel_w.char_free[side][1] = sel_w.char_open[side][1] ;
-	sel_w.same_flag = 0 ;
+	sel_w.same_flag = !mod_ultimate( MOD_NO_DUP ) ;	/* mediums mod: the arcade's too (F1's NO DUPLICATES off: a character may be picked twice) */
 	sel_w.char_ex[side][0] |= off[0] ;
 	sel_w.char_ex[side][1] |= off[1] ;
 #endif
@@ -2383,14 +2385,14 @@ static void sel_pl_mask_set( PLAYER_WORK *pl_w )
 	if( sel_w.char_open[pl_w->pl_index][1] != full1 ) goto team ;
 	if( sel_w.char_ex[pl_w->pl_index][0] != full0 ) goto team ;
 	if( sel_w.char_ex[pl_w->pl_index][1] != full1 ) goto team ;
-	sel_w.same_flag = 0 ;	/* mediums mod: no character twice on a team */
+	sel_w.same_flag = !mod_ultimate( MOD_NO_DUP ) ;	/* mediums mod: no character twice (F1's NO DUPLICATES, on unless switched off; off, as the game was) */
 team :	/* then the team's own characters */
 #else
 	sel_w.char_open[pl_w->pl_index][0] = on[0] | 0xc0fcfaff ;
 	sel_w.char_free[pl_w->pl_index][0] = sel_w.char_open[pl_w->pl_index][0] ;
 	sel_w.char_open[pl_w->pl_index][1] = on[1] | 0x01803300 ;
 	sel_w.char_free[pl_w->pl_index][1] = sel_w.char_open[pl_w->pl_index][1] ;
-	sel_w.same_flag = 0 ;
+	sel_w.same_flag = !mod_ultimate( MOD_NO_DUP ) ;	/* mediums mod: the arcade's too (F1's NO DUPLICATES off: a character may be picked twice) */
 	sel_w.char_ex[pl_w->pl_index][0] |= off[0] ;
 	sel_w.char_ex[pl_w->pl_index][1] |= off[1] ;
 #endif

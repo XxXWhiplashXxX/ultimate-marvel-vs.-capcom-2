@@ -116,7 +116,6 @@ static Sint8 sj_hk_tbl[4] = { -1, -1, -1, -1 } ;
 static Uint16 com_shot[] = { 5, COM_GROUND, pl26_sp_shot, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_PUNCH } ;	/* Psycho Shot */
 static Uint16 com_field[] = { 5, COM_GROUND, pl26_sp_field, 0, KEY_FORWARD, KEY_DOWN | KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_BACK, KEY_BACK, KEY_PUNCH } ;	/* Psycho Field */
 static Uint16 com_knee[] = { 5, 0, pl26_sp_knee, 0, KEY_BACK, KEY_DOWN | KEY_BACK, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_FORWARD, KEY_KICK } ;	/* Double Knee Press */
-static Uint16 com_knee_tame[] = { 32, 0, pl26_sp_knee, 0, KEY_BACK, KEY_FORWARD, KEY_KICK } ;	/* mediums mod: and as in the Street Fighter games */
 static Uint16 com_crush[] = { 32, 0, pl26_sp_crush, 0, KEY_BACK, KEY_FORWARD, KEY_PUNCH } ;	/* mediums mod: Psycho Crusher */
 static Uint16 com_warp[] = { 3, 0, pl26_sp_warp, 0, KEY_FORWARD, KEY_DOWN, KEY_DOWN | KEY_FORWARD, KEY_ATCK } ;	/* Bison Warp */
 static Uint16 com_head[] = { 32, 0, pl26_sp_head, 0, KEY_DOWN, KEY_UP, KEY_KICK } ;	/* Head Press */
@@ -252,9 +251,7 @@ static Uint8 field_ck( PLAYER_WORK *pl_w )
 /*==============================================================*/
 static Uint8 knee_ck( PLAYER_WORK *pl_w )
 {
-	if( bis_own( pl_w ) ){	/* mediums mod: a charge */
-		if( !com_tame_ck( pl_w, com_knee_tame, &pl_w->com_w2 ) ) return 0 ;
-	} else if( !com_nml_ck( pl_w, com_knee, &pl_w->com_w2 ) ) return 0 ;
+	if( !com_nml_ck( pl_w, com_knee, &pl_w->com_w2 ) ) return 0 ;	/* mediums mod (Build 17, the user's call): this game's half circle forward + kick again (it was a back, forward charge) */
 	if( pl_w->pl_stance == STANCE_AIR && !pl_w->sjump_flag ){
 		if( pl_w->jump_com_cnt ) return 0 ;
 		pl_w->jump_com_cnt ++ ;

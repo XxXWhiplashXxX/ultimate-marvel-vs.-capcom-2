@@ -29,6 +29,7 @@
 #include "pl0d_def.h"
 #include "pl37_def.h"
 #include "pl27_def.h"
+#include "pl34_def.h"
 #include "pl22_def.h"
 #include "pl35_def.h"
 #include "pl26_def.h"
@@ -5040,6 +5041,168 @@ static void haya_set( PLAYER_WORK *pl_w, int no )
 /*			Vampire Savior's are better (its wiki, 2026-12-29):	*/
 /*			its startup and recovery, and half its damage		*/
 /*==============================================================*/
+/*			Sentinel. X-Men: Children of the Atom's normals:	*/
+/*			its drawings, boxes and the better of the two		*/
+/*			games' timing; standing MK is the launcher and		*/
+/*			standing HK a plain heavy; the air dives on down	*/
+/*			+ MP and down + HP (s_pl34.c). mod_sen_data.h is	*/
+/*			made by gen_sen.py									*/
+/*==============================================================*/
+#include "mod_sen_data.h"
+#define SEN_HB		256		/* the new boxes, after the character's own 256 */
+static HIT_BOX sen_hb[8][SEN_HB + SEN_POOL] ;
+static FRAME_BOX sen_fb[8][96 + SEN_FBS] ;
+static Uint8 sen_buff[8][SEN_FRAMES * 20 + SEN_ANIMS * 4] __attribute__(( aligned( 4 ) )) ;
+static Uint32 sen_gtbl[8][SEN_GROUPS][SEN_GMAX] ;
+
+static Sint16 sen_box( int v, Sint16 was )
+{
+	return v == -1 ? was : v == -2 ? 0 : ( Sint16 )( SEN_HB + v ) ;
+}
+
+/* a frame of the COTA-made animations: its draw priority is COTA's whole (pl_sub.c's, no act state on top) */
+int mod_sen_cota_frame( PLAYER_WORK *ew )
+{
+	Uint8 *p = ( Uint8 * )ew->cg_adrs ;
+
+	if( ew->pl_type != PL_SENTINEL || !mod_ultimate( PL_SENTINEL ) ) return 0 ;
+	return p >= sen_buff[0] && p < sen_buff[0] + sizeof( sen_buff ) ;
+}
+
+static void sen_set( PLAYER_WORK *pl_w, int no )
+{
+	Uint8 *top = ( Uint8 * )pl_w->char_adrs, *to = sen_buff[no & 7] ;
+	Uint32 *dir = ( Uint32 * )( top + pl_w->char_ofs ), *old[SEN_GROUPS] ;
+	FRAME_BOX *fb = sen_fb[no & 7] ;
+	HIT_DATA *hd = pl_w->hit_data_tbl ;
+	int i, k, g, boxes ;
+
+	if( !mod_ultimate( PL_SENTINEL ) ) return ;
+	if( ( Uint8 * )( top + dir[sen_group[0][0]] ) == ( Uint8 * )sen_gtbl[no & 7][0] ) return ;	/* already there */
+	boxes = ( int )( ( FRAME_BOX * )pl_w->hit_box_tbl - pl_w->frame_box_tbl ) ;
+	if( boxes <= 0 || boxes > 96 ) return ;
+
+	/* the boxes: its own, then COTA's */
+	memcpy( sen_hb[no & 7], pl_w->hit_box_tbl, SEN_HB * sizeof( HIT_BOX ) ) ;
+	for( i = 0 ; i < SEN_POOL ; i ++ ) sen_hb[no & 7][SEN_HB + i] = sen_pool[i] ;
+	memcpy( fb, pl_w->frame_box_tbl, boxes * sizeof( FRAME_BOX ) ) ;
+	for( g = 0 ; g < SEN_GROUPS ; g ++ ){
+		Uint32 *t = ( Uint32 * )( top + dir[sen_group[g][0]] ) ;
+		old[g] = t ;
+		for( i = 0 ; i < sen_group[g][1] ; i ++ ) sen_gtbl[no & 7][g][i] = t[i < sen_group[g][2] ? i : 0] ;
+	}
+	for( i = 0 ; i < SEN_ANIMS ; i ++ ){
+		Uint8 *first = to, *tmpl = NULL, *btm = NULL ;
+
+		for( g = 0 ; g < SEN_GROUPS ; g ++ ) if( sen_group[g][0] == sen_a[i].tg ) tmpl = top + old[g][sen_a[i].tn] ;
+		if( tmpl == NULL ) return ;
+		/* a move MvC2 has: its own frame boxes, whole (the user's rule): bg, bn the animation they come from */
+		if( sen_a[i].bg ) for( g = 0 ; g < SEN_GROUPS ; g ++ ) if( sen_group[g][0] == sen_a[i].bg ) btm = top + old[g][sen_a[i].bn] ;
+		for( k = 0 ; k < sen_a[i].cnt ; k ++, to += 20 ){
+			int n = sen_a[i].first + k, f = sen_f[n].fb ;
+			const Sint16 *v = sen_fbs[f].v ;
+			FRAME_BOX *b = &fb[boxes + f] ;
+
+			memcpy( to, tmpl + sen_f[n].tmpl * 20, 20 ) ;
+			/* Build 15: byte 13 is this game's sprite rotation (its one fist drawing turned for the low and high Rocket Punch: 21,9 0x02,
+			   21,13 0x10, the links 21,8 / 21,12 the same); COTA's effect drawings are drawn at their angle, so they are not turned again */
+			if( sen_a[i].group == 21 ) to[13] = 0 ;
+			*b = fb[*( Uint16 * )( to + 18 )] ;	/* catch box, throw box and the rest from the template */
+			if( btm && sen_f[n].bt >= 0 ){
+				*b = fb[*( Uint16 * )( btm + sen_f[n].bt * 20 + 18 )] ;
+				goto keep ;
+			}
+			if( sen_a[i].kind == 5 ) goto keep ;	/* 5: only the picture: the template's boxes and codes */
+			b->atck_box = sen_box( v[0], 0 ) ;
+			b->atck_box2 = v[1] >= 0 ? sen_box( v[1], 0 ) : b->atck_box2 < 0 ? b->atck_box2 : 0 ;
+			b->body_box0 = sen_box( v[2], b->body_box0 ) ;
+			b->body_box1 = sen_box( v[3], b->body_box1 ) ;
+			b->body_box2 = sen_box( v[4], b->body_box2 ) ;
+			/* the limb: the attack's box, as its hurt box */
+			b->body_box3 = v[0] >= 0 ? ( Uint16 )( ( b->body_box3 & ~BOX_MASK ? b->body_box3 & ~BOX_MASK : 0x6000 ) | ( SEN_HB + v[0] ) ) : b->body_box3 ;
+			keep:
+			if( !sen_f[n].first ){	/* a template frame's codes and sound go once */
+				to[1] = 0 ;
+				to[11] = 0 ;
+				to[12] = 0 ;
+				to[15] = 0 ;
+			}
+			if( sen_a[i].kind && sen_a[i].kind != 5 ){	/* 4: MvC2's codes go (the kick bursts); 1 to 3: and its sound, and 1 and 3 its attack */
+				to[1] = 0 ;
+				if( sen_a[i].kind < 4 ){
+					to[11] = 0 ;
+					to[12] = 0 ;
+					to[15] = 0 ;
+				}
+				if( sen_a[i].kind == 1 || sen_a[i].kind == 3 ) to[10] = 0 ;
+			}
+			to[2] = sen_f[n].ctr ;
+			to[8] = ( Uint8 )( 128 + ( sen_f[n].pr - 128 ) / 2 ) ;	/* COTA's draw priority (its frame byte: 128 standing, 160 attacks, 64 hit), on MvC2's scale: MvC2's frames all 128, its act state +16 attack, -32 hit (pl_sub.c) */
+			to[3] = k == sen_a[i].cnt - 1 ? END_OF_DATA : 0 ;
+			*( Sint32 * )( to + 4 ) = sen_f[n].spr ;
+			if( sen_f[n].se == 0xff ) to[12] = 0 ;	/* Build 11: his whoosh where MvC2's same drawing or COTA's frame has it (gen_sen) */
+			else if( sen_f[n].se ) to[12] = sen_f[n].se ;
+			*( Uint16 * )( to + 18 ) = ( Uint16 )( boxes + f ) ;
+		}
+		*( Uint32 * )to = ( Uint32 )( first + sen_a[i].loop * 20 - top ) ;
+		to += 4 ;
+		for( g = 0 ; g < SEN_GROUPS ; g ++ ) if( sen_group[g][0] == sen_a[i].group ) sen_gtbl[no & 7][g][sen_a[i].no] = ( Uint32 )( first - top ) ;
+	}
+	for( g = 0 ; g < SEN_GROUPS ; g ++ ) dir[sen_group[g][0]] = ( Uint32 )( ( Uint8 * )sen_gtbl[no & 7][g] - top ) ;
+	pl_w->frame_box_tbl = fb ;
+	pl_w->hit_box_tbl = sen_hb[no & 7] ;
+
+	/* the rows: standing MK is the launcher's (its own damage, 17); standing HK a plain heavy hit, not a launch */
+	memcpy( &hd[ATCK_STAND_MK], &hd[pl34_at_upper], 28 ) ;
+	/* Build 16 (the user's call): standing HK knocks them away as Ken's standing HK and Venom's standing HP do (their rows:
+	   reaction 1, vector 0x1a, power 0x0b, air time 0x1e); its own damage, hit stop and guard */
+	( ( Uint8 * )&hd[ATCK_STAND_HK] )[R_TYPE] = 0x01 ;
+	( ( Uint8 * )&hd[ATCK_STAND_HK] )[R_VECTOR] = 0x1a ;
+	( ( Uint8 * )&hd[ATCK_STAND_HK] )[R_POWER] = 0x0b ;
+	( ( Uint8 * )&hd[ATCK_STAND_HK] )[R_RECOV] = 0x1e ;
+	/* Build 16 (the user's call): standing LP hits twice, as this game's standing MP (its second hit's row is the first's at half
+	   the damage: 6 and 3) */
+	memcpy( &hd[PL34_AT_SLP_2], &hd[ATCK_STAND_LP], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_SLP_2] )[R_DAMAGE] = ( Uint8 )( ( ( ( Uint8 * )&hd[ATCK_STAND_LP] )[R_DAMAGE] + 1 ) / 2 ) ;
+	/* Build 22 (the user's call): crouching LP the same way (its own row, half the damage for the second hit) */
+	memcpy( &hd[PL34_AT_CLP_2], &hd[ATCK_CROUCH_LP], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_CLP_2] )[R_DAMAGE] = ( Uint8 )( ( ( ( Uint8 * )&hd[ATCK_CROUCH_LP] )[R_DAMAGE] + 1 ) / 2 ) ;
+	( ( Uint8 * )&hd[ATCK_STAND_HK] )[18] &= ( Uint8 )~0x40 ;	/* no BLACK_COMBO */
+	/* the dives: jumping HP's, 0.6 of COTA's damage (32 and 24) */
+	memcpy( &hd[PL34_AT_DIVE_MP], &hd[ATCK_JUMP_HP], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_DIVE_MP] )[R_DAMAGE] = 19 ;
+	memcpy( &hd[PL34_AT_DIVE_HP], &hd[ATCK_JUMP_HP], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_DIVE_HP] )[R_DAMAGE] = 14 ;
+	/* crouching HP's missile: the heavy's row, 0.6 of COTA's 28; the grenades the drones' shot's, 0.6 of COTA's 8 */
+	memcpy( &hd[PL34_AT_MISSILE_HP], &hd[ATCK_CROUCH_HP], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_MISSILE_HP] )[R_DAMAGE] = 17 ;
+	/* the medium Rocket Punch: the heavy's row, the damage between the light's and the heavy's */
+	memcpy( &hd[PL34_AT_ROCKET_M], &hd[pl34_at_rocket], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_ROCKET_M] )[R_DAMAGE] = ( Uint8 )( ( ( ( Uint8 * )&hd[pl34_at_rocket] )[R_DAMAGE] + ( ( Uint8 * )&hd[pl34_at_rocket_l] )[R_DAMAGE] + 1 ) / 2 ) ;
+	memcpy( &hd[PL34_AT_THROW_M], &hd[pl34_at_throw], 28 ) ;	/* COTA's MP throw: this game's throw's damage */
+	memcpy( &hd[PL34_AT_JROCKET_M], &hd[pl34_at_jrocket], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_JROCKET_M] )[R_DAMAGE] = ( Uint8 )( ( ( ( Uint8 * )&hd[pl34_at_jrocket] )[R_DAMAGE] + ( ( Uint8 * )&hd[pl34_at_jrocket_l] )[R_DAMAGE] + 1 ) / 2 ) ;
+	/* COTA's air command kicks: this game's jumping rows, 0.6 of COTA's damage */
+	memcpy( &hd[PL34_AT_JMK_CMD], &hd[ATCK_JUMP_MK], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_JMK_CMD] )[R_DAMAGE] = 11 ;
+	memcpy( &hd[PL34_AT_JHK_D], &hd[ATCK_JUMP_HK], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_JHK_D] )[R_DAMAGE] = 14 ;
+	memcpy( &hd[PL34_AT_JHK_D2], &hd[ATCK_JUMP_HK], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_JHK_D2] )[R_DAMAGE] = 10 ;
+	memcpy( &hd[PL34_AT_GRENADE], &hd[pl34_at_force_shot], 28 ) ;
+	( ( Uint8 * )&hd[PL34_AT_GRENADE] )[R_DAMAGE] = 5 ;
+	/* Build 15: his MP missiles hit as shots do: at the wall he is not pushed back (NO_ZU, as the drones' shot's row; the
+	   crouching HP one's row, from crouching HP, has it already). s.MP and c.MP hit only with the missiles */
+	( ( Uint8 * )&hd[ATCK_STAND_MP] )[1] |= 0x80 ;
+	( ( Uint8 * )&hd[ATCK_CROUCH_MP] )[1] |= 0x80 ;
+	( ( Uint8 * )&hd[PL34_AT_MISSILE_HP] )[1] |= 0x80 ;
+	/* Build 15 (the user's call): jumping LP and LK hit with the light slash's sound (hit_se 13, as Wolverine's light hits) */
+	( ( Uint8 * )&hd[ATCK_JUMP_LP] )[0x0d] = 13 ;
+	( ( Uint8 * )&hd[ATCK_JUMP_LK] )[0x0d] = 13 ;
+	sfa3_sprite( 0x7600, pl_w->spr_adrs ) ;	/* the drawings are read now, not in the fight */
+}
+
+/*==============================================================*/
 static void dark_best_set( PLAYER_WORK *pl_w )
 {
 	static const struct { Uint8 type, group, no, startup, recovery ; } tm[] = {
@@ -5091,6 +5254,7 @@ void mod_moves_set( PLAYER_WORK *pl_w, int no )
 	if( pl_w->load_type == PL_ICEMAN ) ice_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_COLOSSUS ) col_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_THANOS ) tha_set( pl_w, no ) ;
+	if( pl_w->load_type == PL_SENTINEL ) sen_set( pl_w, no ) ;
 	if( pl_w->load_type == PL_DOOM ) doom_set( pl_w ) ;
 	if( pl_w->load_type == PL_PSYLOCKE ) psy_set( pl_w ) ;
 	if( pl_w->load_type == PL_CAMMY ) cam_set( pl_w ) ;

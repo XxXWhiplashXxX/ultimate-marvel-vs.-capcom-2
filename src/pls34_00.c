@@ -8,6 +8,7 @@
 #include "pl34_def.h"
 
 static void pls34_00_main( PLAYER_WORK *ew );
+extern int mod_ultimate( int type ) ;	/* mediums mod: the port's (nl_am.c), F1's ULTIMATE */
 
 /****************************************************************/
 PLAYER_WORK *pls34_00_set( PLAYER_WORK *pl_w, Uint8 no )
@@ -81,6 +82,7 @@ static void pls34_00_init( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	ew->pos.y = pl_w->pos.y ;
 	ew->sub_prio = 1 ;
 	pl_char_set( ew, 21, ew->sub_type ) ;
+	if( mod_ultimate( PL_SENTINEL ) ) ew->disp_flag = 0 ;	/* rocket and throw: COTA's body pictures have the arm */	/* mediums mod: the aimed throw, COTA's pictures have the arm (still places the held one) */
 	pls34_00_move( ew, pl_w ) ;
 }
 
@@ -100,7 +102,7 @@ static void pls34_00_fist_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 			ew->pos.x = pl_w->pos.x ;
 			ew->pos.y = pl_w->pos.y ;
 		}
-		catch_pos_set( ew, em ) ;
+		if( !mod_ultimate( PL_SENTINEL ) ) catch_pos_set( ew, em ) ;	/* Sentinel on: s_pl34 holds it at COTA's places (sen_hp_hold) */
 	} else {
 		ew->pos.x = pl_w->pos.x ;
 		ew->pos.y = pl_w->pos.y ;
@@ -116,6 +118,7 @@ static void pls34_00_fist_wait( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 		case 5 : ew->sub_type = 21 ; break ;
 		}
 		pl_char_set( ew, 21, ew->sub_type ) ;
+		if( mod_ultimate( PL_SENTINEL ) ) ew->disp_flag = 0 ;	/* rocket and throw: COTA's body pictures have the arm */
 	}
 }
 

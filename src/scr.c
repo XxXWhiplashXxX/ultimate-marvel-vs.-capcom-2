@@ -50,6 +50,7 @@ void scr_y_reset( int spd ) ;
 void scr_quake( Uint8 lv ) ;
 void scr_quake_0( Uint8 lv ) ;
 void scr_quake_1( Uint8 lv ) ;
+void scr_quake_2( Uint8 lv ) ;
 void scr_eye_x_set( int no, int spd ) ;
 void scr_eye_yz_set( int no, int spd ) ;
 void scr_target_x_set( int no, int spd ) ;
@@ -289,10 +290,10 @@ static void ( *scr_y_tbl[13] )( int spd ) = {
 } ;
 
 /* the quake's size, frames and kind, by level */
-static const Float quake_size_tbl[3] = { 5.0f, 12.5f, 20.0f } ;
-static const Sint32 quake_time_tbl[3] = { 20, 20, 20 } ;
-static const Uint8 quake_type_tbl[3] = { 0, 0, 0 } ;
-static void ( *quake_tbl[2] )( Uint8 lv ) = { scr_quake_0, scr_quake_1 } ;
+static const Float quake_size_tbl[5] = { 5.0f, 12.5f, 20.0f, 0.0f, 0.0f } ;
+static const Sint32 quake_time_tbl[5] = { 20, 20, 20, 6, 4 } ;
+static const Uint8 quake_type_tbl[5] = { 0, 0, 0, 2, 2 } ;	/* mediums mod: 4 and 5, COTA's (scr_quake_2) */
+static void ( *quake_tbl[3] )( Uint8 lv ) = { scr_quake_0, scr_quake_1, scr_quake_2 } ;
 
 /* the cameras: the fight's, and a path of set keys */
 static void ( *scr_tbl[2] )( void ) = { scr_normal, scr_demo } ;
@@ -1214,6 +1215,34 @@ void scr_quake_1( Uint8 lv )
 		scr_work.target[0].y = scr_work.eye[0].y ;
 		dir = -dir ;
 		quake_size -= step ;
+		return ;
+	}
+	quake_on = 0 ;
+	scr_work.quake_level = 0 ;
+}
+
+/****************************************************************/
+/*	mediums mod: X-Men: Children of the Atom's small quakes		*/
+/*	(its table at 06EF0C), for ULTIMATE's Sentinel's steps:		*/
+/*	level 4 its 0x18 (walking forward), 5 its 0x1C (back).		*/
+/*	COTA's dots up, frame by frame, in this game's units		*/
+/****************************************************************/
+void scr_quake_2( Uint8 lv )
+{
+	static const Sint8 step_f[6] = { 2, 0, 1, 0, 2, 0 } ;
+	static const Sint8 step_b[4] = { 2, 0, 2, 0 } ;
+	static Sint32 timer ;
+	const Sint8 *p = lv == 4 ? step_f : step_b ;
+	Sint32 n = quake_time_tbl[lv - 1] ;
+
+	if( !quake_on ){
+		timer = 0 ;
+		quake_on = 1 ;
+	}
+	if( timer < n ){
+		scr_work.eye[0].y += ( Float )p[timer] * 2.142857f ;
+		scr_work.target[0].y = scr_work.eye[0].y ;
+		timer ++ ;
 		return ;
 	}
 	quake_on = 0 ;

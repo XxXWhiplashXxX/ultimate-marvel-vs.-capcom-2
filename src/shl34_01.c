@@ -202,6 +202,7 @@ static void shl34_01_fire( PLAYER_WORK *ew, PLAYER_WORK *pl_w )
 	if( pl_char_move( ew ) < 0 ){
 		if( !-- ew->timer0 ){
 			shl34_02_set( ew ) ;
+			if( mod_ultimate( PL_SENTINEL ) ) pl_se_req( ew, 73 ) ;	/* Build 14: COTA's explosion sound (0x303, shared) as each bomb drops: this game's, 73 */
 			ew->timer0 = 1 ;
 			if( !-- lw->cnt ){
 				ew->routine_0 ++ ;

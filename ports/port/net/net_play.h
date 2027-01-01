@@ -32,6 +32,7 @@ const char* net_link(void);             /* a mvc2://join/CODE link's code, or ""
 int net_on(void);
 int net_play(void);                     /* two players, not the check */
 int net_start(const NET_FRONT* front);  /* before the game starts: the other side found, and its settings agreed */
+uint64_t net_ultimate_ok(void);    /* mediums mod: the rebuilds both sides have the zips for */
 void net_settings(int* unlock, int* freeplay, int* country, uint64_t* ultimate, uint64_t* more);   /* the host's, for both */
 int net_frame(HOST_INPUT* in, int test_run);   /* the session's frames: 1 when a new one was shown */
 void net_poll(void);                    /* while waiting between frames, as often as it likes */

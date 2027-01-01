@@ -192,7 +192,8 @@ void pl_restart( void )
 }
 
 /*==============================================================*/
-extern int mod_team_out( PLAYER_WORK *pl_w ) ;	/* mediums mod: mod_team.c */
+extern int mod_team_out( PLAYER_WORK *pl_w ) ;
+extern int mod_sen_cota_frame( PLAYER_WORK *ew ) ;	/* mediums mod: mod_moves.c */	/* mediums mod: mod_team.c */
 
 static void pl_restart_set( PLAYER_WORK *pl_w )
 {
@@ -711,6 +712,8 @@ void pl_prio_set( PLAYER_WORK *pl_l, PLAYER_WORK *ef_l )
 			else if( ew->routine_1 == 2 ) d = -16 ;
 			break ;
 		}
+		if( mod_sen_cota_frame( ew ) ) d = 0 ;
+		else if( ew->act_st == N_CAUGHT && ew->catch_w && mod_sen_cota_frame( ew->catch_w ) ) d = -32 ;	/* held by Sentinel's COTA throw: COTA's grabbed poses' 64, on MvC2's scale (Sentinel's throw frames 128: he is in front) */	/* mediums mod: Sentinel's COTA frames carry COTA's priority whole (mod_moves.c) */
 		ew->prio = d + ew->cg_prio - ew->pl_no + ew->team_no * 5 - ew->prio_ofs ;
 	}
 	for( i = 0 ; i < n - 1 ; i ++ ){
@@ -798,6 +801,7 @@ void pl_jump_spd_set( PLAYER_WORK *pl_w )
 /****************************************************************/
 /*			The walking speed									*/
 /****************************************************************/
+extern int sen_walk_step( PLAYER_WORK *pl_w, Float *spd ) ;	/* mediums mod: s_pl34.c, ULTIMATE's Sentinel walks COTA's steps */
 void pl_walk_spd_set( PLAYER_WORK *pl_w )
 {
 	Sint16 *tbl ;
@@ -816,6 +820,10 @@ void pl_walk_spd_set( PLAYER_WORK *pl_w )
 			scr_work.quake_flag = 1 ;
 		}
 		if( pl_w->cg_type ) pl_w->spd.x = 0.0f ;
+	}
+	if( pl_w->pl_type == PL_SENTINEL ){	/* mediums mod */
+		Float s ;
+		if( sen_walk_step( pl_w, &s ) ) pl_w->spd.x = s ;
 	}
 }
 

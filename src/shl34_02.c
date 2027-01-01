@@ -137,7 +137,7 @@ static void shl34_02_end( PLAYER_WORK *ew, PLAYER_WORK *ef_w )
 
 	ew->routine_0 ++ ;
 	burst_set( pl_w, &ew->pos, 1, 0x409 ) ;
-	pl_se_req( ew, 73 ) ;
+	if( !mod_ultimate( PL_SENTINEL ) ) pl_se_req( ew, 73 ) ;	/* Build 14: Sentinel on, its sound as it drops (COTA's frame, shl34_01) */
 }
 
 /*--------------------------------------------------------------*/

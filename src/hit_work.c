@@ -90,6 +90,11 @@ PLAYER_WORK *Pull_work( PLAYER_WORK *m_work, Uint8 chain_no, Uint8 flag )
 
 	if( !Work_free_ctr ) return 0 ;
 	work = Work_free_top ;
+	if( !work ){	/* mediums mod: a broken free list gives no work instead of a crash */
+		Work_free_ctr = 0 ;
+		Work_free_end = 0 ;
+		return 0 ;
+	}
 	Work_free_top = work->work_prev ;
 	work_rest_cnt -- ;
 	if( !--Work_free_ctr ) Work_free_end = 0 ;
@@ -178,7 +183,13 @@ void work_list_disp( Uint8 chain_no )
 void Push_work( PLAYER_WORK *work )
 {
 	PLAYER_WORK *work1 ;
+	int n ;
 
+	if( !work ) return ;
+	/* mediums mod: a work already in the free list is not pushed again (a second push broke the free list and crashed
+	   Pull_work in the 22:55 Sentinel build). Only the free list is read, so this keeps no state of its own. */
+	if( work == Work_free_end ) return ;
+	for( work1 = Work_free_top, n = 0 ; work1 && n < WORK_MAX ; work1 = work1->work_prev, n ++ ) if( work1 == work ) return ;
 	work->disp_flag = 0 ;
 	if( !work->work_prev ){
 		work1 = work->work_next ;

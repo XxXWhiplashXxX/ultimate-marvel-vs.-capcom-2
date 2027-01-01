@@ -224,6 +224,7 @@ void col_set( void *col, int no, int cnt )
 /*==============================================================*/
 extern void *sfa3_sprite( int no, void *spr_adrs ) ;
 extern void *sfa3_cell( int no ) ;
+extern void *sfa3_cota_cell( int spr, int no ) ;	/* Build 16: Sentinel's made drawings' cells, a list of their own */
 extern void *art_sprite( int no, const unsigned char *spr_adrs, const unsigned char *cell_adrs ) ;	/* joseph's */
 extern void *sfa3_tile( int no ) ;	/* their tiles, by place in the frame's list */
 extern void *sfa3_buff( void ) ;	/* and where they are unpacked */
@@ -247,6 +248,7 @@ static Uint8 *cell_data( PLAYER_WORK *w, Uint16 no )
 {
 	Uint8 *p ;
 
+	if( SPR_MADE( w ) && ( p = sfa3_cota_cell( w->spr_no & SPR_NO_MASK, no ) ) ) return p ;
 	if( no >= 0xc000 && ( p = sfa3_cell( no ) ) ) return p ;
 	return w->cell_adrs + ( ( Sint32 * )w->cell_adrs )[no] ;
 }

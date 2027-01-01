@@ -9,6 +9,92 @@ Characters, Versions.
 
 ==================== NEXT VERSION ====================
 
+- Sentinel (his rebuild, F1 > ULTIMATE > CHARACTERS > SENTINEL):
+  - His normals use X-Men: Children of the Atom's drawings with the faster
+    startup and recovery of the two games and the longer active frames. The
+    normals this game has keep this game's own hit and hurt boxes.
+    The drawings come from xmcota.zip, which he needs (see below): MAME's
+    main xmcota set (Europe 950331, xmne.03f and so on). Other versions of
+    the game have their pictures elsewhere, so with one of those his switch
+    shows NEEDS XMCOTA.ZIP.
+  - Standing MK is the launcher: COTA's kick drawn, with this game's standing
+    HK launcher boxes over its 14 active frames. Down-forward + HK, his assist
+    and his variable counter launch the same way. Standing HK is a plain heavy
+    kick.
+  - Air down + MP (any jump, any time): he floats, then dives, as in COTA.
+    From a normal jump he rockets down and forward and the stick does nothing.
+    From a super jump he drops straight down, and the stick steers him all
+    through it (faster from a straight-up super jump).
+  - Air down + HP: in a super jump once high enough (rising too), or in a
+    normal jump while falling (rising, it's the plain jumping HP). He hovers,
+    then drops straight down, faster as he falls, and bounces off whoever or
+    whatever he hits, the floor too. The stick never steers it.
+  - Standing and crouching MP: two missiles come out at his hand and wait,
+    as in COTA. Let go of MP to fire both (at most about 2 seconds). Hold it
+    1.5 seconds and he vents steam; then MP fires one and MP again the other.
+    MP as he lowers the arm fires two more. Crouching HP fires one big missile.
+  - Standing MK (and down-forward + HK) throws COTA's 7 grenades. They only
+    hit if the kick misses or is blocked, so the launcher's combo is as before.
+  - Rocket Punch: QCF + MP (ground and air) shoots the fist straight ahead, as
+    COTA's medium, at the average of the light and heavy damage. QCF + HP now
+    goes up at an angle, as COTA's heavy (the old F, D, DF angle); QCF + LP
+    and F, D, DF are as before.
+  - The fist now has COTA's pictures for its up and down angles (it was drawn
+    straight at every angle).
+  - Air Hard Drive no longer turns into a Plasma Storm by itself on landing.
+  - Forward or back + MP throws (ground and air), COTA's MP throw: he grabs,
+    lifts the opponent overhead and hurls them, with this game's throw damage.
+    Forward or back + HP is the grabbing-fist throw, as before (COTA's HP throw).
+  - COTA's touches: he vents steam now and then standing still, gives off
+    sparks while hit, and his win pose has COTA's oval and win voice. His
+    footsteps shake the screen a little, as in COTA. The
+    dives have COTA's jet and drop sounds.
+  - His standing, walking (forward and back, COTA's own back walk) and
+    crouching poses, dashes, turns, crouching down and standing up again,
+    getting up, entrance, win pose and taunt use COTA's drawings. The moves'
+    lengths and hurt boxes are this game's, so they play as before. The taunt
+    is COTA's pose of it (COTA has no taunt of its own; the pose is its intro).
+  - His footsteps shake the screen a little as in COTA, with the stomp on
+    COTA's step frames (forward and back). His landings already shook.
+  - Assists and Variable Counters: alpha (drones) is as before; beta uses the
+    launcher kick (standing MK); gamma fires the medium Rocket Punch.
+  - Rocket Punch goes as far as COTA's: the fist flies until it has gone 256
+    dots, hits, comes near the screen's edge, or (aimed down) reaches the
+    floor, or until you hold the punch with back. It stops there for 3 frames
+    and comes back at COTA's speed. Ground and air, every strength. The chain
+    blinks as in COTA and no links are left behind on the way back.
+  - Forward or back + HP (the grabbing fist): COTA's catch, holds and ending.
+  - Standing LP hits twice, on the same frames as MvC2's standing MP (7-12 and
+    16-18): the arm is out for the first hit, then the fist pops out of it for
+    the second. If the first hit whiffs, the fist pops out at once (3 frames
+    sooner).
+  - Crouching LP works the same way, with COTA's crouching pictures: two hits
+    on the same frames, the fist popping out for the second, and the same
+    rule on a whiff. Its own hit box and crouching hurt box are kept.
+  - Standing HK knocks the opponent away, as Ken's standing HK and Venom's
+    standing HP do, so it ends ground combos. Its frame data is COTA's
+    (13 startup, 8 active, 24 recovery).
+  - Crouching HK's first hit reaches as far as crouching MK.
+  - Sentinel Force: COTA's pointing, played once, then he holds the point until
+    the move ends. The move is as long as before.
+  - Sounds: the servo when he crouches and stands up, and the forward + MP
+    throw's explosion.
+  - Off, he plays as before. Online, the host's switch is used.
+- Characters whose new versions use an older game's zip now need it: without
+  it, their switch in F1 > ULTIMATE > CHARACTERS is greyed out with NEEDS and
+  the zip's name, and they play as in MvC2. The zips are looked for again at
+  each fight's start, so one added meanwhile counts. Online, a character's new
+  version is played only when both players have its zips (and the host has it
+  on); otherwise both get MvC2's. See EXTRA GAME FILES for which zip each needs.
+  Netplay needs this version on both sides.
+- M. Bison: Double Knee Press is half circle forward + kick again, as in MvC2
+  (any kick). His assist and other moves are as before.
+- NO DUPLICATES: a new switch in F1 > ULTIMATE, on by default. See RULES AND
+  FIXES.
+- Fixed: characters drawn from another game's zip (the Alpha 3 moves,
+  Blackheart's Mephisto grab, Tron's and Jill's drawings and so on) could show
+  up without them once Sentinel's drawings were made. His drawings now have
+  memory of their own.
 - Dreamcast mode: fixed a random freeze on a white screen with no sound
   while loading a fight (seen going into Training).
 
@@ -34,16 +120,21 @@ Also new:
 
 ==================== EXTRA GAME FILES ====================
 
-All optional. Put your own copies in the roms folder; no game files are included.
-Without one, the move still works but may use stand-in drawings or no sound.
-- mvsc.zip (Marvel vs. Capcom): Morrigan's Eternal Slumber piano and voice.
-- sfa3.zip (Street Fighter Alpha 3): the Alpha 3 moves' drawings and shouts.
-- mshvsf.zip: Blackheart's Mephisto grab and fire and lightning Inferno,
-  Akuma's older dive kick.
-- xmvsf.zip: the drawings of Juggernaut's grab.
-- msh.zip: Thanos's rocks, fire and Time Gem.
-- xmcota.zip: Iceman's Ice Beam sound, Spiral's Switch sounds.
-- vsav.zip (Vampire Savior): Felicia's new moves.
+Put your own copies in the roms folder; no game files are included. A character
+whose new version uses one needs it: without it, the character's switch in
+F1 > ULTIMATE > CHARACTERS is greyed out (NEEDS and the zip's name) and the
+character plays as in MvC2. Online, a character's new version is played only
+when both players have its zips; otherwise both get MvC2's.
+- mvsc.zip (Marvel vs. Capcom): Morrigan (Eternal Slumber's piano and voice).
+- sfa3.zip (Street Fighter Alpha 3): Ryu, Ken, Chun-Li, Sakura, Charlie,
+  Zangief, Dhalsim, M. Bison (the Alpha 3 moves' drawings and shouts).
+- mshvsf.zip: Blackheart (Mephisto grab, fire and lightning Inferno), Akuma
+  (older dive kick).
+- xmvsf.zip: Juggernaut (the grab's hand and cracks).
+- msh.zip: Thanos (rocks, fire and Time Gem).
+- xmcota.zip (MAME's main set, Europe 950331): Sentinel (drawings and sounds),
+  Iceman (Ice Beam sound), Spiral (Switch sounds).
+- vsav.zip (Vampire Savior): Felicia (Toy Touch, head ride, Hissing Charge).
 
 
 ==================== CONTROLS AND INPUTS ====================
@@ -252,6 +343,12 @@ POWER UP FIX
 
 - Tagging Juggernaut out after his Power-up no longer makes it permanent.
   He keeps it for his next hit only. Turn it off to get the old glitch back.
+
+
+NO DUPLICATES
+- On (the default): no character can be picked twice, as before. Off: the
+  game's own rule, where the same character can be picked again once every
+  character is open, and online. In F1 > ULTIMATE; online, the host's is used.
 
 
 FIXES
@@ -1160,8 +1257,7 @@ M. BISON
   punch, ground or air. It goes through the opponent.
 - Psycho Crusher and Double Knee Press cancel into his hyper combos, also just
   after they end if they hit or were blocked.
-- Double Knee Press is a charge move, as in the Street Fighter games: charge
-  back, forward + kick, ground or air (the half circle is gone).
+- Double Knee Press is half circle forward + kick, as in MvC2.
 - Standing and jumping HP are the Alpha 3 boss's big psycho waves. They and
   both Psycho Crushers burn with psycho fire.
 - The waves and auras aren't in MvC2: put your own sfa3.zip (Street Fighter

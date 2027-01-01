@@ -345,6 +345,7 @@ static void pl_move_fight( PLAYER_WORK *pl_w )
 	if( pl_w->delay_timer && --pl_w->delay_timer <= 0 ) pl_w->delay_flag = 0 ;
 	if( pl_w->cancel_timer > 0 ) pl_w->cancel_timer -- ;
 	pl_jmp[pl_w->routine_1]( pl_w ) ;
+	if( pl_w->pl_type == PL_SENTINEL ){ extern void pl34_post( PLAYER_WORK *pl_w ) ; pl34_post( pl_w ) ; }	/* mediums mod (Build 14): his sounds on COTA's frames */
 	if( pl_w->wall_ng_timer ) pl_w->wall_ng_timer -- ;
 	if( pl_w->wall_wide_timer ) pl_w->wall_wide_timer -- ;
 	if( pl_w->target_w->fly_screen_flag ) goto armor ;
@@ -1941,6 +1942,8 @@ move :
 /*==============================================================*/
 /*			By the throw's type									*/
 /*==============================================================*/
+extern int pl34_cota_blow( PLAYER_WORK *em ) ;
+extern void pl34_cota_blow_fly( PLAYER_WORK *em ) ;
 static void caught_move( PLAYER_WORK *pl_w )
 {
 	static void ( *caught_jmp[21] )( PLAYER_WORK *pl_w ) = {
@@ -1994,6 +1997,7 @@ static void caught_blow_init( PLAYER_WORK *pl_w )
 	pl_w->spd.x = pl_w->back_spd_x ;
 	pl_w->spd.y = pl_w->back_spd_y ;
 	pl_w->timer1 = 0 ;
+	pl34_cota_blow( pl_w ) ;	/* mediums mod: COTA's HP throw end (s_pl34.c) */
 	caught_blow_fly( pl_w ) ;
 }
 
@@ -2015,6 +2019,7 @@ static void caught_blow_fly( PLAYER_WORK *pl_w )
 		pl_w->timer1 = 1 ;
 		dm_fall_char_set( pl_w ) ;
 	}
+	if( pl_w->timer1 >= 2 ) pl34_cota_blow_fly( pl_w ) ;
 	if( pl_w->dm_no != 2 && -- pl_w->recover_timer < 0 && pl_w->vital_new ){
 		pl_w->routine_2 = 3 ;
 		pl_w->jump_atk_cnt = -1 ;
